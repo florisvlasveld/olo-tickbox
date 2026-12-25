@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use olo_kit::{Font, FontWeight, Hsla, StrikethroughStyle, TextRun, UnderlineStyle, para::Para, px, style};
+use olo_kit::{Font, FontWeight, Hsla, StrikethroughStyle, TextRun, UnderlineStyle, links::Policy, para::Para, px, style};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct Look {
@@ -70,19 +70,23 @@ impl Rich {
             }
             if let Some(inner) = rest.strip_prefix('[')
                 && let Some(mid) = inner.find("](")
-                && let Some(end) = inner[mid + 2..].find(')')
+                && let Some(end) = closing(&inner[mid + 2..])
             {
-                let (name, to) = (&inner[..mid], &inner[mid + 2..mid + 2 + end]);
+                let (name, to) = (&inner[..mid], inner[mid + 2..mid + 2 + end].trim());
                 let from = self.text.len();
-                self.inline(name, Look { link: true, ..base });
-                self.links.push((from..self.text.len(), to.trim().to_owned()));
+                // (What wouldn't open doesn't look as if it does.)
+                let opens = Policy::WebOnly.allows(to);
+                self.inline(name, Look { link: opens, ..base });
+                if opens {
+                    self.links.push((from..self.text.len(), to.to_owned()));
+                }
                 rest = &inner[mid + 3 + end..];
                 continue;
             }
             // (An address on its own, up to its end: its own underscores
             // and asterisks aren't marks.)
             if (rest.starts_with("http://") || rest.starts_with("https://"))
-                && let Some(l) = olo_kit::links::find_with_policy(rest.split_whitespace().next().unwrap_or(""), olo_kit::links::Policy::WebOnly).first()
+                && let Some(l) = olo_kit::links::find_with_policy(rest.split_whitespace().next().unwrap_or(""), Policy::WebOnly).first()
                 && l.range.start == 0
             {
                 let from = self.text.len();
@@ -186,9 +190,62 @@ pub fn plain(s: &str) -> String {
     if t.contains(['*', '_', '`', '~', '[']) { Rich::line(t).text } else { t.to_owned() }
 }
 
+/// Where a link's address ends: at the bracket that closes it, not at one
+/// that closes another inside it (“…/Mercury_(planet)”).
+fn closing(s: &str) -> Option<usize> {
+    let mut open = 0;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => open += 1,
+            ')' if open == 0 => return Some(i),
+            ')' => open -= 1,
+            _ => {}
+        }
+    }
+    s.find(')')
+}
+
+/// The links of a title and a description for a menu: what each is called
+/// there, and where it goes. One that is in both is there once.
+pub fn links(title: &str, description: &str) -> Vec<(String, String)> {
+    // (Most tasks have none, and a menu is made for each picture.)
+    if !title.contains("://") && !description.contains("://") {
+        return Vec::new();
+    }
+    let short = |s: &str| if s.chars().count() > 40 { s.chars().take(39).collect::<String>().trim_end().to_owned() + "…" } else { s.to_owned() };
+    let mut all: Vec<(String, String)> = Vec::new();
+    for r in [Rich::line(title), Rich::text(description)] {
+        for (range, to) in &r.links {
+            if all.iter().any(|(_, t)| t == to) {
+                continue;
+            }
+            let (name, bare) = (r.text[range.clone()].trim(), to.split_once("://").map_or(to.as_str(), |(_, b)| b));
+            let bare = bare.strip_prefix("www.").unwrap_or(bare).trim_end_matches('/');
+            // (The site after a name says where it goes. It also keeps a
+            // name such as “Copy” from being read as a word of Olo's own.)
+            let said = if name.is_empty() || name.contains("://") { short(bare) } else { format!("{} ({})", short(name), short(bare.split(['/', '?', '#']).next().unwrap_or(bare))) };
+            all.push((said, to.clone()));
+        }
+    }
+    all
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An address with brackets of its own is whole, and one that nothing
+    /// here opens doesn't look like a link.
+    #[test]
+    fn a_link_goes_where_it_says() {
+        let r = Rich::line("Read [Mercury](https://example.org/Mercury_(planet)) (twice)");
+        assert_eq!((r.text.as_str(), r.link_at(6)), ("Read Mercury (twice)", Some("https://example.org/Mercury_(planet)")));
+        let r = Rich::line("[the plan](plan.txt) and [a note](notes://1)");
+        assert_eq!((r.text.as_str(), r.links.len(), r.parts.len()), ("the plan and a note", 0, 1));
+        let said = links("[Copy](https://www.example.org/a) it", "See https://example.org/b/ or [this](https://www.example.org/a).\nhttps://example.org/a-long-address-that-goes-on-and-on");
+        let said: Vec<&str> = said.iter().map(|(s, _)| s.as_str()).collect();
+        assert_eq!(said, ["Copy (example.org)", "example.org/b", "example.org/a-long-address-that-goes-on…"]);
+    }
 
     /// A title shows its words and its link's name, never the marks or the
     /// address; and what only looks like a mark stays as it was typed.

@@ -459,16 +459,14 @@ fn name_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
     f
 }
 
-/// The same field made anew, for a text size a field can't change: its
-/// words, what is selected and the keyboard go along.
-pub fn again(old: &Child<TextField>, make: impl FnOnce(&str, &mut Cx<Main>) -> Child<TextField>, cx: &mut Cx<Main>) -> Child<TextField> {
-    let (text, selected, focused) = (old.read(cx).text().to_owned(), old.read(cx).selection(), old.is_focused(cx));
-    let new = make(&text, cx);
-    new.update(cx, |f, cx| f.set_selection(selected, cx));
-    if focused {
-        new.focus(cx);
-    }
-    new
+/// Gives a field another text size, which the kit asks for when a field is
+/// made. It stays the same field: with one made anew the keyboard belonged to
+/// nothing until its first picture, and a letter typed then was lost.
+pub fn refit_field(f: &Child<TextField>, size: f32, cx: &mut Cx<Main>) {
+    f.update(cx, |f, cx| {
+        *f = std::mem::take(f).font_size(size);
+        cx.notify();
+    });
 }
 
 /// Whether ⌘ is held with a key or a click. An app of Olo's hears it as the
@@ -641,9 +639,9 @@ impl Main {
             return;
         }
         if was.text() != to.text() {
-            self.entry = again(&self.entry, entry_field, cx);
-            self.read_entry(cx);
-            self.renaming = self.renaming.as_ref().map(|(id, f)| (id.clone(), again(f, name_field, cx)));
+            for f in std::iter::once(&self.entry).chain(self.renaming.as_ref().map(|(_, f)| f)) {
+                refit_field(f, to.plain(), cx);
+            }
             card::refit(self, cx);
         }
         list::refit(self, cx);
@@ -1805,6 +1803,14 @@ impl Main {
         m = add(m, "Duplicate", "duplicate").enabled(may).separator();
         m = add(m, "Copy Link", "copy-link").shift_key("c").enabled(some);
         m = add(m, "Copy as Text", "copy-text").enabled(some);
+        // (Only for a task that has one: dimmed, it would seem to be about
+        // the link that Copy Link copies.)
+        let links = task.filter(|_| one).map(|t| crate::markdown::links(t.name(), &t.description)).unwrap_or_default();
+        m = match links.len() {
+            0 => m,
+            1 => add(m, "Open Link", "open-link"),
+            _ => m.submenu(links.into_iter().fold(Menu::new(w("Open Link")), |m, (said, to)| m.item(said, format!("open-link:{to}")))),
+        };
         if !self.alone {
             m = add(m, "Open in New Window", "open-window").enabled(one);
         }
@@ -2338,6 +2344,14 @@ impl View for Main {
             "open-window" => {
                 let Some(first) = first else { return false };
                 self.open_window(&first, cx);
+            }
+            "open-link" => {
+                // (By its address: a sync may have changed the text while
+                // the menu was open.)
+                let Some(t) = first.as_ref().filter(|_| about.len() == 1).and_then(|i| self.task(i)) else { return false };
+                let links = crate::markdown::links(t.name(), &t.description);
+                let Some((_, to)) = links.iter().find(|(_, to)| rest.is_empty() || *to == rest) else { return false };
+                olo_kit::links::open_with_policy(to, olo_kit::links::Policy::WebOnly);
             }
             "open-web" => {
                 let Some(first) = first else { return false };

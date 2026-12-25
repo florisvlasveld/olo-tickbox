@@ -38,7 +38,7 @@ use crate::{
     say,
     sizes::{Sizes, sized},
     view::{does, tool},
-    win::{After, Main, Msg as Say, again, with_command},
+    win::{After, Main, Msg as Say, refit_field, with_command},
     words::{self, count, w},
 };
 
@@ -225,12 +225,13 @@ fn subtask_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
 
 /// The text size was changed: what is being typed goes on in it.
 pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
-    let Some(c) = &mut v.card else { return };
-    c.comment = again(&c.comment, comment_field, cx);
-    c.title = c.title.as_ref().map(|f| again(f, title_field, cx));
-    c.description = c.description.as_ref().map(|f| again(f, |t, cx| long_field(w("Description"), t, cx), cx));
-    c.subtask = c.subtask.as_ref().map(|f| again(f, subtask_field, cx));
-    c.changing = c.changing.as_ref().map(|(id, f)| (id.clone(), again(f, |t, cx| long_field(w("Comment"), t, cx), cx)));
+    let Some(c) = &v.card else { return };
+    if let Some(f) = &c.title {
+        refit_field(f, sized().lead(), cx);
+    }
+    for f in [Some(&c.comment), c.description.as_ref(), c.subtask.as_ref(), c.changing.as_ref().map(|(_, f)| f)].into_iter().flatten() {
+        refit_field(f, sized().plain(), cx);
+    }
 }
 
 /// Completed subtasks come when the task is opened: a sync's answer only
@@ -1268,13 +1269,19 @@ fn words_block(rich: Rich, para: olo_kit::para::Para, role: &'static str, edits:
     let (w_, h) = (para.w, para.h.max(18.0));
     let rich = std::rc::Rc::new(rich);
     let para = std::rc::Rc::new(para);
-    let area = std::rc::Rc::new(std::cell::Cell::new(Bounds::<Pixels>::default()));
-    let (seen, text, shown) = (area.clone(), rich.clone(), para.clone());
+    let (text, shown) = (rich.clone(), para.clone());
     let key = style::key((&rich.text, w_.to_bits(), h.to_bits(), role));
     let paint = canvas(move |g, b| {
-        seen.set(b);
         shown.paint(g, b.origin);
         g.agent(agent::Node { role, name: Some(text.text.clone().into()), bounds: b, enabled: true, clickable: edits.is_some(), ..Default::default() });
+        for (range, _) in &text.links {
+            // (One that goes on in a second row is two places to click.)
+            for part in shown.rects_of(range.clone()) {
+                let at = Bounds { origin: b.origin + part.origin, size: part.size };
+                g.set_cursor_style(olo_kit::CursorStyle::PointingHand, at);
+                g.agent(agent::Node { role: "Link", name: Some(text.text[range.clone()].to_owned().into()), bounds: at, enabled: true, clickable: true, ..Default::default() });
+            }
+        }
     })
     .paint_key(key)
     .w_full()
@@ -1282,7 +1289,9 @@ fn words_block(rich: Rich, para: olo_kit::para::Para, role: &'static str, edits:
     div().w_full().child(paint).on_mouse_down(
         MouseButton::Left,
         cx.listener(move |v: &mut Main, e: &MouseDownEvent, cx| {
-            let b = area.get();
+            // (Not from the drawing: words that stay the same aren't drawn
+            // again, so what it noted belongs to an older picture.)
+            let b = cx.listener_bounds();
             let at = para.index_at(point(e.position.x - b.left(), e.position.y - b.top()));
             if let Some(to) = at.and_then(|i| rich.link_at(i)) {
                 olo_kit::links::open_with_policy(to, olo_kit::links::Policy::WebOnly);

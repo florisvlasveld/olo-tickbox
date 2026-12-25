@@ -352,7 +352,7 @@ def read_only_sends_nothing():
     t = yield T("readonly", "--read-only")
     t.app()
     t.sees("Read-only. Changes are off.")
-    skip = ("quit", "close", "sign-out", "sign-in", "read-only", "about", "open-web", "account", "new-window")
+    skip = ("quit", "close", "sign-out", "sign-in", "read-only", "about", "open-web", "open-link", "account", "new-window")
     known = ["complete", "complete-for-good", "delete", "duplicate", "day:today", "day:none", "priority:1", "subtask", "new", "above", "below", "rename", "paste", "undo", "redo", "postpone", "layout:board", "show-completed", "sort:alphabetically", "project-archive", "project-favorite", "project-duplicate", "project-delete", "label-delete",
              "layout:table", "column:labels", "sort:due_date:desc", "layout:calendar", "group:priority", "only-priority:1", "reset-display", "view-for-all", "import:/etc/hostname", "notice-all", "new-filter", "new-folder", "templates", "productivity", "status", "backups", "location", "project-template", "project-mail", "share"]
     # What those windows offer, tried once in each.
@@ -1727,6 +1727,87 @@ def what_others_change_does_not_move():
         t.press("Heading", "Water and power")
         t.sees("Move the socket")
         assert abs(y() - open_) < 1, (open_, y())
+
+
+def browser(t):
+    """A browser for `t`'s desktop that only writes down what it is asked
+    for. Answers with what reads that."""
+    e, asked, program = t.env(), t.d.dir / "asked.txt", t.d.dir / "browser"
+    program.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{asked}"\n')
+    program.chmod(0o755)
+    apps, kept = Path(e["XDG_DATA_HOME"]) / "applications", Path(e["XDG_CONFIG_HOME"])
+    for folder in (apps, kept):
+        folder.mkdir(parents=True, exist_ok=True)
+    web = ("x-scheme-handler/http", "x-scheme-handler/https")
+    (apps / "asked.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Asked\nExec={program} %u\nMimeType={';'.join(web)};\n")
+    (kept / "mimeapps.list").write_text("[Default Applications]\n" + "".join(f"{m}=asked.desktop\n" for m in web))
+    return lambda: asked.read_text().split() if asked.exists() else []
+
+
+@test
+def a_click_on_a_link_opens_it():
+    """And one beside it changes the words. Also once the task was drawn
+    again with the same words, as it is all the while it rises."""
+    t = yield T("links")
+    asked = browser(t)
+    name = "[Forecast](https://example.org/title) to read"
+    said = "See https://example.org/description or\n[the notes](https://example.org/notes) before friday"
+    t.tell(elsewhere={"type": "item_add", "args": {"content": name, "description": said}})
+    t.cli("--sync")
+    task = t.tasks(name)[0]
+    t.app()
+    t.do(f"show:{task['id']}")
+    opened = []
+    def opens(words, to):
+        t.click(t.still(words, lambda: t.node("Link", words)))
+        opened.append(f"https://example.org/{to}")
+        t.wait(f"{to} in the browser", lambda: asked() == opened)
+    fields = lambda: [n["name"] for n in t.nodes() if n["role"] == "TextInput" and n["name"] in ("Title", "Description")]
+    opens("Forecast", "title")
+    opens("https://example.org/description", "description")
+    assert not fields(), fields()
+    # Beside the link, in the title's words.
+    link = t.node("Link", "Forecast")
+    t.click({**link, "x": link["x"] + link["width"], "width": 40})
+    t.wait("the title's field", lambda: fields() == ["Title"])
+    t.key(ESC)
+    t.wait("its words again", lambda: not fields() and t.node("Heading", "Forecast to read"))
+    opens("the notes", "notes")
+    opens("Forecast", "title")
+    assert len(t.tasks(name)) == 1, "the title changed"
+    # A comment's too.
+    t.tell(elsewhere={"type": "note_add", "args": {"item_id": task["id"], "content": "As in https://example.org/comment"}})
+    t.do("sync")
+    opens("https://example.org/comment", "comment")
+
+
+@test
+def open_link_is_in_the_menu_of_a_task_that_has_one():
+    """With one it opens, with more it says which, and it opens nothing that
+    the task doesn't have."""
+    t = yield T("openlink", "--read-only")
+    asked = browser(t)
+    at = lambda n: f"https://example.org/{n}"
+    for name, said in (("None here", ""), (f"[Copy]({at(1)})", ""), (f"[Copy]({at(2)}) again", f"See {at(3)} or [this]({at(2)})")):
+        t.tell(elsewhere={"type": "item_add", "args": {"content": name, "description": said}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:inbox")
+    ids = {x["content"]: x["id"] for x in t.tasks()}
+    def offers(start):
+        t.do(f"show:{next(i for c, i in ids.items() if c.startswith(start))}")
+        t.wait("the open task", lambda: t.node("Dialog", ""))
+        w = t.d.window("Tickbox")
+        return [(e["path"][-1], e["label"], e["command"]) for e in t.d.ask(w["pid"], {"menus_in": w["surface"]})["entries"] if (e.get("command") or "").startswith("open-link")]
+    assert offers("None") == []
+    assert not t.do("open-link", ok=False).get("ok")
+    assert offers(f"[Copy]({at(1)})") == [("Item", "Open Link", "open-link")]
+    t.do("open-link")
+    t.wait("it in the browser", lambda: asked() == [at(1)])
+    assert offers(f"[Copy]({at(2)})") == [("Open Link", "Copy (example.org)", f"open-link:{at(2)}"), ("Open Link", "example.org/3", f"open-link:{at(3)}")]
+    assert not t.do(f"open-link:{at(1)}", ok=False).get("ok")
+    t.do(f"open-link:{at(3)}")
+    t.wait("the second one", lambda: asked() == [at(1), at(3)])
 
 
 @test

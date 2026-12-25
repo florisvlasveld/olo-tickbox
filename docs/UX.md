@@ -285,8 +285,11 @@ the words of all values begin in one column. An empty field shows a plus, and
 | Reminders | The reminder panel |
 | Location | A place field, with "Arriving" and "Leaving" |
 
-Title and description show Markdown, and a click edits the text itself. Links
-open in the browser. The title says how many characters are left from 450
+Title and description show Markdown, and a click edits the text itself. A click
+on a link opens it in the browser, here and in a comment, and the pointer is a
+hand over it. In a list a click on a link opens the task, as anywhere on the row,
+because a title is often one link from end to end. Its menu has Open Link. The
+title says how many characters are left from 450
 upwards, because Todoist stops at 500.
 
 Subtasks show the first level with circles and a New Subtask line. Clicking
@@ -602,8 +605,9 @@ no key show none.
 - **Item**: Complete ⌘K, Complete for Good, Date ▸ (Today ⌘T, Tomorrow, Next
   Week, Postpone, No Date, Other…), Deadline…, Priority ▸, Labels…, Move To…,
   Reminders…, Assign To ▸, New Subtask, New Task Above, New Task Below,
-  Duplicate, Copy Link ⇧⌘C, Copy as Text, Open in New Window, Open in
-  Todoist, Activity
+  Duplicate, Copy Link ⇧⌘C, Copy as Text, Open Link (when the title or the
+  description has one, and a submenu of them when there are more), Open in New
+  Window, Open in Todoist, Activity
 - **Go**: Back ⌘[, Forward ⌘], Inbox ⌘1, Today ⌘2, Upcoming ⌘3, Filters &
   Labels ⌘4, Completed ⌘5, Go To… ⌘O, Archived Projects, Productivity,
   Activity, Notifications

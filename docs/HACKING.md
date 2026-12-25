@@ -170,6 +170,10 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - A list draws a row again only when the row's key changed. Whatever it shows
   belongs in the key, also a person's picture that arrives later
   (`faces::turn()`).
+- A canvas with a `paint_key` isn't drawn again while its key stays the same.
+  A click handler that reads a place noted while drawing then has nothing to
+  read, because the handler is new and the drawing is old. Ask
+  `cx.listener_bounds()` instead. Links in an open task failed that way.
 - A small window uses `panel::bare_form`, which has no ground of its own, and
   opens with `panel::small`, so that it fits its content.
 - `TextField::no_controls` leaves out line breaks as well, because they are
@@ -211,8 +215,10 @@ text's size and a row's height, and never writes `PLAIN_SIZE` or a number.
   capitals as they are drawn.
 - Smaller text beside a title goes on the title's baseline. Centred on its
   own it can be a pixel higher.
-- `TextField::font_size` works only when a field is made. `win.rs` makes the
-  open fields again (`again`) and gives them their text, selection and focus.
+- `TextField::font_size` is for a field that is being made. `refit_field` in
+  `win.rs` takes an open field out of its view and puts it back with the size,
+  so it stays the same field. A new one in its place has no keyboard until its
+  first picture, and on a busy computer a letter typed after ⌘+ was lost.
 - A list that is drawn again in another size goes through `sizes::stays`, which
   keeps the row that is looked at in its place.
 
