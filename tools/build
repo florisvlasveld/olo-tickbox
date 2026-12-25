@@ -67,9 +67,21 @@ if [ "$(cat "$TREE/.git/tickbox-prepared" 2> /dev/null)" != "$TAG" ]; then
     echo "$TAG" > "$TREE/.git/tickbox-prepared"
 fi
 
-rm -rf "$TREE/crates/tickbox-core" "$TREE/apps/tickbox"
-cp -a "$REPO/engine" "$TREE/crates/tickbox-core"
-[ "${#PACKAGES[@]}" -eq 2 ] || cp -a "$REPO/app" "$TREE/apps/tickbox"
+# Cargo goes by the time of a file. A copy that differs is new as of now:
+# with the times it had, an older version of a file (another branch, a
+# change taken back) would pass for built.
+put() {
+    if ! diff -rq "$1" "$2" > /dev/null 2>&1; then
+        rm -rf "$2"
+        cp -r "$1" "$2"
+    fi
+}
+put "$REPO/engine" "$TREE/crates/tickbox-core"
+if [ "${#PACKAGES[@]}" -eq 2 ]; then
+    rm -rf "$TREE/apps/tickbox"
+else
+    put "$REPO/app" "$TREE/apps/tickbox"
+fi
 
 export TICKBOX_OLO_TAG=$TAG CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
 # (Smaller and faster to build while working on it; a release has Olo's

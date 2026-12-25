@@ -7,7 +7,7 @@ use olo_kit::{
     Styled as _, View as _, WindowCx, canvas, div, metrics as m, point, px, style, theme,
     widgets::{ArrowButton, Button, Control, ControlState, EmptyState, Panes, StringView, button_width, control, side_divider_within},
 };
-use tickbox_core::places::{Heading, Place};
+use tickbox_core::places::Place;
 
 use crate::{
     board, cal, card,
@@ -31,6 +31,17 @@ const BAR: f32 = 40.0;
 /// A press that does a command of the window's.
 pub fn does(cx: &Cx<Main>, command: &'static str) -> impl Fn(&ClickEvent, &mut WindowCx) + 'static {
     cx.msg_with(move |_: &ClickEvent| Msg::Command(command.into()))
+}
+
+/// [`does`], for a command that opens a panel: that hangs under what was
+/// pressed.
+pub fn does_here(cx: &Cx<Main>, command: &'static str) -> impl Fn(&ClickEvent, &mut WindowCx) + 'static {
+    cx.listener(move |v: &mut Main, _: &ClickEvent, cx| {
+        v.pressed_at = Some(cx.listener_bounds());
+        _ = v.command(command, cx);
+        v.pressed_at = None;
+        cx.invalidate();
+    })
 }
 
 pub fn copy(text: String) {
@@ -207,11 +218,13 @@ pub fn body(v: &mut Main, cx: &mut Cx<Main>) -> Element {
     let bar = MenuBar::of(v, cx, |v, _| v.menus());
     let focus = v.focus.clone();
     div()
+        .relative()
         .size_full()
         .flex()
         .flex_col()
         .bg(style::c(p.panel_background))
         .track_focus(&focus)
+        .on_window_mouse_down(|_, cx| crate::panel::press_in(cx))
         .on_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| {
             if v.key(e, cx) {
                 cx.stop_propagation();
@@ -219,6 +232,7 @@ pub fn body(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         }))
         .child(bar)
         .child(div().flex_1().min_h_0().w_full().child(main))
+        .child(crate::panel::guard())
         .into_element()
 }
 
@@ -252,7 +266,6 @@ fn foot_line(f: &(String, Option<(SharedString, &'static str)>, bool), cx: &mut 
 
 /// What the header says after the name.
 fn quiet_words(v: &Main) -> String {
-    let left = |g: &tickbox_core::places::Group| g.rows.iter().filter(|r| !r.task.checked && !v.lingering.contains_key(&r.task.id)).count();
     // (A task that two parts of a filter find, or with two labels, is one.)
     let n = v.groups.iter().flat_map(|g| &g.rows).filter(|r| !r.task.checked && !v.lingering.contains_key(&r.task.id)).map(|r| &r.task.id).collect::<std::collections::HashSet<_>>().len();
     let to_do = |n: usize| count(n, "1 to do", "{n} to do");
@@ -261,8 +274,7 @@ fn quiet_words(v: &Main) -> String {
     }
     match &v.place {
         Place::Today => {
-            let late: usize = v.groups.iter().filter(|g| g.heading == Heading::Overdue).map(left).sum();
-            match (n, late) {
+            match (n, v.overdue().len()) {
                 (0, _) => String::new(),
                 (n, 0) => to_do(n),
                 (n, late) => say!("{}, {} overdue", to_do(n), late),
@@ -303,6 +315,7 @@ pub fn place_icon(p: &Place) -> &'static str {
 fn column(v: &mut Main, wide: f32, high: f32, low: bool, foot: &Option<Foot>, cx: &mut Cx<Main>) -> Element {
     let p = theme::palette();
     let bar = !v.chosen.is_empty();
+    v.margin = list::margin(v, wide, cx.scale_factor());
     if v.is_calendar() {
         cal::fit(v, wide, high - HEADER - if bar { BAR } else { 0.0 });
     }
@@ -344,10 +357,13 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         Place::Filter(id) => v.shown().filters.get(id).map_or(Sign::None, |f| Sign::Funnel(f.color.clone())),
         p => Sign::Icon(place_icon(p)),
     };
-    let key = style::key((&name, &quiet, glad, format!("{sign:?}")));
+    let beside = v.margin;
+    let key = style::key((&name, &quiet, glad, format!("{sign:?}"), beside.to_bits()));
     let title = canvas(move |g, b| {
         let p = theme::palette();
         olo_kit::review::own_grid(g, b);
+        // (Over the list, where that begins.)
+        let b = Bounds { origin: point(b.left() + px(beside), b.top()), size: olo_kit::size(b.size.width - px(beside), b.size.height) };
         let mark = style::snap_centred(g, point(b.left() + px(9.0), marks::level(g, b.center().y, sized().lead() + 4.0)), 16.0, 16.0);
         match &sign {
             Sign::Project(None, c) => marks::big_dot(g, mark, marks::colour(c, p.panel_background), &p),
@@ -385,8 +401,10 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         })));
     }
     if v.place_is_search() {
-        let mark = canvas(|g, b| _ = olo_kit::icons::paint(g, b, "query")).paint_key(1).w(px(16.0)).h(px(16.0)).flex_shrink_0();
-        row = row.child(mark).child(div().flex_1().min_w_0().ml(px(m::TIGHT)).h(px(m::CONTROL_HEIGHT)).child(&v.search)).children(cheer.map(StringView::new));
+        let mark = canvas(|g, b| _ = olo_kit::icons::paint(g, b, "query")).paint_key(1).ml(px(beside)).w(px(16.0)).h(px(16.0)).flex_shrink_0();
+        let field = div().flex_1().min_w_0().ml(px(m::TIGHT)).h(px(m::CONTROL_HEIGHT)).child(&v.search);
+        let field = if beside > 0.0 { field.max_w(px(list::most() - marks::TEXT_X - marks::CHECK_X)) } else { field };
+        row = row.child(mark).child(field).children(cheer.map(StringView::new));
     } else {
         row = row.child(title.flex_1().min_w_0().h_full());
     }
@@ -411,7 +429,7 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         }
         let n = crate::display::changed(v);
         let said = if n > 0 { say!("Display… ({})", n).into() } else { w("Display…") };
-        row = row.child(Button::new(said).id("display").small().on_click(does(cx, "display")));
+        row = row.child(crate::panel::seen(v.display_at.clone(), Button::new(said).id("display").small().on_click(does_here(cx, "display"))));
     }
     let line = canvas(|g, b| {
         let p = theme::palette();
@@ -461,7 +479,7 @@ fn chosen_bar(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
                 v.priorities(at, cx);
             }));
         } else {
-            b = b.on_click(does(cx, command));
+            b = b.on_click(does_here(cx, command));
         }
         row = row.child(b);
     }

@@ -25,6 +25,9 @@ ENTER, ESC, TAB, BACKSPACE, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 15
 LEFT, PLUS, MINUS, ZERO = 105, 13, 12, 11
 
 
+NAMES = set()
+
+
 class Gone(Exception):
     pass
 
@@ -35,6 +38,9 @@ class T:
     def __init__(self, name, *start, now=None, size="2560x1600", motion=None):
         """`motion`: so many times slower does everything move, that a look
         at it under way is one at its start."""
+        # (Two of one name would stop each other's desktop.)
+        assert name not in NAMES, f"another test has {name}"
+        NAMES.add(name)
         self.name, self.d, self.now, self.motion = "t-" + name, desk.Desk("t-" + name), now, motion
         r = subprocess.run([HERE / "tools/desk", "start", self.name, size, "--light", "--scale", "2", *start], env={**os.environ, **({"TICKBOX_NOW": now} if now else {})}, capture_output=True, text=True, timeout=90)
         assert r.returncode == 0, r.stdout + r.stderr
@@ -79,6 +85,8 @@ class T:
     def ts(self, *args):
         r = desk.ts(args[0], self.name, *args[1:], capture_output=True)
         assert r.returncode == 0, r.stdout + r.stderr
+        # (Olo refuses a command it doesn't know in its answer alone.)
+        assert args[0] != "ipc" or json.loads(r.stdout).get("type") != "error", f"{args[1:]}: {r.stdout}"
         return r.stdout
 
     # What it sees.
@@ -92,10 +100,21 @@ class T:
             time.sleep(0.05)
         raise AssertionError(f"{what} didn't come")
 
+    def panel(self, title):
+        """A panel that hangs in a window of the app: Olo's list of windows
+        doesn't have it, as it has no menu."""
+        w = self.d.window()
+        return w and next((t for t in self.d.ask(w["pid"], {"tree": True}) if t["title"] == title), None)
+
+    def hangs(self):
+        """Whether a panel or a menu hangs in a window of the app."""
+        known = {w["title"] for w in self.d.windows()}
+        return any(t["title"] not in known for t in self.d.ask(self.d.window()["pid"], {"tree": True}))
+
     def nodes(self, title=""):
         w = self.d.window(title)
         if not w:
-            return []
+            return (title and self.panel(title) or {}).get("nodes", [])
         return [n for t in self.d.ask(w["pid"], {"tree": True}) if t["title"] == w["title"] for n in t["nodes"]]
 
     def node(self, role, name, title=""):
@@ -153,7 +172,12 @@ class T:
 
     def do(self, command, title="", ok=True):
         w = self.wait("the window", lambda: self.d.window(title))
-        r = self.d.ask(w["pid"], {"invoke_in": {"surface": w["surface"], "command": command}})
+        try:
+            r = self.d.ask(w["pid"], {"invoke_in": {"surface": w["surface"], "command": command}})
+        except ValueError:
+            # (The app may be gone before it has answered.)
+            assert command == "quit"
+            return {"ok": True}
         assert r.get("ok") or not ok, f"{command}: {r}"
         return r
 
@@ -165,8 +189,11 @@ class T:
     def click(self, n, title=""):
         w = self.d.window(title)
         self.drawn(w)
-        self.ts("ipc", json.dumps({"type": "activate", "id": w["id"]}))
-        self.wait("the window in front", lambda: self.d.window(title)["focused"])
+        # (While a panel hangs in it, that has the keyboard, and to bring the
+        # window to the front puts it away.)
+        if not self.hangs():
+            self.ts("ipc", json.dumps({"type": "activate", "id": w["id"]}))
+            self.wait("the window in front", lambda: self.d.window(title)["focused"])
         f = json.loads(self.ts("ipc", json.dumps({"type": "list_windows"})))
         c = next(v for v in f["windows"] if v["id"] == w["id"])["content"]
         self.ts("click", c["x"] + n["x"] + n["width"] / 2, c["y"] + n["y"] + n["height"] / 2)
@@ -683,9 +710,9 @@ def escape_closes_every_panel():
     for command, title in {"display": "Display", "share": "Share", "account": "Account", "status": "Status", "productivity": "Productivity", "templates": "Templates", "backups": "Backups",
                            "new-filter": "New Filter", "new-label": "New Label", "edit-project": "Edit Project", f"project-mail:{ours}": "Mail to a Project", f"project-template:{ours}": "Save as Template"}.items():
         t.do(command, "Tickbox")
-        t.wait(f"{title} with the keyboard", lambda: (t.d.window(title) or {}).get("focused"))
+        t.wait(f"{title} with the keyboard", lambda: (t.d.window(title) or {}).get("focused") or (t.panel(title) or {}).get("active"))
         t.key(1)
-        t.wait(f"{title} closed", lambda: not t.d.window(title))
+        t.wait(f"{title} closed", lambda: not t.d.window(title) and not t.panel(title))
 
 
 @test
@@ -933,7 +960,7 @@ def quick_add_takes_a_description():
     t.key(TAB)
     t.wait("the keyboard's frame round it", lambda: (frame("Task"), frame("Description")) == (away, here))
     t.type("With the fine paper tomorrow")
-    assert high() == low
+    assert high() == low, (low, high())
     t.key(SHIFT, ENTER)
     t.type("Then oil it")
     t.sees("Then oil it", title="Quick Add")
@@ -1290,7 +1317,7 @@ def a_calendar_fits_a_small_window():
     t = yield T("small", size="1200x640")
     t.app()
     w = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")
-    t.ts("ipc", json.dumps({"type": "maximize", "id": w["id"]}))
+    t.ts("ipc", json.dumps({"type": "toggle_zoom", "id": w["id"]}))
     t.do("show:#Kitchen")
     t.do("layout:calendar")
     # There is room for three of the seven days, and the header says which.
@@ -1336,6 +1363,17 @@ def a_week_opens_at_the_time_and_reads_right():
 
 
 @test
+def weekdays_are_written_alike():
+    """Olo's Dutch has “dinsdag” beside “Zaterdag”."""
+    t = yield T("weekdays", now=NOW)
+    t.app()
+    t.do("place:upcoming")
+    s = json.loads(t.ts("ipc", '{"type":"get_settings"}'))["settings"]
+    t.ts("ipc", json.dumps({"type": "set_settings", "settings": s | {"language": "nl"}}))
+    t.sees("Vandaag · vrijdag 25 december", "Morgen · zaterdag 26 december", "Zondag 27 december", "Maandag 28 december", "Dinsdag 29 december")
+
+
+@test
 def a_table_sorts_and_keeps_its_columns():
     t = yield T("table")
     t.app()
@@ -1365,7 +1403,201 @@ def a_table_sorts_and_keeps_its_columns():
     # A cell opens what it shows.
     due, row = head("Date"), t.still("a row", lambda: t.node("Row", "Pick the handles"))
     t.ts("click", c["x"] + due["x"] + 20, c["y"] + row["y"] + row["height"] / 2)
-    t.wait("the date’s panel", lambda: any("Date" in (v["title"] or "") for v in t.d.windows()))
+    t.wait("the date’s panel", lambda: t.panel("Date"))
+
+
+def day(n):
+    return str((datetime(2026, 12, 25) + timedelta(n)).date())
+
+
+NOW = clock(datetime(2026, 12, 25, 14, 20))
+
+
+@test
+def a_date_is_changed_where_it_stands():
+    """In a list and on a board: a click on it opens its panel beside the
+    task, with the date in the field for what is typed to take its place."""
+    t = yield T("datehere", now=NOW)
+    name = "Paint the shed"
+    t.tell(elsewhere={"type": "item_add", "args": {"content": name, "due": {"date": day(-13)}}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:inbox")
+    due = lambda: (t.tasks(name)[0]["due"] or {}).get("date")
+    date = lambda: t.still("the date", lambda: next((n for n in t.nodes("Tickbox") if n["role"] == "Link" and "Dec" in n["name"]), None))
+    field = lambda: next((n for n in t.nodes("Date") if n["role"] == "TextInput" and n["name"] == "Date"), None)
+    def opens():
+        t.click(date(), "Tickbox")
+        t.wait("the panel with the date", lambda: "December" in ((field() or {}).get("value") or ""))
+        assert not t.d.window("Date") and not t.node("Dialog", "", "Tickbox"), "a dialog, or the task is open"
+    def shut():
+        t.wait("the panel gone", lambda: not t.panel("Date"))
+    opens()
+    # The title can be read beside it, and the date. (There is no room for
+    # the panel under this row, nor over it.)
+    row, when = t.node("ListItem", name, "Tickbox"), date()
+    # (Its ink: the ground under it gets paler while the panel has the keyboard.)
+    ink = lambda n, x, wide: [sum(c) < 150 for c in t.colours(int(n["x"]) + x, int(n["y"]) + 2, int(n["x"]) + x + wide, int(n["y"]) + 20, "Tickbox")]
+    words = lambda: (ink(row, 40, 100), ink(when, 0, int(when["width"])))
+    seen = words()
+    t.key(ESC)
+    shut()
+    t.wait("the title and the date as they were", lambda: words() == seen)
+    assert min(map(sum, seen)) > 50, "no title and date in the picture"
+    # Looking at it changes nothing, and typing changes all of it.
+    assert due() == day(-13)
+    opens()
+    t.type("28 december")
+    t.key(ENTER)
+    t.wait("the new date", lambda: due() == day(3))
+    shut()
+    # A press beside the panel puts it away and does nothing else: not on
+    # the date again, nor on another task or a button.
+    for other in (date, lambda: t.node("ListItem", "Renew the passport", "Tickbox"), lambda: t.node("Button", "Display", "Tickbox")):
+        opens()
+        t.click(other(), "Tickbox")
+        shut()
+        assert not t.hangs() and not t.node("Dialog", "", "Tickbox"), other()
+    # Emptied, there is no date. On a board as in a list.
+    t.do("layout:board")
+    opens()
+    t.key(BACKSPACE)
+    t.wait("an empty field", lambda: not (field() or {}).get("value"))
+    t.key(ENTER)
+    t.wait("no date", lambda: due() is None)
+    shut()
+
+
+@test
+def a_reminder_that_is_deleted_again_is_not_set():
+    """What stands in the field counts, also after Backspace. Return adds
+    it, and doesn't close the panel over it."""
+    t = yield T("unsaid", now=NOW)
+    t.app()
+    task = t.tasks("Return the drill to Joost")[0]["id"]
+    mine = lambda: [r["due"]["date"][11:16] for r in t.tell(all="reminders") if not r["is_deleted"] and r["item_id"] == task and r.get("due")]
+    assert not mine(), mine()
+    t.do(f"show:{task}")
+    t.do("reminders")
+    t.click(t.still("the field", lambda: t.node("TextInput", "Date and Time", "Reminders")), "Reminders")
+    field = lambda: t.node("TextInput", "Date and Time", "Reminders").get("value") or ""
+    t.type("tomorrow 10:00")
+    t.key(ENTER)
+    t.wait("a reminder", lambda: mine() == ["10:00"])
+    t.wait("an empty field", lambda: not field())
+    t.type("tomorrow 9:00")
+    t.wait("the words", lambda: field() == "tomorrow 9:00")
+    for _ in field():
+        t.key(BACKSPACE)
+    t.wait("an empty field", lambda: not field())
+    t.wait("nothing to add", lambda: not any(n["enabled"] for n in t.nodes("Reminders") if n["role"] == "Button" and n.get("name") == "Add"))
+    # (With nothing to add, Return is Done.)
+    t.key(ENTER)
+    t.wait("the panel gone", lambda: not t.d.window("Reminders"))
+    t.do("sync")
+    t.sees("Reminders Tomorrow 10:00 AM")
+    assert mine() == ["10:00"], mine()
+
+
+@test
+def display_hangs_under_its_button_and_marks_what_is_changed():
+    t = yield T("displayhere")
+    t.app()
+    t.do("place:today")
+    dots = lambda: sum(n["role"] == "Image" and n["name"] == "Changed" for n in t.nodes("Display"))
+    opens = lambda: t.press("Button", "Display", "Tickbox")
+    opens()
+    t.wait("the panel", lambda: t.panel("Display"))
+    assert not t.d.window("Display") and dots() == 0, "a dialog, or a mark too many"
+    opens()
+    t.wait("the panel gone", lambda: not t.panel("Display"))
+    t.do("layout:board")
+    t.do("group:priority")
+    t.do("only-priority:1")
+    # (From the keyboard it hangs there too.)
+    t.do("display")
+    t.wait("three marks", lambda: dots() == 3)
+    # The second press on a menu that hangs from its field closes it.
+    w, b = t.panel("Display"), t.node("Button", "Display", "Tickbox")
+    f = t.wait("the priorities", lambda: next((n for n in t.nodes("Display") if (n.get("name") or "").startswith("Priority")), None))
+    at = {**f, "x": b["x"] + b["width"] - w["width"] + f["x"], "y": b["y"] + b["height"] + 4 + f["y"]}
+    menu = lambda: t.panel("only-priority")
+    t.click(at, "Tickbox")
+    t.wait("the menu", menu)
+    t.click(at, "Tickbox")
+    t.wait("the menu gone", lambda: not menu())
+    assert t.panel("Display"), "the panel went with its menu"
+
+
+@test
+def overdue_is_counted_however_today_is_grouped():
+    t = yield T("late", now=NOW)
+    for n in (1, 2):
+        t.tell(elsewhere={"type": "item_add", "args": {"content": f"Late {n}", "priority": n, "due": {"date": day(-n)}}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:today")
+    late = t.wait("the count", lambda: re.search(r"(\d+) overdue", t.text()))[1]
+    t.do("group:priority")
+    t.wait("the priorities", lambda: t.node("Heading", "Priority 4") or t.node("Heading", "Priority 1"))
+    t.sees(f"{late} overdue")
+    # And they can all have a new day from there.
+    t.do("reschedule")
+    t.wait("the panel", lambda: t.panel("Reschedule") or t.d.window("Reschedule"))
+    t.type("28 dec")
+    t.key(ENTER)
+    t.wait("the new days", lambda: all(t.tasks(f"Late {n}")[0]["due"]["date"] == day(3) for n in (1, 2)))
+    t.misses("overdue")
+
+
+@test
+def a_list_in_a_wide_window_stays_a_column():
+    """And is used where it is drawn."""
+    t = yield T("wide", size="3600x2250")
+    t.app()
+    t.ts("ipc", json.dumps({"type": "toggle_zoom", "id": t.d.window("Tickbox")["id"]}))
+    t.do("show:#Kitchen")
+    t.wait("the wide window", lambda: t.panel("Tickbox")["width"] > 1700)
+    row = lambda name: t.still(name, lambda: t.node("ListItem", name))
+    r = row("Order the tiles")
+    side = t.node("ListItem", "Kitchen")
+    left, right = r["x"] - (side["x"] + side["width"]), t.panel("Tickbox")["width"] - r["x"] - r["width"]
+    assert r["width"] <= 800 and abs(left - right) < 24, (r, left, right)
+    # The room beside a row isn't the row.
+    t.click({**r, "x": r["x"] - 100, "width": 60})
+    t.press("CheckBox", "Pick the handles")
+    t.wait("it done", lambda: t.tasks("Pick the handles")[0]["checked"])
+    assert not t.node("Dialog", ""), "a click beside a row opened it"
+    first, last = row("Order the tiles"), row("Call the plumber")
+    t.drag(last, (first["x"] + 80, first["y"] + 2))
+    there = lambda name: t.tasks(name)[0]
+    t.wait("the new order", lambda: there("Call the plumber about the tap")["order_key"] < there("Order the tiles")["order_key"] and there("Call the plumber about the tap")["section_id"] == there("Order the tiles")["section_id"])
+    # A board and a table have use for all of it.
+    t.do("layout:table")
+    t.wait("the table", lambda: (n := t.node("Row", "Order the tiles")) and n["width"] > 1400)
+
+
+@test
+def what_does_not_fit_leaves_a_sign():
+    """Labels are counted, and an address is cut and not left out."""
+    t = yield T("fits")
+    labels = [f"errands/somewhere/number {n}" for n in range(4)]
+    long = "Papers (https://example.org/" + "a1b2c3" * 40 + ")"
+    t.tell(elsewhere={"type": "item_add", "args": {"content": "Four labels", "labels": labels}})
+    t.tell(elsewhere={"type": "item_add", "args": {"content": long}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:inbox")
+    b = t.still("the task", lambda: t.node("ListItem", "Papers"))
+    inks = lambda x, y, wide: len(set(t.colours(b["x"] + x, b["y"] + y, b["x"] + x + wide, b["y"] + y + 18)))
+    # (The window answers before its picture is there.)
+    t.wait("the address in the row", lambda: inks(200, 4, 160) > 8)
+    t.do("layout:board")
+    t.wait("the labels left out", lambda: any(n["role"] == "Label" and re.fullmatch(r"\+[23]", n["name"]) for n in t.nodes()))
+    b = t.still("the card", lambda: t.node("ListItem", "Papers"))
+    # (It goes on on a second line and a third.)
+    line = (b["height"] - 20) / 3
+    t.wait("the address on the card", lambda: all(inks(40, 6 + line * n, 120) > 8 for n in (1, 2)))
 
 
 @test
@@ -1462,7 +1694,7 @@ def text_and_rows_take_the_size_that_is_chosen():
 
 @test
 def what_is_typed_goes_on_in_another_size():
-    t = yield T("typing")
+    t = yield T("resized")
     t.app()
     # A new task, with the caret within it.
     t.do("show:#Kitchen")
@@ -1504,7 +1736,7 @@ def the_row_that_is_looked_at_stays_in_its_place():
     t = yield T("stays", now=clock(datetime(2026, 12, 9, 20, 20)), size="1200x640")
     t.app()
     w = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")
-    t.ts("ipc", json.dumps({"type": "maximize", "id": w["id"]}))
+    t.ts("ipc", json.dumps({"type": "toggle_zoom", "id": w["id"]}))
     t.do("show:#Kitchen")
     t.do("spacing:roomy")
     row = lambda: t.still("the task", lambda: t.node("ListItem", "Call the plumber"))
@@ -1559,8 +1791,10 @@ def clicks_land(t, look):
     # A card's foot is the card's.
     n = row("Fuse box")
     t.click(n | {"y": n["y"] + n["height"] - 6, "height": 4})
-    t.wait("the task", lambda: t.node("Link", "Kitchen") or t.node("Button", "Location"))
+    t.wait("the task", lambda: t.node("Dialog", ""))
     t.key(ESC)
+    # (A key takes its time, and would close the next task that opens.)
+    t.wait("the task closed", lambda: not t.node("Dialog", ""))
     t.do(f"show:{t.tasks('Choose the worktop')[0]['id']}")
     # (A subtask's circle is at its line's left end.)
     t.click(row("Collect the samples") | {"width": 18})

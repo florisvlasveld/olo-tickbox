@@ -61,11 +61,18 @@ pub struct State {
     pub columns: Vec<Column>,
     scroll: ScrollHandle,
     pub drag: Option<Drag>,
-    /// The card, and whether the pointer is on its circle.
-    pub hover: Option<(usize, usize, bool)>,
+    /// The card, and what of it the pointer is on.
+    pub hover: Option<(usize, usize, On)>,
     /// Where the columns are in the window, as last drawn.
     area: Rc<Cell<Bounds<Pixels>>>,
     wide: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum On {
+    Card,
+    Circle,
+    Date,
 }
 
 pub struct Drag {
@@ -75,6 +82,8 @@ pub struct Drag {
     /// The column, and before which of its cards.
     to: Option<(usize, usize)>,
     said: bool,
+    /// The press was on the card's date: let go there, it is changed.
+    date: bool,
 }
 
 fn column_width(room: f32, z: Sizes) -> f32 {
@@ -235,9 +244,32 @@ fn card_at(v: &Main, p: Point<Pixels>) -> Option<(usize, usize, f32, f32)> {
     Some((k, i, x, y - c.stands(i).0))
 }
 
-/// Whether a point of a card is on the circle that completes it.
-fn on_circle(t: &tickbox_core::model::Task, x: f32, y: f32) -> bool {
-    !t.uncompletable() && x < PAD + CHECK + 5.0 && y < sized().card_first() + CHECK / 2.0 + 5.0
+/// What of a card a point `x` and `y` from its top left is on: the circle
+/// that completes it, the date that a click changes, or neither.
+fn on(v: &Main, c: &Card, x: f32, y: f32) -> On {
+    let t = &c.row.task;
+    if !t.uncompletable() && x < PAD + CHECK + 5.0 && y < sized().card_first() + CHECK / 2.0 + 5.0 {
+        return On::Circle;
+    }
+    if v.date_opens(t) && c.facts.iter().enumerate().any(|(n, line)| marks::on_date(line, point(px(x), px(y)), px(TEXT), px(c.line(n)))) { On::Date } else { On::Card }
+}
+
+impl Card {
+    /// The middle of a line of its facts, from its top.
+    fn line(&self, n: usize) -> f32 {
+        sized().card_first() + sized().card_line() * (self.title.len() + n) as f32
+    }
+}
+
+/// A card from its date on, or from its title: what the panel for its date
+/// hangs under. None when it can't be seen.
+pub fn date_of(v: &Main, id: &Id) -> Option<Bounds<Pixels>> {
+    let at = place_of(v, id)?;
+    let (k, i) = find(v, id)?;
+    let c = &v.board.columns[k].cards[i];
+    let (from, to) = c.facts.iter().find_map(|l| marks::date_in(l)).unwrap_or((0.0, 1.0));
+    let r = Bounds { origin: point(at.x + px(TEXT + from), at.y), size: size(px(to - from), px(c.high)) };
+    Some(r.intersect(&v.board.area.get())).filter(|r| r.size.height > px(0.0) && r.size.width > px(0.0))
 }
 
 fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
@@ -252,9 +284,9 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         v.on = None;
         return;
     };
-    let t = v.board.columns[k].cards[i].row.task.clone();
-    let id = t.id.clone();
-    if on_circle(&t, x, y) {
+    let c = &v.board.columns[k].cards[i];
+    let (id, on) = (c.row.task.id.clone(), on(v, c, x, y));
+    if on == On::Circle {
         v.on = Some(id.clone());
         v.check(&id, cx);
         return;
@@ -265,7 +297,7 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
     }
     let ids = if v.chosen.contains(&id) { v.chosen.clone() } else { vec![id.clone()] };
     v.on = Some(id);
-    v.board.drag = Some(Drag { ids, from: e.position, at: None, to: None, said: false });
+    v.board.drag = Some(Drag { ids, from: e.position, at: None, to: None, said: false, date: on == On::Date });
 }
 
 pub fn moved(v: &mut Main, e: &MouseMoveEvent, cx: &mut Cx<Main>) {
@@ -311,7 +343,12 @@ pub fn release(v: &mut Main, cx: &mut Cx<Main>) {
     olo_kit::tip::hide(cx);
     cx.invalidate();
     if d.at.is_none() {
-        if let Some(id) = v.on.clone() {
+        let Some(id) = v.on.clone() else { return };
+        if d.date {
+            v.pressed_at = date_of(v, &id);
+            crate::date::open(v, vec![id], crate::date::What::Date, cx);
+            v.pressed_at = None;
+        } else {
             card::open(v, &id, cx);
         }
         return;
@@ -395,7 +432,7 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, k: usize) {
 }
 
 /// `gone`: the card isn't in the column any more.
-fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Option<bool>, gone: bool, p: &olo_theme::Palette) {
+fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Option<On>, gone: bool, p: &olo_theme::Palette) {
     let t = &c.row.task;
     let on = !gone && selected(v, &t.id);
     let (ground, one) = list::ground(v, on, hover.is_some(), p);
@@ -414,7 +451,7 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
         marks::check(g, circle, CHECK, t.p(), tick, ground, p);
         let column = || find(v, &t.id).map(|(k, _)| v.board.columns[k].scroll.clone());
         v.cheer.drawn(&t.id, circle, || column().into_iter().chain([v.board.scroll.clone()]).collect());
-        if hover == Some(true) && !done && v.may_change(&t.project) {
+        if hover == Some(On::Circle) && !done && v.may_change(&t.project) {
             marks::check_over(g, circle, CHECK, t.p(), ground, p);
         }
     }
@@ -431,6 +468,9 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
         cy += px(sized().card_line());
     }
     for line in &c.facts {
+        if hover == Some(On::Date) {
+            marks::date_over(g, line, x, right, cy, ground, p);
+        }
         marks::second_line(g, line, x, right, cy, ground, p, one);
         cy += px(sized().card_line());
     }
@@ -464,6 +504,11 @@ fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
         focused: on && v.focused,
         ..Default::default()
     });
+    if v.date_opens(t) {
+        for (n, line) in c.facts.iter().enumerate() {
+            marks::tell_date(g, line, r.left() + px(TEXT), r.right() - px(PAD), r.top() + px(c.line(n)));
+        }
+    }
 }
 
 pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
@@ -517,7 +562,7 @@ pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
             }),
         )
         .on_mouse_move(cx.listener(|v: &mut Main, e: &MouseMoveEvent, cx| {
-            let over = card_at(v, e.position).map(|(k, i, x, y)| (k, i, on_circle(&v.board.columns[k].cards[i].row.task, x, y)));
+            let over = card_at(v, e.position).map(|(k, i, x, y)| (k, i, on(v, &v.board.columns[k].cards[i], x, y)));
             if v.board.hover != over && e.pressed_button.is_none() {
                 v.board.hover = over;
                 cx.invalidate();

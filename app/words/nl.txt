@@ -4,7 +4,7 @@ Complete
 Voltooien
 
 Display
-Weergaveopties
+Weergave
 
 Section
 Sectie
@@ -169,7 +169,7 @@ Uw abonnement heeft {} projecten. Archiveer er een of wijzig het abonnement in T
 {} heeft {} open taken, het maximum van Todoist.
 
 Sorted by {}. Choose Manual in Display to reorder.
-Gesorteerd op {}. Kies Handmatig in Weergaveopties om de volgorde te wijzigen.
+Gesorteerd op {}. Kies Handmatig in Weergave om de volgorde te wijzigen.
 
 New Subtask
 Nieuwe subtaak
@@ -229,7 +229,7 @@ No Duration
 Geen duur
 
 Reschedule
-Verzetten
+Herplannen
 
 “fri 9:00”, “every 2 weeks”
 “vr 9:00”, “elke 2 weken”
@@ -337,7 +337,7 @@ Smart
 Slim
 
 Sort by:
-Sorteren op:
+Sortering:
 
 Ascending
 Oplopend
@@ -523,7 +523,7 @@ No archived projects.
 Geen gearchiveerde projecten.
 
 Type a word from a title, a description, a comment or a name.
-Typ een woord uit een titel, beschrijving, opmerking of naam.
+Typ een woord uit een titel, omschrijving, opmerking of naam.
 
 Nothing found for “{}”.
 Niets gevonden voor ‘{}’.
@@ -679,7 +679,7 @@ Sign in with your Todoist account to see them here. The app keeps a copy, so it 
 Meld u aan met uw Todoist-account om ze hier te zien. De app bewaart een kopie en werkt dus ook offline.
 
 {}, {} overdue
-{}, {} te laat
+{}, {} over tijd
 
 Getting your tasks…
 Uw taken worden opgehaald…
@@ -697,10 +697,10 @@ The Week After
 De volgende week
 
 Display… ({})
-Weergaveopties… ({})
+Weergave… ({})
 
 Display…
-Weergaveopties…
+Weergave…
 
 Date…
 Datum…
@@ -712,7 +712,7 @@ Labels…
 Labels…
 
 Filters & Labels
-Filters en labels
+Filters & labels
 
 Archived Projects
 Gearchiveerde projecten
@@ -862,7 +862,7 @@ Go To…
 Ga naar…
 
 Layout:
-Weergave:
+Layout:
 
 Syncing…
 Synchroniseren…
@@ -946,10 +946,10 @@ Assigned to {}
 Toegewezen aan {}
 
 Assignee
-Toegewezen aan
+Verantwoordelijke
 
 Assignee:
-Toegewezen aan:
+Verantwoordelijke:
 
 Backups…
 Back-ups…
@@ -1063,7 +1063,7 @@ Deleted Tasks
 Verwijderde taken
 
 Description changed
-Beschrijving gewijzigd
+Omschrijving gewijzigd
 
 Diagram
 Schema
@@ -1132,7 +1132,7 @@ Graduation Cap
 Afstudeerhoed
 
 Group by:
-Groeperen op:
+Groepering:
 
 Headset
 Koptelefoon
@@ -1285,7 +1285,7 @@ No status
 Geen status
 
 No tasks fit what Display is set to show.
-Geen taak past bij wat Weergaveopties laat zien.
+Geen taak past bij wat Weergave laat zien.
 
 No tasks match it now.
 Er past nu geen taak bij.
@@ -1883,3 +1883,21 @@ Meer taken erboven
 
 More Tasks Below
 Meer taken eronder
+
+Upcoming
+Aankomend
+
+Overdue
+Over tijd
+
+Description
+Omschrijving
+
+Description:
+Omschrijving:
+
+New description
+Nieuwe omschrijving
+
+Board
+Board

@@ -12,7 +12,7 @@ use std::{
 
 use jiff::{Zoned, civil::Date};
 use olo_kit::{
-    Child, Cx, FocusHandle, KeyDownEvent, Menu, Modifiers, ScrollHandle, View, WindowHandle, WindowOptions,
+    Bounds, Child, Cx, FocusHandle, KeyDownEvent, Menu, Modifiers, Pixels, ScrollHandle, View, WindowHandle, WindowOptions,
     due::Due as Alarm,
     open_window, px,
     widgets::{SidePane, TextField, TextFieldEvent, open_alert, text_field},
@@ -261,6 +261,15 @@ pub struct Main {
     pub hover: Option<usize>,
     /// The pointer is on that row's circle.
     pub on_circle: bool,
+    /// Or on its date.
+    pub on_date: bool,
+    /// The room at each side of a list that is narrower than the window.
+    pub margin: f32,
+    /// Where the button Display is.
+    pub display_at: crate::panel::Seen,
+    /// What was pressed for the command that runs now: its panel hangs
+    /// there.
+    pub pressed_at: Option<Bounds<Pixels>>,
     pub drag: Option<list::Drag>,
     pub dropped: Option<list::Dropped>,
     pub older: list::Reaching,
@@ -538,6 +547,10 @@ impl Main {
             folds: HashMap::new(),
             hover: None,
             on_circle: false,
+            on_date: false,
+            margin: 0.0,
+            display_at: Default::default(),
+            pressed_at: None,
             drag: None,
             dropped: None,
             older: list::Reaching::default(),
@@ -2226,7 +2239,7 @@ impl View for Main {
             }
             "postpone" if may => self.act(&about, &Act::Postpone, cx),
             "reschedule" => {
-                let late: Vec<Id> = self.groups.iter().filter(|g| g.heading == Heading::Overdue).flat_map(|g| g.rows.iter().map(|r| r.task.id.clone())).collect();
+                let late = self.overdue();
                 if late.is_empty() || self.read_only() {
                     return false;
                 }
@@ -2666,6 +2679,39 @@ impl View for Main {
 }
 
 impl Main {
+    /// The tasks shown that were due before today, however they are put
+    /// together: grouped by priority they have no heading of their own.
+    pub fn overdue(&self) -> Vec<Id> {
+        let (today, tz) = (self.now.date(), self.now.time_zone());
+        let mut seen = HashSet::new();
+        let late = self.groups.iter().flat_map(|g| &g.rows).map(|r| &r.task).filter(|t| !t.checked && !self.lingering.contains_key(&t.id) && t.day(tz).is_some_and(|d| d < today));
+        late.filter(|t| seen.insert(t.id.clone())).map(|t| t.id.clone()).collect()
+    }
+
+    /// Whether a click on the date of a task in the list changes it.
+    pub fn date_opens(&self, t: &Task) -> bool {
+        !t.checked && !t.closing && !self.lingering.contains_key(&t.id) && self.may_change(&t.project)
+    }
+
+    /// Where the panel for a date hangs: at what was pressed for it, else at
+    /// the task that has the keyboard, in whatever way the place shows it.
+    pub fn place_for_panel(&self, deadline: bool) -> Option<Bounds<Pixels>> {
+        if self.pressed_at.is_some() {
+            return self.pressed_at;
+        }
+        if let Some(c) = &self.card {
+            return if deadline { c.deadline_at.get() } else { c.date_at.get() };
+        }
+        let id = self.on.as_ref()?;
+        if self.is_calendar() {
+            crate::cal::place_of(self, id)
+        } else if self.is_board() {
+            board::date_of(self, id)
+        } else {
+            list::date_of(self, id)
+        }
+    }
+
     /// The priorities as a menu, by the row they are for.
     fn priority_menu(&mut self, cx: &mut Cx<Self>) {
         let m = self.priority_items();

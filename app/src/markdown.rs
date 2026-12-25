@@ -177,6 +177,41 @@ impl Rich {
         Para::new(&self.text, size, &runs, width, most)
     }
 
+    /// The text as far as `end`, and “…”.
+    fn until(&self, end: usize) -> Rich {
+        let mut cut = Rich { text: self.text[..end].trim_end().to_owned(), ..Rich::default() };
+        let (mut left, mut last) = (cut.text.len(), Look::default());
+        for (n, look) in &self.parts {
+            if left == 0 {
+                break;
+            }
+            cut.parts.push(((*n).min(left), *look));
+            (left, last) = (left - (*n).min(left), *look);
+        }
+        cut.push("…", last);
+        cut
+    }
+
+    /// Laid out as one line no wider than `width`, and whether it is cut.
+    /// It is cut where the room ends, inside a word too: an address is one
+    /// long word, and would be gone as a whole.
+    pub fn one_line(&self, size: f32, base: &Font, ink: Hsla, width: f32, done: bool) -> (Para, bool) {
+        let para = |r: &Rich| r.para(size, base.clone(), ink, 100_000.0, Some(1), done);
+        let whole = para(self);
+        if whole.w <= width.ceil() {
+            return (whole, false);
+        }
+        let room = width - style::text_width_app("…", size, base);
+        let mut end = whole.index_at(olo_kit::point(px(room.max(0.0)), px(whole.lh / 2.0))).unwrap_or(0).min(self.text.len());
+        loop {
+            let cut = para(&self.until(end));
+            if end == 0 || cut.w <= width.ceil() {
+                return (cut, true);
+            }
+            end = self.text[..end].char_indices().next_back().map_or(0, |c| c.0);
+        }
+    }
+
     /// The link under a byte of the text.
     pub fn link_at(&self, i: usize) -> Option<&str> {
         self.links.iter().find(|(r, _)| r.contains(&i)).map(|(_, to)| to.as_str())

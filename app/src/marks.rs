@@ -21,8 +21,8 @@ use crate::{
 pub const CHECK: f32 = 18.0;
 pub const CHECK_X: f32 = 16.0;
 pub const TEXT_X: f32 = CHECK_X + CHECK + 10.0;
-/// One level of subtasks.
-pub const INDENT: f32 = 24.0;
+/// One level of subtasks: their circles stand under the title above them.
+pub const INDENT: f32 = TEXT_X - CHECK_X;
 
 /// `points` as a whole number of device pixels, one at the least.
 pub fn whole(g: &Painter, points: f32) -> f32 {
@@ -340,6 +340,62 @@ impl Fact {
     }
 }
 
+/// Where the date stands on a second line, from where that begins: for a
+/// click on it.
+pub fn date_in(facts: &[Fact]) -> Option<(f32, f32)> {
+    let mut x = 0.0;
+    for f in facts {
+        let wide = f.wide();
+        if matches!(f, Fact::Date { .. }) {
+            return Some((x, x + wide));
+        }
+        x += wide + APART;
+    }
+    None
+}
+
+/// Whether a point is on the date of a second line that begins at `x` with
+/// its middle at `cy`.
+pub fn on_date(facts: &[Fact], at: Point<Pixels>, x: Pixels, cy: Pixels) -> bool {
+    let high = f32::from(at.y - cy).abs() <= sized().detail() / 2.0 + 4.0;
+    high && date_in(facts).is_some_and(|(from, to)| (from - 4.0..=to + 4.0).contains(&f32::from(at.x - x)))
+}
+
+/// Tells agents of a date that a click changes.
+pub fn tell_date(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy: Pixels) {
+    let Some((from, to)) = date_in(facts) else { return };
+    let date: Vec<Fact> = facts.iter().filter(|f| matches!(f, Fact::Date { .. })).cloned().collect();
+    // (One with only the sign for a repeat has no words.)
+    let name = Some(said(&date)).filter(|s| !s.is_empty()).unwrap_or_else(|| w("Date").into());
+    let high = sized().detail() + 6.0;
+    let bounds = Bounds { origin: point(x + px(from), cy - px(high / 2.0)), size: size((px(to - from)).min(right - x - px(from)), px(high)) };
+    g.agent(olo_kit::agent::Node { role: "Link", name: Some(name.into()), bounds, enabled: true, clickable: true, ..Default::default() });
+}
+
+/// The ground under a date that the pointer is on, no further than
+/// `right`: a click there changes it.
+pub fn date_over(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy: Pixels, ground: Rgba, p: &Palette) {
+    let Some((from, to)) = date_in(facts) else { return };
+    let (left, end) = (x + px(from - 4.0), (x + px(to + 4.0)).min(right));
+    let r = style::snap_centred(g, point((left + end) / 2.0, cy), f32::from(end - left), sized().detail() + 6.0);
+    g.paint_quad(olo_kit::fill(r, style::c(style::hovered_ground(p, ground))).corner_radii(px(olo_kit::metrics::CARD_RADIUS)));
+}
+
+/// A label's name is never cut to a letter or two.
+const NAME: f32 = 48.0;
+
+/// How many labels with names so wide stand in `room`, with a count of the
+/// others. The last one's name may be cut.
+fn labels_in(names: &[f32], room: f32, count: impl Fn(usize) -> f32) -> usize {
+    let fits = |n: &usize| {
+        let before: f32 = names[..n.saturating_sub(1)].iter().map(|w| MARK + w + APART).sum();
+        let last = if *n > 0 { MARK + names[n - 1].min(NAME) + APART } else { 0.0 };
+        let others = names.len() - n;
+        before + last + if others > 0 { count(others) } else { -APART } <= room
+    };
+    (0..=names.len()).rev().find(fits).unwrap_or(0)
+}
+
 /// The room a description needs to be worth its place.
 const NOTE: f32 = 90.0;
 /// Between two facts.
@@ -436,17 +492,22 @@ pub fn with_reminders(w: &World) -> std::collections::HashSet<Id> {
     w.reminders.values().filter(|r| r.when != Remind::Before(w.user.auto_reminder.max(0))).map(|r| r.task.clone()).collect()
 }
 
-/// The second line, from `x` on, its middle at `cy`. `plain_ink` is the
+/// The second line, from `x` on, its middle at `cy`. `selected` is the
 /// one ink for all of it on a row that is selected. What doesn't fit goes:
-/// labels first from the end, then the description. A deadline without
-/// room for its date keeps its mark.
+/// labels first from the end, and “+2” says how many, then the
+/// description. A deadline without room for its date keeps its mark.
 #[allow(clippy::too_many_arguments)]
 pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy: Pixels, ground: Rgba, p: &Palette, selected: Option<Hsla>) {
     let quiet = selected.unwrap_or_else(|| style::secondary_text(p));
     let gap = px(APART);
     let mut x = x;
     let say = |g: &mut Painter, x: Pixels, text: SharedString, ink: Hsla| style::label_fit(g, x, cy, style::Align::Left, text, sized().detail(), plain(), ink, (right - x).max(px(0.0))).right();
-    let fits = |x: Pixels, text: &str| right - x >= px(style::text_width_app(text, sized().detail(), &plain()).ceil());
+    let wide = |text: &str| style::text_width_app(text, sized().detail(), &plain()).ceil();
+    let fits = |x: Pixels, text: &str| right - x >= px(wide(text));
+    let labels: Vec<&str> = facts.iter().filter_map(|f| if let Fact::Label(name, _) = f { Some(name.as_str()) } else { None }).collect();
+    let others = |n: usize| format!("+{n}");
+    // (Which label comes now, and how many of them there is room for.)
+    let (mut nth, mut shown) = (0, None);
     for f in facts {
         if x >= right - px(8.0) {
             break;
@@ -489,13 +550,23 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
                 say(g, x + px(11.0), name.clone().into(), quiet)
             }
             Fact::Label(name, c) => {
-                // (A name cut to a letter or two says nothing.)
-                let wide = style::text_width_app(name, sized().detail(), &plain()).min(48.0);
-                if right - x - px(MARK) < px(wide) {
-                    continue;
+                let shown = *shown.get_or_insert_with(|| labels_in(&labels.iter().map(|l| wide(l)).collect::<Vec<_>>(), f32::from(right - x), |n| wide(&others(n))));
+                nth += 1;
+                if nth <= shown {
+                    let rest = labels.len() - shown;
+                    let end = if nth == shown && rest > 0 { right - px(APART + wide(&others(rest))) } else { right };
+                    tag(g, x, cy, 11.0, colour(c, ground), ground);
+                    style::label_fit(g, x + px(MARK), cy, style::Align::Left, name.clone(), sized().detail(), plain(), quiet, end - x - px(MARK)).right()
+                } else {
+                    let said = others(labels.len() - shown);
+                    if nth > shown + 1 || !fits(x, &said) {
+                        continue;
+                    }
+                    let at = style::label(g, x, cy, style::Align::Left, said.clone(), sized().detail(), plain(), quiet);
+                    olo_kit::cut::note(g, labels[shown..].join(", ").into(), at);
+                    g.agent(olo_kit::agent::Node::label(said, at));
+                    at.right()
                 }
-                tag(g, x, cy, 11.0, colour(c, ground), ground);
-                say(g, x + px(MARK), name.clone().into(), quiet)
             }
             Fact::Note(text) => {
                 if right - x < px(NOTE) {
@@ -535,8 +606,12 @@ pub fn said(facts: &[Fact]) -> String {
         .join(", ")
 }
 
+/// No word that people write is longer: it is an address.
+const LONGEST: usize = 30;
+
 /// `text` on lines no wider than `room`, `most` of them; what is left goes
-/// on the last, which is cut where it is drawn.
+/// on the last, which is cut where it is drawn. An address that is wider
+/// than a line goes on on the next.
 pub fn wrapped(text: &str, size: f32, font: &olo_kit::Font, room: f32, most: usize) -> Vec<String> {
     let wide = |t: &str| style::text_width_app(t, size, font);
     let mut lines: Vec<String> = vec![String::new()];
@@ -545,6 +620,16 @@ pub fn wrapped(text: &str, size: f32, font: &olo_kit::Font, room: f32, most: usi
         let last = &mut lines[n - 1];
         let tried = if last.is_empty() { word.to_owned() } else { format!("{last} {word}") };
         if last.is_empty() || n == most || wide(&tried) <= room { *last = tried } else { lines.push(word.to_owned()) }
+        while word.chars().count() > LONGEST && lines.len() < most {
+            let last = lines.last_mut().expect("there is one");
+            if wide(last) <= room {
+                break;
+            }
+            let ends: Vec<usize> = last.char_indices().map(|c| c.0).skip(1).collect();
+            let Some(at) = ends.partition_point(|i| wide(&last[..*i]) <= room).checked_sub(1).map(|k| ends[k]) else { break };
+            let rest = last.split_off(at);
+            lines.push(rest);
+        }
     }
     lines
 }
@@ -563,4 +648,26 @@ pub fn whose(w: &World, t: &Task) -> Option<String> {
 pub fn project_of(w: &World, id: &Id) -> Option<(String, String)> {
     let p = w.projects.get(id)?;
     Some((if p.inbox { crate::words::w("Inbox").to_string() } else { p.name.clone() }, p.color.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// With as many labels as there is room for, and room for the count of
+    /// the others: a label that is left out is never left out silently.
+    #[test]
+    fn labels_that_do_not_fit_are_counted() {
+        let count = |_: usize| 16.0;
+        let names = [80.0, 80.0, 80.0];
+        let all = 3.0 * (MARK + 80.0) + 2.0 * APART;
+        assert_eq!(labels_in(&names, all, count), 3);
+        // (The last name is cut before a label goes.)
+        assert_eq!(labels_in(&names, all - 80.0 + NAME, count), 3);
+        assert_eq!(labels_in(&names, all - 81.0 + NAME, count), 2);
+        assert_eq!(labels_in(&names, MARK + NAME + APART + 16.0, count), 1);
+        assert_eq!(labels_in(&names, MARK + NAME + APART + 15.0, count), 0);
+        assert_eq!(labels_in(&[20.0], MARK + 20.0, count), 1);
+        assert_eq!(labels_in(&[], 0.0, count), 0);
+    }
 }

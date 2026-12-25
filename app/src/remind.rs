@@ -65,7 +65,7 @@ pub fn open(v: &mut Main, task: Id, cx: &mut Cx<Main>) {
     panel::open(&mut v.picker, w("Reminders"), wide(), move |cx| {
         let at = text_field(cx, |f| f.name(w("Date and Time")).hint(w("“tomorrow 9:00”")));
         cx.subscribe(&at, |v: &mut Reminders, e: &TextFieldEvent, cx| match e {
-            TextFieldEvent::Typed(_) => cx.send(Msg::Typed),
+            TextFieldEvent::Changed => cx.send(Msg::Typed),
             TextFieldEvent::Entered => v.add_at(cx),
             _ => {}
         });
@@ -179,6 +179,8 @@ impl View for Reminders {
             col = col.child(panel::note(w("Not in your plan"), false));
         }
         self.at.update(cx, |f, cx| f.set_enabled(own, cx));
+        // (Return adds what stands in the field: closing would lose it.)
+        let typed = !self.at.read(cx).text().trim().is_empty();
         col = col.child(
             div()
                 .flex()
@@ -186,7 +188,7 @@ impl View for Reminders {
                 .items_center()
                 .gap(px(m::STACK))
                 .child(TextControl::new(cx, &self.at).label(w("At:")).divider(labels()).width(field).error(self.unread.is_some()))
-                .child(Button::new(w("Add")).id("add-at").min_width(button).enabled(self.found.is_some()).on_click(cx.listener(|v: &mut Reminders, _: &ClickEvent, cx| v.add_at(cx)))),
+                .child(Button::new(w("Add")).id("add-at").default(typed).min_width(button).enabled(self.found.is_some()).on_click(cx.listener(|v: &mut Reminders, _: &ClickEvent, cx| v.add_at(cx)))),
         );
         let said = match (&self.found, &self.unread) {
             (_, Some(why)) => panel::note(why.clone(), true),
@@ -195,7 +197,7 @@ impl View for Reminders {
             _ => panel::note("", false),
         };
         col.child(said)
-            .child(div().flex().justify_end().child(Button::new(w("Done")).id("done").default(true).min_width(button).on_click(cx.listener(|_: &mut Reminders, _: &ClickEvent, cx| cx.close_window()))))
+            .child(div().flex().justify_end().child(Button::new(w("Done")).id("done").default(!typed).min_width(button).on_click(cx.listener(|_: &mut Reminders, _: &ClickEvent, cx| cx.close_window()))))
             .into_element()
     }
 

@@ -1,9 +1,12 @@
 //! What the small windows share: how they open, their buttons, and the
 //! list with a field over it that finds a project, a section or a label.
 
+use std::{cell::Cell, rc::Rc, time::Duration};
+
 use olo_kit::{
-    Bounds, Child, ClickEvent, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels,
-    ScrollHandle, SharedString, Styled as _, View, WindowHandle, WindowOptions, agent, div, metrics as m, open_window, point, px, size, style, theme,
+    Bounds, Child, ClickEvent, Corner, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter,
+    ParentElement as _, Pixels, Point, ScrollHandle, SharedString, Styled as _, View, WindowCx, WindowHandle, WindowKind, WindowOptions, WindowSpec, agent, canvas, div, metrics as m, open_window,
+    point, px, size, style, theme,
     widgets::{Button, ScrollView, StringView, TextControl, TextField, TextFieldEvent, button_width, open_alert, text_field},
 };
 use olo_sync::Mutex;
@@ -45,6 +48,191 @@ pub fn open<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, 
     let window = open_window(small(title, wide).child(), build);
     form_opened(&window);
     *kept = Some(Box::new(move || window.with(|cx| cx.close_window())));
+}
+
+/// From what a panel hangs from to the panel.
+const GAP: f32 = 4.0;
+/// How far from a date's left a panel beside it begins: the title over the
+/// date can be read, and on a board it is about where the card ends.
+const TITLE: f32 = 200.0;
+/// How long a panel waits, unseen, for the height of what it shows.
+const WAIT: Duration = Duration::from_millis(300);
+
+/// Closes a panel that hangs. False: it had gone already.
+type Shut = Box<dyn Fn(&mut WindowCx) -> bool>;
+
+/// The panel that hangs in a window, for the presses in that window.
+#[derive(Default)]
+struct Hanging {
+    open: Option<Shut>,
+    /// The last press put it away.
+    shut: bool,
+}
+
+/// Opens a small window as a menu opens: under the part `at` of the window
+/// `cx` is, or over it where there is no room below. Where there may be
+/// room for neither (`high` is about how high it gets), it is beside it. It
+/// has no tab, and a press beside it puts it away. When nothing says where,
+/// or the window isn't the one in use (a program asked, and the keyboard is
+/// somebody else's), it is a dialog.
+pub fn hang<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, (wide, high): (f32, f32), at: Option<Bounds<Pixels>>, cx: &mut WindowCx, build: impl FnOnce(&mut Cx<V>) -> V + Send + 'static) {
+    let Some(from) = at.filter(|_| cx.is_window_active()) else { return open(kept, title, wide, build) };
+    if let Some(close) = kept.take() {
+        close();
+    }
+    // (At once: a menu can't open beside another that is still there.)
+    if let Some(close) = cx.window_state::<Hanging>().open.take() {
+        close(cx);
+    }
+    let window = cx.viewport_size();
+    let (anchor, corner) = if clear(from, window.height, px(high + GAP), px(olo_kit::screen_room())) {
+        // (One that would reach past the window's right edge has its own
+        // right edge under that of what it hangs from.)
+        let left = if from.left() + px(wide) > window.width - px(m::WINDOW_INSET) { (from.right() - px(wide)).max(px(0.0)) } else { from.left() };
+        (Bounds { origin: point(left, from.top() - px(GAP)), size: size(px(wide), from.size.height + px(2.0 * GAP)) }, Corner::BottomLeft)
+    } else {
+        let right = (from.left() + px(TITLE)).min(window.width).max(from.right());
+        (Bounds { origin: point(from.left() - px(GAP), from.top()), size: size(right - from.left() + px(2.0 * GAP), from.size.height) }, Corner::TopRight)
+    };
+    let kind = WindowKind::Popup { parent: cx.window_id(), anchor, corner, offset: Point::default() };
+    let spec = WindowSpec { kind, ..WindowSpec::new(title, wide, 400.0) };
+    let Some(window) = cx.open_window_here(spec, move |cx| Hung::new(cx, wide, build)) else { return };
+    cx.window_state::<Hanging>().open = Some(Box::new(move |cx| window.with(cx, |cx| cx.close_window()).is_some()));
+    let handle = window.handle(cx);
+    form_opened(&handle);
+    *kept = Some(Box::new(move || handle.with(|cx| cx.close_window())));
+}
+
+/// Whether something so `high` surely has room under or over `from`, in a
+/// window or on a screen that high. A window isn't told where on the screen
+/// it is, nor where a popup went. Without room on either side Olo slides one
+/// until it fits, over what it hangs from.
+fn clear(from: Bounds<Pixels>, window: Pixels, high: Pixels, screen: Pixels) -> bool {
+    let in_window = high <= window - from.bottom() || high <= from.top();
+    in_window || from.size.height + high * 2.0 <= screen
+}
+
+/// A press in a window: a panel that hangs in it goes.
+pub fn press_in(cx: &mut WindowCx) {
+    let open = cx.window_state::<Hanging>().open.take();
+    let shut = open.is_some_and(|close| close(cx));
+    cx.window_state::<Hanging>().shut = shut;
+    if shut {
+        cx.stop_propagation();
+    }
+}
+
+/// The last thing in a window with panels, over all of it: a press that
+/// put one away does nothing to what is under it. (The frontmost thing has
+/// a press also when it was stopped, and a click is told apart from its
+/// press. So both end here.)
+pub fn guard() -> Element {
+    div()
+        .absolute()
+        .inset_0()
+        .on_any_mouse_down(|_, _| {})
+        .on_click(|_, cx| {
+            if cx.window_state::<Hanging>().shut {
+                cx.stop_propagation();
+            }
+        })
+        .into_element()
+}
+
+/// Where something in the window is, as last drawn.
+pub type Seen = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+/// `child`, and where it is: for a key that opens a panel under it.
+pub fn seen(at: Seen, child: impl olo_kit::IntoElement) -> Element {
+    div().relative().child(canvas(move |_, b| at.set(Some(b))).absolute().inset_0()).child(child).into_element()
+}
+
+/// The frame of a panel that hangs. It is as tall as what it shows, and
+/// scrolls when the screen has less room than that.
+struct Hung<V: View> {
+    inside: Child<V>,
+    wide: f32,
+    /// How high what it shows is.
+    need: f32,
+    /// The height it asked for.
+    asked: Option<f32>,
+    scroll: ScrollHandle,
+}
+
+enum Fit {
+    Need(f32),
+    Sized,
+}
+
+impl<V: View> Hung<V> {
+    fn new(cx: &mut Cx<Self>, wide: f32, build: impl FnOnce(&mut Cx<V>) -> V) -> Hung<V> {
+        let inside = cx.new_view(build);
+        cx.set_main_view(&inside);
+        // (It isn't seen in a height that it doesn't keep.)
+        cx.hold_commit(WAIT);
+        Hung { inside, wide, need: 0.0, asked: None, scroll: ScrollHandle::new() }
+    }
+}
+
+impl<V: View> View for Hung<V> {
+    type Message = Fit;
+
+    fn message(&mut self, fit: Fit, cx: &mut Cx<Self>) {
+        if let Fit::Need(high) = fit {
+            self.need = high.ceil();
+        }
+        if self.need <= 0.0 {
+            return;
+        }
+        let high = self.need.min(olo_kit::screen_room());
+        if (f32::from(cx.viewport_size().height) - high).abs() <= 0.5 {
+            self.asked = None;
+            cx.release_commit();
+        } else if self.asked != Some(high) {
+            self.asked = Some(high);
+            cx.hold_commit(WAIT);
+            cx.resize_window(size(px(self.wide), px(high)));
+        }
+        cx.invalidate();
+    }
+
+    fn body(&mut self, cx: &mut Cx<Self>) -> Element {
+        let p = theme::palette();
+        let inside = div().w_full().flex_shrink_0().on_bounds_changed(cx.msg_with(|b: &Bounds<Pixels>| Fit::Need(f32::from(b.size.height)))).child(self.inside.element());
+        let rim = canvas(|g, b| style::frame_rect(g, style::snap(g, b), style::c(theme::palette().frame_focused[0]))).paint_key(0).absolute().inset_0();
+        let shown = if self.need > olo_kit::screen_room() { ScrollView::new(&self.scroll).border(false).auto_hide(true).child(inside).into_element() } else { inside.into_element() };
+        div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(style::c(p.panel_background))
+            .font_family(style::UI_FONT)
+            .text_size(px(style::PLAIN_SIZE))
+            .line_height(olo_kit::relative(style::LINE_HEIGHT))
+            .text_color(style::c(p.panel_text))
+            .on_bounds_changed(cx.msg_with(|_: &Bounds<Pixels>| Fit::Sized))
+            // (A press puts a menu of one of its fields away, and does
+            // nothing else.)
+            .on_window_mouse_down(|_, cx| {
+                let open = olo_kit::menu::shown(cx).is_some();
+                cx.window_state::<Hanging>().shut = open;
+                if open {
+                    olo_kit::menu::put_away(cx);
+                    cx.stop_propagation();
+                }
+            })
+            .on_key_down(|e: &KeyDownEvent, cx| {
+                if e.keystroke.key == "w" && crate::win::with_command(&e.keystroke.modifiers) {
+                    cx.close_window();
+                    cx.stop_propagation();
+                }
+            })
+            .child(shown)
+            .child(rim)
+            .child(guard())
+            .into_element()
+    }
 }
 
 /// Cancel and the verb, at the foot of a form.

@@ -51,7 +51,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
 
 ## Use
 
-- Click a task to open it as a card over the list. Its circle completes it.
+- Click a task to open it as a card over the list. Its circle completes it, and
+  a click on its date changes the date.
 - Quick Add (Q) reads Todoist's own short forms: `Water the plants every
   friday 9:00 #Garden @outside p2 {fri}`. The description has a field of its
   own, or you type it in the same line after ` // `. Quick Add reads dates in

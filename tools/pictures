@@ -36,7 +36,7 @@ others() {
 small() {
     begin pic3 900x600 --light --scale 2
     trap 'tools/desk stop pic3 > /dev/null' EXIT
-    desk ipc pic3 "{\"type\": \"maximize\", \"id\": $(tools/desk ipc pic3 '{"type": "list_windows"}' | /usr/bin/python3 -c "import json, sys; print(next(w['id'] for w in json.load(sys.stdin)['windows'] if w['title'] == 'Tickbox'))")}"
+    desk ipc pic3 "{\"type\": \"toggle_zoom\", \"id\": $(tools/desk ipc pic3 '{"type": "list_windows"}' | /usr/bin/python3 -c "import json, sys; print(next(w['id'] for w in json.load(sys.stdin)['windows'] if w['title'] == 'Tickbox'))")}"
     go pic3 "show:#Kitchen"; shot pic3 narrow 0 0 450 300
 }
 lists & a=$!

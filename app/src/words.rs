@@ -117,6 +117,31 @@ fn long(d: Date, short: bool, year: bool) -> String {
     clock::with_weekday(weekday(d) as u8 - 1, &date, short)
 }
 
+/// A weekday in full, 0 for Monday, as it is written within a line. Olo's
+/// catalogs have “dinsdag” beside “Zaterdag”, and a language writes all
+/// seven alike.
+pub fn weekday_in_line(day: u8) -> String {
+    let name = clock::weekday_name(day, false);
+    if clock::weekday_name(1, false).starts_with(char::is_lowercase) { first(name, |c| c.to_lowercase().collect()) } else { name.to_owned() }
+}
+
+/// A date with its weekday in full, within a line.
+fn in_line(d: Date, year: bool) -> String {
+    let day = weekday(d) as u8 - 1;
+    long(d, false, year).replacen(clock::weekday_name(day, false), &weekday_in_line(day), 1)
+}
+
+/// `text` with its first letter changed.
+fn first(text: &str, change: impl Fn(char) -> String) -> String {
+    let mut all = text.chars();
+    all.next().map_or_else(String::new, |c| change(c) + all.as_str())
+}
+
+/// `text` as the start of a line.
+pub fn begun(text: String) -> String {
+    first(&text, |c| c.to_uppercase().collect())
+}
+
 /// Whole days from `today` to `d`.
 pub fn away(d: Date, today: Date) -> i32 {
     d.since((jiff::Unit::Day, today)).map_or(i32::MAX, |s| s.get_days())
@@ -136,16 +161,16 @@ pub fn day(d: Date, today: Date) -> String {
 
 /// A day as a heading: “Today · Thursday 24 December”.
 pub fn day_heading(d: Date, today: Date) -> String {
-    let date = long(d, false, d.year() != today.year());
+    let date = in_line(d, d.year() != today.year());
     match away(d, today) {
         -1..=1 => format!("{} · {date}", day(d, today)),
-        _ => date,
+        _ => begun(date),
     }
 }
 
 /// A day said in full, as the date panel says what it read.
 pub fn day_in_full(d: Date, today: Date) -> String {
-    long(d, false, d.year() != today.year())
+    begun(in_line(d, d.year() != today.year()))
 }
 
 /// “21 to 27 December”, “28 December to 3 January”. The language says
@@ -179,7 +204,7 @@ pub fn weekday_short(d: Date) -> String {
 }
 
 pub fn day_long(d: Date) -> String {
-    long(d, false, false)
+    begun(in_line(d, false))
 }
 
 /// “21 Dec”, without a year.

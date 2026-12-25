@@ -174,7 +174,7 @@ pub enum Drop {
 
 impl Drag {
     pub fn new(ids: Vec<Id>, from: Point<Pixels>, depth: usize) -> Drag {
-        Drag { ids, from, at: None, to: None, depth, scrolls: false, said: false }
+        Drag { ids, from, at: None, to: None, depth, scrolls: false, said: false, date: false }
     }
 }
 
@@ -187,6 +187,8 @@ pub struct Drag {
     depth: usize,
     scrolls: bool,
     said: bool,
+    /// The press was on the row's date: let go there, it is changed.
+    date: bool,
 }
 
 pub fn trouble(e: &Failure) -> String {
@@ -597,7 +599,28 @@ pub fn reached(v: &mut Main, run: u64, r: Result<Older, String>, cx: &mut Cx<Mai
     v.rework(cx);
 }
 
-/// Where a line is in the list, from its top.
+/// A list is no wider than this, in the usual text: its rows stay lines
+/// that can be read across. (Todoist's has about as much.)
+const MOST: f32 = 800.0;
+
+pub fn most() -> f32 {
+    sized().wide(MOST)
+}
+
+/// What is left on each side of the list, in a window with more room.
+pub fn margin(v: &Main, wide: f32, scale: f32) -> f32 {
+    if v.is_table() || v.is_board() || v.is_calendar() {
+        return 0.0;
+    }
+    ((wide - most()).max(0.0) / 2.0 * scale).floor() / scale
+}
+
+/// Where the rows begin in the window, and how wide they are.
+fn sheet(v: &Main) -> (Pixels, f32) {
+    let b = scroller(v).bounds();
+    (b.left() + px(v.margin), f32::from(b.size.width) - 2.0 * v.margin)
+}
+
 /// What scrolls the lines: the list, or the table's rows.
 fn scroller(v: &Main) -> olo_kit::ScrollHandle {
     if v.is_table() { v.table.model.scroll() } else { v.scroll.clone() }
@@ -658,8 +681,36 @@ fn reveal_heading(v: &Main, h: &Heading, cx: &mut Cx<Main>) {
 pub fn place_of(v: &Main, id: &Id) -> Option<Point<Pixels>> {
     let i = v.lines.iter().position(|l| l.id() == Some(id))?;
     let s = scroller(v);
-    let x = if v.is_table() { crate::table::cell_left(v) } else { s.bounds().left() + px(TEXT_X) };
+    let x = if v.is_table() { crate::table::cell_left(v) } else { sheet(v).0 + px(TEXT_X) };
     Some(point(x, s.bounds().top() + s.offset().y + px(span(v, i).1)))
+}
+
+/// Where a row's title and its second line begin, from its left.
+fn text_x(it: &Item) -> f32 {
+    TEXT_X + INDENT * it.row.depth.min(5) as f32
+}
+
+/// The row of a task from its date on, or from its title: what the panel
+/// for its date hangs under. None when it can't be seen.
+pub fn date_of(v: &Main, id: &Id) -> Option<Bounds<Pixels>> {
+    let i = v.lines.iter().position(|l| l.id() == Some(id))?;
+    let Line::Task(it) = &v.lines[i] else { return None };
+    let (b, (top, foot)) = (scroller(v).bounds(), span(v, i));
+    let y = b.top() + scroller(v).offset().y;
+    let (left, wide) = if v.is_table() {
+        (crate::table::cell_left(v), 1.0)
+    } else {
+        let (from, to) = marks::date_in(&it.facts).unwrap_or((0.0, 1.0));
+        (sheet(v).0 + px(text_x(it) + from), to - from)
+    };
+    let r = Bounds { origin: point(left, y + px(top)), size: size(px(wide), px(foot - top)) };
+    Some(r.intersect(&b)).filter(|r| r.size.height > px(0.0))
+}
+
+/// Whether a point `x` and `y` from a row's top left is on its date, and
+/// that can be changed.
+fn on_date(v: &Main, it: &Item, x: f32, y: f32) -> bool {
+    !v.is_table() && v.date_opens(&it.row.task) && marks::on_date(&it.facts, point(px(x), px(y)), px(text_x(it)), px(sized().second()))
 }
 
 /// Where a row's title begins, and its middle, in the window, once nothing
@@ -672,7 +723,7 @@ fn title_at(v: &Main, id: &Id) -> Option<(Point<Pixels>, f32)> {
     let y = b.top() + s.offset().y + px(if two { top + sized().first() } else { (top + foot) / 2.0 });
     let (left, right, step) = match v.is_table() {
         true => crate::table::titles(v),
-        false => (b.left() + px(TEXT_X), b.right() - px(CHECK_X), INDENT),
+        false => (sheet(v).0 + px(TEXT_X), sheet(v).0 + px(sheet(v).1 - CHECK_X), INDENT),
     };
     let x = left + px(step * depth);
     // (Less what a project's name takes at most.)
@@ -681,7 +732,8 @@ fn title_at(v: &Main, id: &Id) -> Option<(Point<Pixels>, f32)> {
     (b.top() < y && y < b.bottom()).then_some((point(x, y), room))
 }
 
-/// The line a point is on, and how far it is from its left and top.
+/// The line a point is on, beside it or not, and how far it is from its
+/// left and top.
 pub fn line_at(v: &Main, at: Point<Pixels>) -> Option<(usize, f32, f32)> {
     let s = scroller(v);
     let b = s.bounds();
@@ -694,7 +746,12 @@ pub fn line_at(v: &Main, at: Point<Pixels>) -> Option<(usize, f32, f32)> {
     let tops = v.slide.as_ref().map_or(&v.tops, |s| &s.at.tops);
     let i = tops.get(1..).unwrap_or_default().partition_point(|end| *end <= y);
     let on = i < v.lines.len() && y >= tops[i] && v.slide.as_ref().is_none_or(|s| y < tops[i] + s.at.own[i]);
-    on.then(|| (i, f32::from(at.x - b.left() - s.offset().x), y - tops[i]))
+    on.then(|| (i, f32::from(at.x - sheet(v).0 - s.offset().x), y - tops[i]))
+}
+
+/// The line under a point.
+fn line_under(v: &Main, at: Point<Pixels>) -> Option<(usize, f32, f32)> {
+    line_at(v, at).filter(|(_, x, _)| (0.0..sheet(v).1).contains(x))
 }
 
 /// The ground of a row, and its one ink when it is selected.
@@ -729,7 +786,7 @@ fn line_shows(v: &Main, i: usize) -> u64 {
                 (&t.title, v.done(t).key(), t.priority, t.uncompletable()),
                 (&it.facts, &it.project, it.waiting, &it.at, &it.who),
                 (it.row.depth, it.row.folds, it.row.folded),
-                (selected(v, &t.id), v.on.as_ref() == Some(&t.id), v.focused, hover, hover && v.on_circle),
+                (selected(v, &t.id), v.on.as_ref() == Some(&t.id), v.focused, hover, hover && v.on_circle, hover && v.on_date),
                 (held(v, &t.id), lands(v, &t.id)),
                 v.renaming.as_ref().is_some_and(|r| r.0 == t.id),
                 v.now.date(),
@@ -740,15 +797,19 @@ fn line_shows(v: &Main, i: usize) -> u64 {
 }
 
 /// A task's title in its ink, and in the quiet one with a line through it
-/// as far as it is completed.
+/// as far as it is completed. One that is cut has the whole of it in a tip.
 #[allow(clippy::too_many_arguments)]
 pub fn title(g: &mut Painter, t: &Task, x: Pixels, right: Pixels, cy: Pixels, (ink, quiet): (Hsla, Hsla), done: Tick) {
     let room = f32::from(right - x).max(0.0);
     let rich = Rich::line(t.name());
-    let para = |done: bool| rich.para(sized().plain(), marks::plain(), if done { quiet } else { ink }, room, Some(1), done);
-    let one = para(done.line >= 1.0);
+    let para = |done: bool| rich.one_line(sized().plain(), &marks::plain(), if done { quiet } else { ink }, room, done);
+    let (one, cut) = para(done.line >= 1.0);
     let at = point(x, style::snap_coord(g, cy - px(one.h / 2.0)));
-    motion::swept(g, Bounds { origin: at, size: size(px(one.w), px(one.h)) }, done.line, |g, done| para(done).paint(g, at));
+    let b = Bounds { origin: at, size: size(px(one.w), px(one.h)) };
+    motion::swept(g, b, done.line, |g, done| para(done).0.paint(g, at));
+    if cut {
+        olo_kit::cut::note(g, rich.text.clone().into(), b);
+    }
 }
 
 fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
@@ -1057,7 +1118,11 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
         title(g, t, x, end, cy, (ink, quiet), tick);
     }
     if two {
-        marks::second_line(g, &it.facts, x, b.right() - px(CHECK_X), b.top() + px(sized().second()), ground, p, one);
+        let (right, cy) = (b.right() - px(CHECK_X), b.top() + px(sized().second()));
+        if hover && v.on_date && !gone {
+            marks::date_over(g, &it.facts, x, right, cy, ground, p);
+        }
+        marks::second_line(g, &it.facts, x, right, cy, ground, p, one);
     }
     if gone {
         return;
@@ -1087,6 +1152,9 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
         focused: v.on.as_ref() == Some(&t.id) && v.focused,
         ..Default::default()
     });
+    if !it.facts.is_empty() && v.date_opens(t) {
+        marks::tell_date(g, &it.facts, b.left() + px(text_x(it)), b.right() - px(CHECK_X), b.top() + px(sized().second()));
+    }
 }
 
 /// What an empty place says, and whether its New Task helps.
@@ -1144,6 +1212,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
         v.scale = cx.scale_factor();
         lay(v, false);
     }
+    let beside = px(v.margin);
     let week = (v.place == Place::Upcoming).then(|| week(v, cx));
     // (The last row goes before the place says that it is empty.)
     let body = match empty(v).filter(|_| v.slide.is_none()) {
@@ -1166,7 +1235,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
         None if v.is_table() => crate::table::view(v, wide, cx),
         None => rows(v, cx),
     };
-    let bar = (v.place == Place::Activity && v.account.is_some() && v.shown().limits.activity).then(|| [crate::log::bar(v, cx), crate::log::rule()]);
+    let bar = (v.place == Place::Activity && v.account.is_some() && v.shown().limits.activity).then(|| [div().w_full().flex_shrink_0().px(beside).child(crate::log::bar(v, cx)).into_element(), crate::log::rule()]);
     div().size_full().flex().flex_col().children(week).children(bar.into_iter().flatten()).child(div().flex_1().min_h_0().child(body)).into_element()
 }
 
@@ -1204,22 +1273,22 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             .top(px(PAD + top))
             .h(px(high))
     });
-    let mut inner = div()
+    // (The room beside the rows is the list's too: a click there is one
+    // beside them, and it scrolls.)
+    let whole = div()
         .relative()
         .w_full()
         .h(px(high))
         .min_h_full()
-        .child(canvas(olo_kit::review::own_grid).absolute().inset_0())
-        .children(gone)
-        .child(rows)
         .on_mouse_down(MouseButton::Left, cx.listener(|v: &mut Main, e: &MouseDownEvent, cx| press(v, e, cx)))
         .on_mouse_down(MouseButton::Right, cx.listener(|v: &mut Main, e: &MouseDownEvent, cx| menu(v, e, cx)))
         .on_mouse_move(cx.listener(|v: &mut Main, e: &MouseMoveEvent, cx| {
-            let at = line_at(v, e.position);
+            let at = line_under(v, e.position);
             let over = at.map(|l| l.0);
             let circle = at.is_some_and(|(i, x, _)| matches!(v.lines.get(i), Some(Line::Task(it)) if on_circle(it, x)));
-            if (v.hover, v.on_circle) != (over, circle) && e.pressed_button.is_none() {
-                (v.hover, v.on_circle) = (over, circle);
+            let date = at.is_some_and(|(i, x, y)| matches!(v.lines.get(i), Some(Line::Task(it)) if on_date(v, it, x, y)));
+            if (v.hover, v.on_circle, v.on_date) != (over, circle, date) && e.pressed_button.is_none() {
+                (v.hover, v.on_circle, v.on_date) = (over, circle, date);
                 cx.invalidate();
             }
         }))
@@ -1228,6 +1297,8 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
                 cx.invalidate();
             }
         }));
+    let mut inner =
+        div().absolute().top(px(0.0)).bottom(px(0.0)).left(px(v.margin)).right(px(v.margin)).child(canvas(olo_kit::review::own_grid).absolute().inset_0()).children(gone).child(rows);
     if let Some((i, depth)) = entry_at {
         let (top, foot) = span(v, i);
         // (While it opens, as much of it shows as there is room for.)
@@ -1283,11 +1354,11 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         );
     }
     let scroll = v.scroll.clone();
-    let list = ScrollView::new(&v.scroll).border(false).auto_hide(true).child(inner);
+    let list = ScrollView::new(&v.scroll).border(false).auto_hide(true).child(whole.child(inner));
     let mut out = div().relative().size_full().on_scroll_of(&scroll, cx.listener(|v: &mut Main, _: &Point<Pixels>, cx| scrolled(v, cx))).child(list);
     // (While a task of Today is dragged, the foot of the list is tomorrow.)
     if v.place == Place::Today && v.drag.as_ref().is_some_and(|d| d.at.is_some()) {
-        let on = foot == Some(Drop::Tomorrow);
+        let (on, from) = (foot == Some(Drop::Tomorrow), v.margin + TEXT_X);
         out = out.child(
             canvas(move |g, b| {
                 let p = theme::palette();
@@ -1295,7 +1366,7 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
                 style::fill_rect(g, b, style::c(if on { p.list_selected_background } else { p.panel_background }));
                 style::hline(g, b.left(), b.right(), b.top(), marks::line(&p));
                 let ink = style::c(if on { p.list_selected_item_text } else { p.panel_text });
-                style::label(g, b.left() + px(TEXT_X), b.center().y, style::Align::Left, w("Tomorrow"), sized().plain(), marks::plain(), ink);
+                style::label(g, b.left() + px(from), b.center().y, style::Align::Left, w("Tomorrow"), sized().plain(), marks::plain(), ink);
             })
             .paint_key(on as u64)
             .absolute()
@@ -1384,11 +1455,14 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
     let first = v.from.unwrap_or_else(|| v.now.date());
     let today = v.now.date();
     let days: Vec<(Date, bool)> = (0..7).map(|n| plus(first, n)).map(|d| (d, v.groups.iter().any(|g| g.heading == Heading::Day(d) && !g.rows.is_empty()))).collect();
-    let key = style::key((&days, today));
+    let (key, beside) = (style::key((&days, today, v.margin.to_bits())), v.margin);
+    // (As wide as the list below it.)
+    let within = move |b: Bounds<Pixels>| Bounds { origin: point(b.left() + px(beside), b.top()), size: size(b.size.width - px(2.0 * beside), b.size.height) };
     let paint = canvas(move |g, b| {
         let p = theme::palette();
         olo_kit::review::own_grid(g, b);
-        let (b, z) = (style::snap(g, b), sized());
+        style::hline_above(g, b.left(), b.right(), b.bottom(), marks::rule(&p));
+        let (b, z) = (style::snap(g, within(b)), sized());
         let step = (f32::from(b.size.width) - 2.0 * CHECK_X) / 7.0;
         for (n, (d, has)) in days.iter().enumerate() {
             let x = b.left() + px(CHECK_X + step * (n as f32 + 0.5));
@@ -1406,7 +1480,6 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
             let cell = Bounds { origin: point(b.left() + px(CHECK_X + step * n as f32), b.top()), size: size(px(step), b.size.height) };
             g.agent(agent::Node::button(words::day_in_full(*d, today), cell));
         }
-        style::hline_above(g, b.left(), b.right(), b.bottom(), marks::rule(&p));
     })
     .paint_key(key)
     .size_full();
@@ -1422,7 +1495,7 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |v: &mut Main, e: &MouseDownEvent, cx| {
-                let b: Bounds<Pixels> = area.get();
+                let b: Bounds<Pixels> = within(area.get());
                 let step = (f32::from(b.size.width) - 2.0 * CHECK_X) / 7.0;
                 let n = ((f32::from(e.position.x - b.left()) - CHECK_X) / step).floor();
                 if (0.0..7.0).contains(&n) {
@@ -1437,7 +1510,7 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
 /// Whether a point `x` from the left of a line whose words at the right
 /// are `words` (the last first) is on one of them.
 pub fn at_right(v: &Main, x: f32, words: &[olo_kit::SharedString]) -> Option<usize> {
-    let mut end = f32::from(v.scroll.bounds().size.width) - CHECK_X;
+    let mut end = sheet(v).1 - CHECK_X;
     for (i, w) in words.iter().enumerate() {
         let wide = style::text_width_app(w, sized().plain(), &marks::plain());
         if x <= end + 6.0 && x >= end - wide - 6.0 {
@@ -1451,7 +1524,7 @@ pub fn at_right(v: &Main, x: f32, words: &[olo_kit::SharedString]) -> Option<usi
 fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
     // (A click beside the line: an empty one goes, words stay in it.)
     let typing = v.adding.is_some() && !v.entry.read(cx).text().trim().is_empty();
-    let hit = line_at(v, e.position);
+    let hit = line_under(v, e.position);
     if let Some((i, ..)) = hit
         && matches!(v.lines[i], Line::Entry(_))
     {
@@ -1466,12 +1539,16 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         v.rework(cx);
     }
     v.focus.focus(cx);
-    let Some((line, x, _)) = line else {
+    let Some((line, x, y)) = line else {
         v.on = None;
         cx.invalidate();
         return;
     };
+    let date = matches!(&line, Line::Task(it) if on_date(v, it, x, y));
     press_line(v, line, x, e.position, cx);
+    if let Some(d) = &mut v.drag {
+        d.date = date;
+    }
 }
 
 /// Whether `x` from a row's left is on the circle that completes it.
@@ -1508,12 +1585,20 @@ pub fn press_line(v: &mut Main, line: Line, x: f32, at: Point<Pixels>, cx: &mut 
             v.drag = Some(Drag::new(ids, at, it.row.depth));
             cx.invalidate();
         }
-        Line::Heading { of: Heading::Overdue, .. } if at_right(v, x, &[w("Reschedule")]).is_some() => _ = v.command("reschedule", cx),
+        Line::Heading { of: Heading::Overdue, .. } if at_right(v, x, &[w("Reschedule")]).is_some() => {
+            v.pressed_at = v.lines.iter().position(|l| matches!(l, Line::Heading { of: Heading::Overdue, .. })).map(|i| {
+                let (b, (top, foot), (left, wide)) = (scroller(v).bounds(), span(v, i), sheet(v));
+                let word = style::text_width_app(&w("Reschedule"), sized().plain(), &marks::plain());
+                Bounds { origin: point(left + px(wide - CHECK_X - word), b.top() + scroller(v).offset().y + px(top)), size: size(px(word), px(foot - top)) }
+            });
+            _ = v.command("reschedule", cx);
+            v.pressed_at = None;
+        }
         Line::Heading { of: Heading::News, .. } if at_right(v, x, &[w("Mark All as Read")]).is_some() => _ = v.command("notice-all", cx),
         Line::Event(e) => crate::log::press_event(v, &e, cx),
         Line::Notice(n) => crate::log::press_notice(v, &n, x, cx),
         Line::Heading { of: Heading::Section(id), folded, .. } => {
-            if x > f32::from(v.scroll.bounds().size.width) - CHECK_X - 18.0 {
+            if x > sheet(v).1 - CHECK_X - 18.0 {
                 section_menu(v, &id, at, cx);
             } else {
                 v.fold(&id, !folded, cx);
@@ -1606,7 +1691,7 @@ pub fn ask_discard(seq: i64, cx: &mut Cx<Main>) {
 }
 
 fn menu(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
-    let Some((i, ..)) = line_at(v, e.position) else { return };
+    let Some((i, ..)) = line_under(v, e.position) else { return };
     v.focus.focus(cx);
     match v.lines[i].clone() {
         Line::Task(it) => v.task_menu(&it.row.task.id, e.position, cx),
@@ -1846,6 +1931,12 @@ pub fn release(v: &mut Main, cx: &mut Cx<Main>) {
     cx.invalidate();
     if d.at.is_none() {
         if v.is_table() && crate::table::pressed(v, cx) {
+            return;
+        }
+        if let Some(id) = v.on.clone().filter(|_| d.date) {
+            v.pressed_at = date_of(v, &id);
+            crate::date::open(v, vec![id], crate::date::What::Date, cx);
+            v.pressed_at = None;
             return;
         }
         if let Some(id) = d.ids.first().filter(|_| d.ids.len() == 1).cloned().or(v.on.clone()) {

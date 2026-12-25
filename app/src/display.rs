@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use olo_kit::{
-    ClickEvent, Cx, Element, FocusHandle, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, div, metrics as m, px,
+    ClickEvent, Cx, Element, FocusHandle, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, agent, canvas, div, metrics as m, px, style, theme,
     widgets::{Button, CheckBox, MenuField, StringView, button_width},
 };
 use tickbox_core::{
@@ -24,6 +24,8 @@ use crate::{
 
 const WIDE: f32 = 340.0;
 const LABELS: f32 = 82.0;
+/// About how high it is with every setting it can have.
+const HIGH: f32 = 420.0;
 
 /// The column of labels: as wide as the widest in this language.
 fn labels() -> f32 {
@@ -72,13 +74,47 @@ fn group_name(by: look::By) -> SharedString {
     }
 }
 
-/// How many settings of the place aren't as Todoist has them at first.
+/// Which settings of a place aren't as Todoist has them at first. (What
+/// only some of the tasks show by, `Only` says itself.)
+struct Changed {
+    layout: bool,
+    group: bool,
+    sort: bool,
+    completed: bool,
+}
+
+impl Changed {
+    fn of(place: &Place, world: &World) -> Changed {
+        let (s, own) = (Sort::of(place, world), place.project(world).is_some());
+        Changed {
+            // (A project's layout is the project's own.)
+            layout: !own && place.layout(world) != Layout::List,
+            group: look::By::of(place, world).is_some(),
+            sort: s.descending || s.by != if own { By::Manual } else { By::Smart },
+            completed: place.view(world).show_completed,
+        }
+    }
+}
+
+/// How many there are.
 pub fn changed(v: &Main) -> usize {
-    let world = v.shown();
-    let s = Sort::of(&v.place, world);
-    let first = if v.place.project(world).is_some() { By::Manual } else { By::Smart };
-    let layout = v.place.project(world).is_none() && v.place.layout(world) != Layout::List;
-    layout as usize + (s.by != first || s.descending) as usize + v.show_completed() as usize + look::By::of(&v.place, world).is_some() as usize + Only::of(&v.place, world).count()
+    let c = Changed::of(&v.place, v.shown());
+    c.layout as usize + c.group as usize + c.sort as usize + v.show_completed() as usize + Only::of(&v.place, v.shown()).count()
+}
+
+/// A setting, with a dot before it when it isn't as it is at first.
+fn marked(changed: bool, setting: impl olo_kit::IntoElement) -> Element {
+    let row = div().relative().child(setting);
+    if !changed {
+        return row.into_element();
+    }
+    let dot = canvas(|g, b| {
+        // (The blue of text: the look's highlight is too dark for so small
+        // a sign on a dark ground.)
+        marks::disc(g, b.center(), 5.0, style::c(theme::palette().hue_text(olo_theme::Hue::Blue)));
+        g.agent(agent::Node { role: "Image", name: Some(w("Changed")), bounds: b, enabled: true, ..Default::default() });
+    });
+    row.child(dot.paint_key(0).absolute().left(px(-(m::WINDOW_INSET + 5.0) / 2.0)).top(px((m::CONTROL_HEIGHT - 5.0) / 2.0)).w(px(5.0)).h(px(5.0))).into_element()
 }
 
 /// The words of a menu's choices, and what the window's command says for
@@ -107,7 +143,8 @@ pub fn open(v: &mut Main, cx: &mut Cx<Main>) {
         return;
     }
     let (to, book, place) = (cx.messenger(), v.book.clone(), v.place.clone());
-    panel::open(&mut v.picker, w("Display"), wide(), move |cx| {
+    // (Under its button, also when a key or a menu asks for it.)
+    panel::hang(&mut v.picker, w("Display"), (wide(), HIGH), v.display_at.get(), cx, move |cx| {
         let me = cx.messenger();
         let ear = hub().listen(move |t| {
             if let Told::Book(b) = t {
@@ -165,11 +202,13 @@ impl View for Display {
             MenuField::new(id, names, at).label(label).divider(labels()).width(room).on_change(to)
         };
         let mut col = panel::bare_form(&self.frame, cx);
+        let changed = Changed::of(place, world);
 
         let layouts: Vec<Layout> = Layout::ALL.into_iter().filter(|l| place.allows(*l, world)).collect();
         let layout = place.layout(world);
         let at = layouts.iter().position(|l| *l == layout).unwrap_or(0);
-        col = col.child(menu("layout", w("Layout:"), layouts.iter().map(|l| layout_name(*l)).collect(), at, layouts.iter().map(|l| format!("layout:{}", l.word())).collect(), cx));
+        let names = layouts.iter().map(|l| layout_name(*l)).collect();
+        col = col.child(marked(changed.layout, menu("layout", w("Layout:"), names, at, layouts.iter().map(|l| format!("layout:{}", l.word())).collect(), cx)));
         if layouts.len() < Layout::ALL.len() {
             col = col.child(div().pl(px(labels())).child(panel::note(w("Your plan has no calendar and table."), false)));
         }
@@ -206,18 +245,20 @@ impl View for Display {
                 let at = now.and_then(|n| groups.iter().position(|g| *g == n)).map_or(0, |i| i + 1);
                 let names = std::iter::once(w("None")).chain(groups.iter().map(|g| group_name(*g))).collect();
                 let commands = std::iter::once("group:".into()).chain(groups.iter().map(|g| format!("group:{}", g.word()))).collect();
-                col = col.child(menu("group", w("Group by:"), names, at, commands, cx));
+                col = col.child(marked(changed.group, menu("group", w("Group by:"), names, at, commands, cx)));
             }
             let s = Sort::of(place, world);
             let sorts = list::sorts(place, world);
             let at = sorts.iter().position(|b| *b == s.by).unwrap_or(0);
-            col = col.child(menu("sort", w("Sort by:"), sorts.iter().map(|b| sort_name(*b)).collect(), at, sorts.iter().map(|b| format!("sort:{}", b.word())).collect(), cx));
+            let names = sorts.iter().map(|b| sort_name(*b)).collect();
+            col = col.child(marked(changed.sort, menu("sort", w("Sort by:"), names, at, sorts.iter().map(|b| format!("sort:{}", b.word())).collect(), cx)));
             if !matches!(s.by, By::Manual | By::Smart) {
                 let names = vec![w("Ascending"), w("Descending")];
                 col = col.child(menu("way", w("Order:"), names, s.descending as usize, vec!["descending:false".into(), "descending:true".into()], cx));
             }
         }
-        col = col.child(div().pl(px(labels())).child(CheckBox::new(w("Completed Tasks"), view.show_completed).on_toggle(cx.msg_with(|_: &bool| Msg::Do("show-completed".into())))));
+        let completed = CheckBox::new(w("Completed Tasks"), view.show_completed).on_toggle(cx.msg_with(|_: &bool| Msg::Do("show-completed".into())));
+        col = col.child(marked(changed.completed, div().pl(px(labels())).child(completed)));
 
         // Which of them show.
         let o = Only::of(place, world);
@@ -226,12 +267,14 @@ impl View for Display {
         let position = |d: Option<Days>| DAYS.iter().position(|x| x.1 == d).unwrap_or(0);
         // (Today and Upcoming are by date themselves.)
         if !matches!(place, Place::Today | Place::Upcoming) {
-            col = col.child(menu("only-date", w("Date:"), days(w("Any"), w("No Date")), position(o.date), DAYS.iter().map(|d| format!("only-date:{}", d.0)).collect(), cx));
+            let commands = DAYS.iter().map(|d| format!("only-date:{}", d.0)).collect();
+            col = col.child(marked(o.date.is_some(), menu("only-date", w("Date:"), days(w("Any"), w("No Date")), position(o.date), commands, cx)));
         }
         if world.limits.deadlines || o.deadline.is_some() {
             let mut names = days(w("Any"), w("No Deadline"));
             names[4] = w("With a Deadline");
-            col = col.child(menu("only-deadline", w("Deadline:"), names, position(o.deadline), DAYS.iter().map(|d| format!("only-deadline:{}", d.0)).collect(), cx));
+            let commands = DAYS.iter().map(|d| format!("only-deadline:{}", d.0)).collect();
+            col = col.child(marked(o.deadline.is_some(), menu("only-deadline", w("Deadline:"), names, position(o.deadline), commands, cx)));
         }
         // Menus to choose several from: a change turns one on or off.
         let many = |id: &'static str, label: SharedString, names: Vec<SharedString>, on: Vec<bool>, commands: Vec<String>, cx: &mut Cx<Display>| {
@@ -242,21 +285,20 @@ impl View for Display {
         let p = olo_kit::theme::palette();
         let levels: Vec<u8> = (1..=4).collect();
         let swatch = levels.iter().map(|n| Some((marks::priority(*n, p.menu_background, &p), words::priority(*n)))).collect();
-        col = col.child(
-            many(
-                "only-priority",
-                w("Priority:"),
-                levels.iter().map(|n| words::priority(*n)).collect(),
-                levels.iter().map(|n| o.priorities.contains(n)).collect(),
-                levels.iter().map(|n| format!("only-priority:{n}")).collect(),
-                cx,
-            )
-            .swatches(swatch),
+        let priorities = many(
+            "only-priority",
+            w("Priority:"),
+            levels.iter().map(|n| words::priority(*n)).collect(),
+            levels.iter().map(|n| o.priorities.contains(n)).collect(),
+            levels.iter().map(|n| format!("only-priority:{n}")).collect(),
+            cx,
         );
+        col = col.child(marked(!o.priorities.is_empty(), priorities.swatches(swatch)));
         let all = all_labels(world);
         if !all.is_empty() {
             let on = all.iter().map(|l| o.labels.contains(&l.to_lowercase())).collect();
-            col = col.child(many("only-label", w("Labels:"), all.iter().map(|l| l.clone().into()).collect(), on, all.iter().map(|l| format!("only-label:{l}")).collect(), cx));
+            let names = all.iter().map(|l| l.clone().into()).collect();
+            col = col.child(marked(!o.labels.is_empty(), many("only-label", w("Labels:"), names, on, all.iter().map(|l| format!("only-label:{l}")).collect(), cx)));
         }
         if place.project(world).map_or(world.shares(), |p| world.projects.get(p).is_some_and(|p| p.assigns())) && *place != Place::Mine {
             let mut all = people(place, world);
@@ -273,7 +315,8 @@ impl View for Display {
                 all.push((now.clone(), now.clone().into()));
                 all.len() - 1
             });
-            col = col.child(menu("only-who", w("Assignee:"), all.iter().map(|a| a.1.clone()).collect(), at, all.iter().map(|a| format!("only-who:{}", a.0)).collect(), cx));
+            let names = all.iter().map(|a| a.1.clone()).collect();
+            col = col.child(marked(o.who.is_some(), menu("only-who", w("Assignee:"), names, at, all.iter().map(|a| format!("only-who:{}", a.0)).collect(), cx)));
         }
         if !o.other.is_empty() {
             // (Set in another app: no menu here has it.)

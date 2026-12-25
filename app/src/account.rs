@@ -151,7 +151,7 @@ impl Account {
 }
 
 fn weekdays() -> Vec<SharedString> {
-    (0..7).map(|d| olo_kit::clock::weekday_name(d, false).into()).collect()
+    (0..7).map(|d| words::begun(words::weekday_in_line(d)).into()).collect()
 }
 
 impl View for Account {

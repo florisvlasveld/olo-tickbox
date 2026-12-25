@@ -37,7 +37,7 @@ use crate::{
     quick::Suggest,
     say,
     sizes::{Sizes, sized},
-    view::{does, tool},
+    view::{does, does_here, tool},
     win::{After, Main, Msg as Say, refit_field, with_command},
     words::{self, count, w},
 };
@@ -107,6 +107,9 @@ pub struct Card {
     side: ScrollHandle,
     writing: ScrollHandle,
     pub focus: FocusHandle,
+    /// Where the fields for its date and its deadline are, as last drawn.
+    pub date_at: panel::Seen,
+    pub deadline_at: panel::Seen,
     kept: String,
     /// It was opened from outside the list (a reminder, a link): its row is
     /// shown once the card is put away.
@@ -156,6 +159,8 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
         side: ScrollHandle::new(),
         writing: ScrollHandle::new(),
         focus: FocusHandle::new(),
+        date_at: Default::default(),
+        deadline_at: Default::default(),
         kept: draft,
         from_outside: false,
     };
@@ -1840,9 +1845,11 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
         col = col.child(field(sized(), w("Assignee"), who.map(|n| Value::new(Before::Person(n.clone()), n)).into_iter().collect(), wide, may, None, does(cx, "assign")));
     }
     let date = t.due.as_ref().map(|d| Value::due(d, &v.now, &p)).unwrap_or_default();
-    col = col.child(field(sized(), w("Date"), date, wide, may, None, does(cx, "date")));
+    let (date_at, deadline_at) = v.card.as_ref().map(|c| (c.date_at.clone(), c.deadline_at.clone())).unwrap_or_default();
+    col = col.child(panel::seen(date_at, field(sized(), w("Date"), date, wide, may, None, does_here(cx, "date"))));
     let deadline = t.deadline.map(|d| Value::new(Before::Mark(Mark::Deadline), words::day(d, v.now.date())).ink((d < v.now.date()).then_some(red)));
-    col = col.child(field(sized(), w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), does(cx, "deadline")));
+    let press = does_here(cx, "deadline");
+    col = col.child(panel::seen(deadline_at, field(sized(), w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), press)));
     let lasts = t.duration.filter(|d| !d.days).map(|d| d.amount);
     if t.duration.is_some() || t.due.as_ref().and_then(|d| d.time(v.now.time_zone())).is_some() {
         let long = t.duration.map(|d| Value::new(Before::Mark(Mark::Clock), words::duration(d)));

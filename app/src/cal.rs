@@ -474,6 +474,23 @@ pub fn reveal(v: &Main, id: &Id) {
     }
 }
 
+/// Where a task stands in the window, for the panel of its date. None when
+/// it can't be seen.
+pub fn place_of(v: &Main, id: &Id) -> Option<Bounds<Pixels>> {
+    let c = &v.cal;
+    let is = |i: usize| c.items[i].task.id == *id;
+    let (area, r) = if c.month {
+        let r = (0..c.weeks * 7).find_map(|n| c.cell_items(n).0.into_iter().find(|(i, _)| is(*i)).map(|(_, r)| r))?;
+        (c.head.get(), r + point(px(0.0), c.month_scroll.offset().y))
+    } else if let Some(b) = c.bars.iter().find(|b| b.row < MOST && is(b.item)) {
+        (c.head.get(), c.bar(b))
+    } else {
+        let s = c.slabs.iter().find(|s| is(s.item))?;
+        (c.grid.get(), c.slab(s) + point(px(0.0), c.scroll.offset().y))
+    };
+    Some((r + area.origin).intersect(&area)).filter(|r| r.size.height > px(0.0) && r.size.width > px(0.0))
+}
+
 fn snap(minutes: f32) -> i32 {
     (minutes / SNAP as f32).round() as i32 * SNAP
 }

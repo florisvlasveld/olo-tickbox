@@ -4,7 +4,7 @@
 
 use jiff::{civil::Date, civil::Time};
 use olo_kit::{
-    Child, ClickEvent, Cx, Element, IntoElement as _, ParentElement as _, SharedString, Styled as _, View, div, metrics as m, px, style, theme,
+    Bounds, Child, ClickEvent, Cx, Element, IntoElement as _, ParentElement as _, Pixels, SharedString, Styled as _, View, WindowCx, clock, div, metrics as m, px, style, theme,
     widgets::{CheckBox, MenuField, MonthGrid, TextControl, TextField, TextFieldEvent, control, month::Day, text_field},
 };
 use tickbox_core::{
@@ -76,18 +76,38 @@ impl Ask {
 pub fn open(v: &mut Main, ids: Vec<Id>, what: What, cx: &mut Cx<Main>) {
     let tasks: Vec<_> = ids.iter().filter_map(|i| v.shown().tasks.get(i)).cloned().collect();
     let ask = Ask::new(what, &tasks.iter().map(|t| &**t).collect::<Vec<_>>(), v.shown(), v.context());
+    // (For more than the task that is open it hangs at what was pressed.)
+    let at = if v.card.is_some() && ids.len() > 1 { v.pressed_at } else { v.place_for_panel(what == What::Deadline) };
     let to = cx.messenger();
-    show(&mut v.picker, ask, move |act| _ = to.send(Say::Act(ids.clone(), act)));
+    show(&mut v.picker, ask, at, cx, move |act| _ = to.send(Say::Act(ids.clone(), act)));
 }
 
-/// Opens the panel; `done` hears what was set.
-pub fn show(kept: &mut Option<panel::Closer>, ask: Ask, done: impl Fn(Act) + Send + 'static) {
+/// Opens the panel under the part `at` of the window; `done` hears what was
+/// set.
+pub fn show(kept: &mut Option<panel::Closer>, ask: Ask, at: Option<Bounds<Pixels>>, cx: &mut WindowCx, done: impl Fn(Act) + Send + 'static) {
     let title = match ask.what {
         What::Date => w("Date"),
         What::Deadline => w("Deadline"),
         What::Reschedule => w("Reschedule"),
     };
-    panel::open(kept, title, wide(), move |cx| Panel::new(cx, ask, Box::new(done)));
+    let high = if ask.what == What::Date { 510.0 } else { 390.0 };
+    panel::hang(kept, title, (wide(), high), at, cx, move |cx| Panel::new(cx, ask, Box::new(done)));
+}
+
+/// A date as the field says it: read there again, it is the same one. Empty
+/// for no date, and for one that can't be said so.
+fn in_field(due: Option<&Due>, c: &Context) -> String {
+    let Some(d) = due else { return String::new() };
+    let Some(at) = d.at.as_ref().filter(|_| !d.recurring) else { return d.string.clone() };
+    let tz = c.now.time_zone();
+    let (day, time) = (at.day(tz), at.time(tz));
+    let written = |year: bool| clock::written_date(day.year().into(), day.month() as u8, day.day() as u8, false, year);
+    // (“3 December” is the next one: a day that has passed needs its year.)
+    [written(false), written(true), day.to_string()]
+        .into_iter()
+        .map(|d| time.map_or_else(|| d.clone(), |t| format!("{d} {}", words::time(t))))
+        .find(|said| when::read(said, c).and_then(|f| f.due()?.at).is_some_and(|a| a.day(tz) == day && a.time(tz) == time))
+        .unwrap_or_default()
 }
 
 /// The form behind Custom….
@@ -116,6 +136,8 @@ pub enum Msg {
 pub struct Panel {
     ask: Ask,
     field: Child<TextField>,
+    /// What the field says when it opens: emptied, there is to be no date.
+    said: String,
     time_field: Child<TextField>,
     /// What the panel would set now.
     due: Option<Due>,
@@ -141,17 +163,24 @@ fn date_of(d: &Day) -> Option<Date> {
 impl Panel {
     fn new(cx: &mut Cx<Self>, ask: Ask, done: Box<dyn Fn(Act)>) -> Panel {
         let (z, tz) = (ask.context.now.clone(), ask.context.now.time_zone().clone());
-        let field = text_field(cx, |f| f.name(w("Date")).hint(if ask.what == What::Date { w("“fri 9:00”, “every 2 weeks”") } else { w("“fri”, “15 jan”") }));
+        let said = match ask.what {
+            What::Deadline => in_field(ask.deadline.map(|d| Due::on(At::Day(d))).as_ref(), &ask.context),
+            _ => in_field(ask.due.as_ref(), &ask.context),
+        };
+        let hint = if ask.what == What::Date { w("“fri 9:00”, “every 2 weeks”") } else { w("“fri”, “15 jan”") };
+        let field = text_field(cx, |f| f.name(w("Date")).hint(hint).with_text(said.clone()));
         cx.subscribe(&field, |v: &mut Panel, e: &TextFieldEvent, cx| match e {
-            TextFieldEvent::Typed(_) => cx.send(Msg::Typed),
+            TextFieldEvent::Changed => cx.send(Msg::Typed),
             TextFieldEvent::Entered => v.set(cx),
             _ => {}
         });
         field.focus(cx);
+        // (What is typed takes its place.)
+        field.update(cx, |f, cx| f.select_all_text(cx));
         let time = ask.due.as_ref().and_then(|d| d.time(&tz));
         let time_field = text_field(cx, |f| f.name(w("Time")).hint(w("None")).with_text(time.map(words::time).unwrap_or_default()));
         cx.subscribe(&time_field, |v: &mut Panel, e: &TextFieldEvent, cx| match e {
-            TextFieldEvent::Typed(_) => cx.send(Msg::TimeTyped),
+            TextFieldEvent::Changed => cx.send(Msg::TimeTyped),
             TextFieldEvent::Entered => v.set(cx),
             _ => {}
         });
@@ -162,6 +191,7 @@ impl Panel {
             minutes: ask.minutes,
             shown: (at.year() as i32, at.month() as u8),
             field,
+            said,
             time_field,
             unread: None,
             time_unread: false,
@@ -177,7 +207,9 @@ impl Panel {
         self.unread = None;
         self.changed = true;
         if text.is_empty() {
-            (self.due, self.deadline, self.changed) = (self.ask.due.clone(), self.ask.deadline, false);
+            (self.due, self.deadline, self.changed) = if self.said.is_empty() { (self.ask.due.clone(), self.ask.deadline, false) } else { (None, None, true) };
+            let time = self.due.as_ref().and_then(|d| d.time(self.ask.context.now.time_zone())).map(words::time).unwrap_or_default();
+            self.time_field.update(cx, |f, cx| f.set_text(time, cx));
             return;
         }
         let c = &self.ask.context;
@@ -229,6 +261,14 @@ impl Panel {
         self.time_unread = false;
         self.changed = true;
         self.due = self.timed(time);
+        self.say_again(cx);
+    }
+
+    /// The field says what was chosen below it.
+    fn say_again(&mut self, cx: &mut Cx<Self>) {
+        let said = in_field(self.due.as_ref(), &self.ask.context);
+        self.unread = None;
+        self.field.update(cx, |f, cx| f.set_text(said, cx));
     }
 
     fn timed(&self, time: Option<Time>) -> Option<Due> {
@@ -285,7 +325,7 @@ impl Panel {
     fn choices(&self) -> Vec<(SharedString, Option<Rule>)> {
         let c = &self.ask.context;
         let d = self.due.as_ref().and_then(|d| d.day(c.now.time_zone())).unwrap_or(c.now.date());
-        let name = olo_kit::clock::weekday_name(weekday(d) as u8 - 1, false);
+        let name = words::weekday_in_line(weekday(d) as u8 - 1);
         let yearly = olo_kit::clock::written_date(d.year().into(), d.month() as u8, d.day() as u8, false, false);
         vec![
             (w("None"), None),
@@ -309,7 +349,7 @@ impl Panel {
         let end = text_field(cx, |f| f.name(w("Until")).hint(w("Never")).with_text(r.as_ref().and_then(|r| r.end).map(|d| d.to_string()).unwrap_or_default()));
         for f in [&every, &end] {
             cx.subscribe(f, |v: &mut Panel, e: &TextFieldEvent, cx| match e {
-                TextFieldEvent::Typed(_) => v.customised(cx),
+                TextFieldEvent::Changed => v.customised(cx),
                 TextFieldEvent::Entered => v.set(cx),
                 _ => {}
             });
@@ -346,6 +386,7 @@ impl Panel {
         let rule = if unit == Unit::Week && !days.is_empty() { Rule::Weekdays(days, n) } else { Rule::Every(n, unit) };
         let r = Repeat { rule, from_completion: k.from_completion, time: None, start: None, end: end_day };
         self.repeats(Some(r));
+        self.say_again(cx);
     }
 
     /// A day was picked: that is what people mostly come for, so it is
@@ -510,7 +551,7 @@ impl Panel {
                 for i in (0..7).map(|n| (first + n) % 7) {
                     let on = k.days[i];
                     let name = olo_kit::clock::weekday_name(i as u8, true);
-                    let full = olo_kit::clock::weekday_name(i as u8, false);
+                    let full = words::begun(words::weekday_in_line(i as u8));
                     let said: String = name.chars().take(2).collect();
                     let across = ((room - labels()) - 12.0) / 7.0;
                     days = days.child(
@@ -565,6 +606,7 @@ impl View for Panel {
                     Some((_, rule)) => {
                         let r = rule.clone().map(|rule| Repeat { rule, from_completion: false, time: None, start: None, end: None });
                         self.repeats(r);
+                        self.say_again(cx);
                     }
                     // (The last is Custom…; one before it is what it is.)
                     None if i > all.len() || !self.due.as_ref().is_some_and(|d| d.recurring) || self.known() => self.start_custom(cx),
@@ -633,9 +675,10 @@ impl View for Panel {
         let tz = self.ask.context.now.time_zone().clone();
         let (said, trouble) = self.understood();
         let day = if self.ask.what == What::Deadline { self.deadline } else { self.due.as_ref().and_then(|d| d.day(&tz)) };
+        // (Not compact: there today's outline touches its number when it is
+        // the chosen day too, as it often is here.)
         let mut month = MonthGrid::new(w("Month"), self.shown.0, self.shown.1, day_of(today))
             .week_start((self.ask.context.week_start.clamp(1, 7) - 1) as u8)
-            .compact(true)
             .marked(self.ask.marked.iter().map(|d| day_of(*d)).collect::<Vec<_>>())
             .on_pick(cx.listener(|v: &mut Panel, d: &Day, cx| v.pick(date_of(d), cx)))
             .on_turn(cx.msg_with(|t: &(i32, u8)| Msg::Turn(t.0, t.1)));
@@ -664,5 +707,27 @@ impl Panel {
     fn known(&self) -> bool {
         let all = self.choices();
         self.repeat().is_some_and(|r| !r.from_completion && r.start.is_none() && r.end.is_none() && all.iter().any(|c| c.1.as_ref() == Some(&r.rule)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the field begins with is the date that the task has: nobody
+    /// loses a year by looking.
+    #[test]
+    fn the_field_says_the_date_it_reads() {
+        let now: jiff::Zoned = "2026-12-25T14:20:00+01:00[Europe/Amsterdam]".parse().unwrap();
+        let c = Context::new(now.clone(), &Default::default());
+        for days in (-800..800).step_by(7) {
+            let day = now.date().checked_add(jiff::Span::new().days(days)).unwrap();
+            for at in [At::Day(day), At::Local(day.at(9, 5, 0, 0)), At::Local(day.at(17, 0, 0, 0))] {
+                let said = in_field(Some(&Due::on(at.clone())), &c);
+                assert_eq!(when::read(&said, &c).and_then(|f| f.due()?.at), Some(at), "{said}");
+            }
+        }
+        assert_eq!(in_field(None, &c), "");
+        assert_eq!(in_field(Some(&Due::repeat("every 2 weeks", "en")), &c), "every 2 weeks");
     }
 }

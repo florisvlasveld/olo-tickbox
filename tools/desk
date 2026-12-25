@@ -203,6 +203,11 @@ def main():
             except ProcessLookupError:
                 pass
         ts("stop", name)
+    elif verb == "ipc":
+        r = ts(verb, name, *args, capture_output=True)
+        print(r.stdout, end="")
+        # (Olo refuses a command it doesn't know in its answer alone.)
+        sys.exit(r.stderr or r.returncode or ('"type":"error"' in r.stdout.replace(" ", "") and "desk: Olo refused it" or 0))
     else:
         sys.exit(ts(verb, name, *args).returncode)
 

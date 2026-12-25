@@ -295,7 +295,7 @@ impl Productivity {
                 .child(div().pl(px(m::STACK)).child(StringView::new(w("tasks")).dim(true)))
                 .into_element()
         };
-        let days: Vec<SharedString> = (0..7).map(|d| olo_kit::clock::weekday_name(d, false).into()).collect();
+        let days: Vec<SharedString> = (0..7).map(|d| words::begun(words::weekday_in_line(d)).into()).collect();
         div()
             .flex()
             .flex_col()

@@ -53,6 +53,8 @@ ENTRIES = {
     "Mail to a Project": ("ordinary", ["--show", "#Kitchen"]),
     "Save as Template": ("ordinary", ["--show", "#Kitchen"]),
     "Location": ("ordinary", ["--show", "Choose the worktop"]),
+    "A Date": ("ordinary", ["--show", "Choose the worktop"]),
+    "Reminders": ("ordinary", ["--show", "Choose the worktop"]),
     "Account": ("ordinary", []),
 }
 # What is done in a window before it is looked at. A command that ends in
@@ -77,6 +79,8 @@ THEN = {
     "Mail to a Project": ["project-mail:"],
     "Save as Template": ["project-template:"],
     "Location": ["location"],
+    "A Date": ["date"],
+    "Reminders": ["reminders"],
     "Account": ["account"],
 }
 # Narrower windows show the card alone (FILLS in app/src/card.rs).
@@ -135,8 +139,8 @@ def begin(lint, pid):
     todo = TO_DO.pop(env.get("TICKBOX_SECRETS"), [])
     for c in todo:
         window = (lint.ask_app(pid, {"tree": True}) or [])[0]
-        r = lint.ask_app(pid, {"invoke_in": {"surface": window["surface"], "command": c}})
-        assert r and r.get("ok"), f"{c}: {r}"
+        # (It is refused until the window has the account.)
+        desk.until(f"{c} to be possible", lambda: (lint.ask_app(pid, {"invoke_in": {"surface": window["surface"], "command": c}}) or {}).get("ok"))
     if todo and todo[0] not in ("layout:table", "layout:calendar") and not todo[0].startswith("place:"):
         desk.until(f"the window of {todo[-1]}", lambda: len(lint.ask_app(pid, {"tree": True}) or []) > 1)
 

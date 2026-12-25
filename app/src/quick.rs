@@ -6,8 +6,8 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 
 use jiff::Zoned;
 use olo_kit::{
-    Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, ScrollHandle,
-    SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, px, style, theme,
+    Bounds, Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels,
+    ScrollHandle, SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, px, style, theme,
     widgets::{ScrollView, StringView, TextControl, TextField, TextFieldEvent, control, open_alert, text_field},
 };
 use olo_sync::Mutex;
@@ -298,6 +298,8 @@ pub struct Add {
     plain: Vec<String>,
     names: Option<Suggest>,
     picker: Option<Box<dyn Fn()>>,
+    /// The field that was pressed for the command that runs now.
+    pressed_at: Option<Bounds<Pixels>>,
     /// The window that asked for it hears of the new task.
     from: Option<Messenger<crate::win::Msg>>,
     trouble: Option<String>,
@@ -370,6 +372,7 @@ impl Add {
             plain: saved.plain,
             names: None,
             picker: None,
+            pressed_at: None,
             from,
             trouble: None,
             _ear: ear,
@@ -568,7 +571,11 @@ impl Add {
         let mut out = Vec::new();
         macro_rules! does {
             ($command:literal, $cx:expr) => {
-                $cx.listener(move |v: &mut Add, _: &ClickEvent, cx| _ = v.command($command, cx))
+                $cx.listener(move |v: &mut Add, _: &ClickEvent, cx| {
+                    v.pressed_at = Some(cx.listener_bounds());
+                    _ = v.command($command, cx);
+                    v.pressed_at = None;
+                })
             };
         }
         // (Date, project, priority and labels are always there: the window
@@ -651,7 +658,7 @@ impl View for Add {
                 let what = if name == "date" { crate::date::What::Date } else { crate::date::What::Deadline };
                 let t = tickbox_core::model::Task { due: n.due, deadline: n.deadline, duration: n.minutes.map(tickbox_core::model::Duration::minutes), ..Default::default() };
                 let ask = crate::date::Ask::new(what, &[&t], &self.book.shown, self.context());
-                crate::date::show(&mut self.picker, ask, move |a| _ = to.send(Msg::Act(a)));
+                crate::date::show(&mut self.picker, ask, self.pressed_at, cx, move |a| _ = to.send(Msg::Act(a)));
             }
             "move" => {
                 let items = crate::pick::places(&self.book.shown, true, &|_| true);
@@ -725,10 +732,12 @@ impl View for Add {
         let may = self.may();
         let left = self.read.title.chars().count();
         let mut col = div()
+            .relative()
             .w_full()
             .p(px(m::WINDOW_INSET))
             .flex()
             .flex_col()
+            .on_window_mouse_down(|_, cx| panel::press_in(cx))
             .capture_key_down(cx.listener(|v: &mut Add, e: &KeyDownEvent, cx| {
                 let k = e.keystroke.key.as_str();
                 if k == "escape" {
@@ -800,7 +809,7 @@ impl View for Add {
         if !fields.is_empty() {
             col = col.child(div().mt(px(m::STACK)).flex().flex_col().children(fields));
         }
-        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE && !over, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx))).into_element()
+        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE && !over, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx))).child(panel::guard()).into_element()
     }
 
     fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {

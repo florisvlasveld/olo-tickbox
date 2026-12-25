@@ -45,6 +45,7 @@ over both. The size the window opens at is 900 × 560 points.
 | --- | --- |
 | Sidebar | 192 wide, from 140 to 320 by dragging its edge |
 | Header | 46 high |
+| List | 800 wide at most, in the middle of what is beside the sidebar |
 | Row with one line | 32 high |
 | Row with two lines | 44 high, the lines 17 apart |
 | Section heading | 30 high at the top, 40 further down |
@@ -58,6 +59,12 @@ Insets, gaps and buttons are `metrics::WINDOW_INSET`, `STACK`, `SPACING` and
 `CONTROL_HEIGHT`. Titles are `PLAIN_SIZE`, the second line `DETAIL_SIZE`, the
 place's name `LEAD_SIZE` and 4 more, as in To-Do. The rows and the text are
 these sizes until the person chooses others.
+
+In a wide window a list stays a column, so that a task's project can be read
+with its title. It gets wider with the text. The place's name stands over it, and
+lines and buttons still reach from edge to edge. The room beside the column
+scrolls with it, and a click there lets go of the task with the focus. A
+board, a table and a calendar use all of the window.
 
 ### Text size and row spacing
 
@@ -178,8 +185,9 @@ never changes, and a heading with nothing under it is left out.
 ### Header
 
 The place's mark, its name and a quiet line: "9 to do", and in Today "5 to
-do, 2 overdue". At the right is Display…. It reads "Display… (2)" when two
-settings differ from the default. A shared project also has Share….
+do, 2 overdue", whatever Today is grouped by. At the right is Display…. It
+reads "Display… (2)" when two settings differ from the default. A shared
+project also has Share….
 
 ### Rows
 
@@ -201,8 +209,12 @@ The second line, in this order, leaving out what the task lacks:
 4. Subtasks done, "1/3", with a branch.
 5. Comments, a figure with a speech bubble.
 6. Reminder, a bell, when it is not the automatic one.
-7. Labels, each a tag in its colour and its name.
+7. Labels, each a tag in its colour and its name. "+2" stands for two that
+   there is no room for, and a tip names them.
 8. The start of the description, if there is room.
+
+A title has one line. One that is too long is cut where the room ends, inside a
+word too, because an address is one long word. A tip has all of it.
 
 At the right of the title: the assignee's first letter in a circle or their
 picture, and the waiting mark. In Today, filters and labels the project
@@ -212,8 +224,9 @@ parts one task from the next.
 **The waiting mark** is an arrow up. It appears when the app is offline or
 the last try failed. An edit that is just on its way shows nothing.
 
-A row under the pointer changes its background, and a circle under the pointer
-shows the check mark that a click would give it. A row's commands are in the
+A row under the pointer changes its background, a circle under the pointer
+shows the check mark that a click would give it, and a date gets a ground of
+its own. A row's commands are in the
 Item menu and under a right click, in the same order.
 
 **What a row does**
@@ -222,6 +235,7 @@ Item menu and under a right click, in the same order.
 | --- | --- |
 | Click, Return | Opens the task's card |
 | Click the circle, Space, `E` | Completes it. A repeating one moves to its next date |
+| Click the date | Opens the date panel beside the row |
 | F2, ⌘E | Changes the title in the row |
 | ⇧Return | Opens the task in its own window |
 | ⌘ click, ⇧ click, `X` | Chooses several |
@@ -342,6 +356,8 @@ repeat (Postpone).
 A column for each section, 236 wide and 20 apart, or for each value it is
 grouped by. Cards have the row's circle, up to three lines of title, and what
 the second line of a row has on up to two lines, with `CARD_RADIUS` corners.
+An address in a title goes on on the next line. A click on the date opens its
+panel, as in a list.
 Cards drag between and within columns. A column's right click has the
 section's commands. An empty column keeps its New Task line. The last column
 is New Section.
@@ -397,6 +413,15 @@ opens that field's menu.
 
 ## 4. Panels and small windows
 
+Display… and the date panel hang from what they are about, as a menu does:
+Display… under its button, and a date under the row, the card or the field it
+belongs to, or over it where there is no room below. On a low screen a task in
+the middle may have room on neither side: then the panel is beside it, and
+leaves the date and the beginning of the title free.
+They have no tab. Escape or a press beside one closes it, and that press does
+nothing else. When there is nothing in view to hang from, they open as a dialog.
+The other panels are dialogs.
+
 ### Display…
 
 | Row | Choices |
@@ -408,8 +433,10 @@ opens that field's menu.
 | Show only | A menu each for Date, Deadline, Priority, Label and Assignee |
 | Calendar | Days, future occurrences, colour by |
 
-At the foot: Reset, and in a shared project Save for Everyone. The settings
-are Todoist's own, so they follow the person to the phone.
+A dot stands before each setting that isn't as it is at first, so the figure
+in the button can be found again. At the foot: Reset, and in a shared project
+Save for Everyone. The settings are Todoist's own, so they follow the person to
+the phone.
 
 While Read-Only is on, everything but Save for Everyone still works. The view
 is this program's alone, and a line says so: "Read-only. Todoist doesn't get
@@ -422,6 +449,9 @@ says what it understood: "Friday 1 January, 09:00". Under it Today, Tomorrow,
 This Weekend, Next Week and No Date, each with its weekday, then a month with
 a dot on days that hold tasks. At the foot Time, Duration and Repeat.
 
+- The field begins with the date the task has, selected, so what is typed takes
+  its place. A date that repeats begins with its own words. When the field is
+  emptied, the task has no date.
 - What it can't read: "“frday” isn't a date I know." and Return does nothing.
 - In a language the app doesn't read: "Todoist will read this when it syncs."
 - Repeat offers Every Day, Every Weekday, Every Week on Friday, Every Month on
@@ -434,7 +464,8 @@ a dot on days that hold tasks. At the foot Time, Duration and Repeat.
 
 A row for each, with a cross. A new one is "Before the Task" (at the time, 10,
 30 or 45 minutes, 1, 2 or 3 hours, 1 day, 1 week) or "Date and Time", with the
-same field as the date panel.
+same field as the date panel. Return adds what stands in that field. When it is
+empty, Return is Done.
 
 ### Quick Add
 

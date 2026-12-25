@@ -28,6 +28,10 @@ these two crates, `--release` makes the program to install.
 - `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0` keeps the tree small. Use the
   same values each time, or everything is built again. The first debug build
   took 3 minutes 45 seconds on an M1 Pro.
+- To see a new test fail without its fix, build a copy of the older sources with
+  the same tree: `tools/build TAG --tree work/olo-TAG` from the copy's folder.
+  A copy that differs gets the time of the build. With the times the files had,
+  cargo took older ones for built and tested the program before them.
 - The sources are formatted with this repository's `rustfmt.toml`, edition
   2024.
 - `TICKBOX_RELEASE` is the release that About and `--version` name. Without
@@ -115,6 +119,13 @@ What helps to know about it:
   changes nothing. An open window takes a new language at once.
 - A menu that is open is a window of its own in the tree. Its rows are
   `MenuItem`s, and Down and Return choose one.
+- Olo answers a command it doesn't know with `"type": "error"` and nothing else
+  happens. `tools/desk ipc` and the tests' `ts` fail on that answer. Two tests
+  and `tools/pictures` sent `maximize` for a while, which doesn't exist, and
+  looked at a window that had kept its size. The command is `toggle_zoom`.
+- A panel that hangs (Display…, the date) isn't in Olo's list of windows. The
+  app's own tree has it by its title, without its place. In a test, `T.panel`
+  finds it and `T.nodes(title)` reads it.
 - It is Olo's `tools/dev/tsession` underneath, which runs programs from the
   checkout's `target/debug`. `TSESSION_DIR` must be a folder of our own with
   mode 0700.
@@ -176,6 +187,33 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   `cx.listener_bounds()` instead. Links in an open task failed that way.
 - A small window uses `panel::bare_form`, which has no ground of its own, and
   opens with `panel::small`, so that it fits its content.
+- A panel that belongs to something in the window opens with `panel::hang`,
+  which makes a popup, as a menu is. `view::does_here` tells it what was
+  pressed, and `Main::place_for_panel` finds the task for a key. It needs a
+  window that is active. Without one, or without a place, it is a dialog.
+- Olo hands a program the presses beside its own popup, and closes nothing. The
+  window under it calls `panel::press_in` for every press.
+- `stop_propagation` in `on_window_mouse_down` doesn't keep a press from the
+  frontmost element, and the click that follows starts afresh. A press beside a
+  panel opened the row under it that way. So a window with panels ends with
+  `panel::guard`, a clear layer that takes both.
+- Olo puts a popup on the other side of its anchor when there is no room, and
+  when that has none either, slides it over the anchor. It doesn't tell the app
+  where the popup went. So `panel::hang` takes about how high a panel gets, and
+  opens it beside its anchor unless it surely fits below or above.
+- A popup has none of what Olo's frame does for a window: ⌘W, the tips of text
+  that is cut, and a second press that closes a field's menu. `Hung` does the
+  first and the last itself.
+- `Para::new(…, Some(1))` leaves out the word that doesn't fit, all of it. An
+  address in a title was gone that way. `Rich::one_line` cuts inside the word.
+- A text field says `Typed` for characters that were typed and `Changed` for
+  every change by a person, so also for Backspace, a paste and Undo. Listen to
+  `Changed`: the date and the reminder panel went on with a text that had been
+  deleted. `set_text` says neither.
+- Return in a field is the default button's, and the field's own `Entered`
+  comes only when there is no such button or it is disabled. The reminder panel
+  closed on Return and lost the time in its field, because “Done” was the
+  default. Now “Add” is, while there is text.
 - `TextField::no_controls` leaves out line breaks as well, because they are
   control characters. A field of several lines never has it. `engine/src/edit.rs`
   takes the other control characters out of descriptions and comments.
@@ -295,6 +333,15 @@ and Russian have the longest words. Japanese puts the month before the day, so
 a date or a range comes from `words::span` and its neighbours, never from
 pieces put together in the window. A column that holds a word takes its width
 from the word.
+
+The Dutch follows Todoist's own app where that has a word for the same thing:
+Aankomend, Over tijd, Herplannen, Omschrijving, Weergave, Verantwoordelijke.
+Olo's catalog has other words for some of them, so those have a line of their
+own. The way a person is addressed stays Olo's (“u”).
+
+Olo's catalogs write Monday, Saturday and Sunday with a capital in languages that
+have none for a weekday (“Zaterdag” beside “dinsdag”). `words::weekday_in_line`
+writes all seven alike, and `words::begun` gives the capital that starts a line.
 
 A word that Olo's catalog has with another meaning needs a line of its own.
 Olo's "Complete" is an adjective in most languages, for example, and ours is
