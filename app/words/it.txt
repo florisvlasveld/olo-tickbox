@@ -600,8 +600,8 @@ Uscire senza aggiungere questa attività?
 Leave
 Esci
 
-No Reminder
-Nessun promemoria
+Show Subtasks
+Mostra sottoattività
 
 You are signed out. Open Tickbox to sign in.
 Non hai effettuato l’accesso. Apri Tickbox per accedere.

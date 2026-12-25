@@ -1,10 +1,11 @@
 //! A task's reminders: those it has, each with a cross, and a new one by
-//! how long before the task or by a date and a time.
+//! how long before the task or by a date and a time. The task may still be
+//! one that is typed in Quick Add.
 
 use std::sync::Arc;
 
 use olo_kit::{
-    Child, ClickEvent, Cx, Element, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, div, metrics as m, px,
+    Bounds, Child, ClickEvent, Cx, Element, IntoElement as _, ParentElement as _, Pixels, SharedString, Styled as _, View, WindowCx, div, metrics as m, px,
     widgets::{Button, MenuField, StringView, TextControl, TextField, TextFieldEvent, button_width, text_field},
 };
 use tickbox_core::{Book, Id, model::Remind, when};
@@ -49,20 +50,40 @@ pub enum Msg {
     Drop(Id),
 }
 
+/// Whose reminders they are.
+pub enum Of {
+    Task(Id),
+    /// Those of a task that isn't made yet, which has a time or not.
+    New(Vec<Remind>, bool),
+}
+
+/// About how high it gets: with three reminders.
+const HIGH: f32 = 250.0;
+
+type Send = Box<dyn Fn(&Book, Act)>;
+
 pub struct Reminders {
     book: Arc<Book>,
-    task: Id,
+    of: Of,
     before: usize,
     at: Child<TextField>,
     found: Option<Remind>,
     unread: Option<String>,
-    to: Messenger<Say>,
+    to: Send,
     _ear: Ear,
 }
 
 pub fn open(v: &mut Main, task: Id, cx: &mut Cx<Main>) {
     let (to, book) = (cx.messenger(), v.book.clone());
-    panel::open(&mut v.picker, w("Reminders"), wide(), move |cx| {
+    let at = v.place_for_panel(std::slice::from_ref(&task), panel::About::Reminders);
+    let whose = task.clone();
+    show(&mut v.picker, book, Of::Task(task), at, cx, move |book, act| _ = to.send(Say::Act(vec![book.now(&whose)], act)));
+}
+
+/// Opens the panel at the part `at` of the window; `done` hears what is
+/// added and taken away. Of a new task those have their place for an ID.
+pub fn show(kept: &mut Option<panel::Closer>, book: Arc<Book>, of: Of, at: Option<Bounds<Pixels>>, cx: &mut WindowCx, done: impl Fn(&Book, Act) + std::marker::Send + 'static) {
+    panel::hang(kept, w("Reminders"), (wide(), HIGH), at, cx, move |cx| {
         let at = text_field(cx, |f| f.name(w("Date and Time")).hint(w("“tomorrow 9:00”")));
         cx.subscribe(&at, |v: &mut Reminders, e: &TextFieldEvent, cx| match e {
             TextFieldEvent::Changed => cx.send(Msg::Typed),
@@ -71,13 +92,37 @@ pub fn open(v: &mut Main, task: Id, cx: &mut Cx<Main>) {
         });
         let me = cx.messenger();
         let ear = hub().listen(move |t| _ = me.send(Msg::Told(t)));
-        Reminders { book, task, before: 1, at, found: None, unread: None, to, _ear: ear }
+        Reminders { book, of, before: 1, at, found: None, unread: None, to: Box::new(done), _ear: ear }
     });
 }
 
 impl Reminders {
-    fn send(&self, act: Act) {
-        self.to.send(Say::Act(vec![self.book.now(&self.task)], act));
+    fn send(&mut self, act: Act) {
+        if let Of::New(all, _) = &mut self.of {
+            match &act {
+                Act::Remind(r) if !all.contains(r) => all.push(r.clone()),
+                Act::DropReminder(id) => {
+                    if let Some(i) = id.parse().ok().filter(|i: &usize| *i < all.len()) {
+                        all.remove(i);
+                    }
+                }
+                _ => return,
+            }
+        }
+        (self.to)(&self.book, act);
+    }
+
+    /// Those it has, by what takes each away, and whether it has a time.
+    fn all(&self) -> (Vec<(Id, Remind)>, bool) {
+        match &self.of {
+            Of::New(all, timed) => (all.iter().enumerate().map(|(i, r)| (i.to_string().into(), r.clone())).collect(), *timed),
+            Of::Task(id) => {
+                let (world, id) = (&self.book.shown, self.book.now(id));
+                let timed = world.tasks.get(&id).and_then(|t| t.due.as_ref()).is_some_and(|d| d.time(now().time_zone()).is_some());
+                // (Those by place have a panel of their own.)
+                (world.reminders_of(&id).into_iter().filter(|r| !matches!(r.when, Remind::Place(_))).map(|r| (r.id.clone(), r.when.clone())).collect(), timed)
+            }
+        }
     }
 
     fn add_at(&mut self, cx: &mut Cx<Self>) {
@@ -111,8 +156,7 @@ impl View for Reminders {
         match message {
             Msg::Told(Told::Book(b)) => {
                 self.book = b;
-                let id = self.book.now(&self.task);
-                if !self.book.shown.tasks.contains_key(&id) {
+                if matches!(&self.of, Of::Task(id) if !self.book.shown.tasks.contains_key(&self.book.now(id))) {
                     cx.close_window();
                 }
             }
@@ -125,21 +169,17 @@ impl View for Reminders {
     }
 
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
-        let world = &self.book.shown;
-        let id = self.book.now(&self.task);
         let z = now();
-        let timed = world.tasks.get(&id).and_then(|t| t.due.as_ref()).is_some_and(|d| d.time(z.time_zone()).is_some());
-        let limits = &world.limits;
+        let (all, timed) = self.all();
+        let limits = &self.book.shown.limits;
         let mut col = panel::form(cx);
-        // (Those by place have a panel of their own.)
-        let all: Vec<_> = world.reminders_of(&id).into_iter().filter(|r| !matches!(r.when, Remind::Place(_))).collect();
         if all.is_empty() {
             col = col.child(StringView::new(w("This task has no reminders.")).dim(true));
         } else {
             let mut rows = div().w_full().flex().flex_col();
-            for r in &all {
-                let said = words::remind(&r.when, &z);
-                let gone = r.id.clone();
+            for (id, when) in &all {
+                let said = words::remind(when, &z);
+                let gone = id.clone();
                 let row = div().w_full().h(px(24.0)).flex().flex_row().items_center().child(div().flex_1().min_w_0().child(StringView::new(said.clone()).cut(true)));
                 let row = row.child(tool_for(format!("drop-{gone}"), say!("Remove: {}", said), Mark::Cross, cx.msg_with(move |_: &ClickEvent| Msg::Drop(gone.clone()))));
                 rows = rows.child(row);
@@ -170,7 +210,10 @@ impl View for Reminders {
                         .id("add-before")
                         .min_width(button)
                         .enabled(may_before)
-                        .on_click(cx.listener(move |v: &mut Reminders, _: &ClickEvent, _| v.send(Act::Remind(Remind::Before(pick))))),
+                        .on_click(cx.listener(move |v: &mut Reminders, _: &ClickEvent, cx| {
+                            v.send(Act::Remind(Remind::Before(pick)));
+                            cx.invalidate();
+                        })),
                 ),
         );
         if !timed {

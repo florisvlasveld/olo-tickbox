@@ -338,7 +338,7 @@ pub fn lay(v: &mut Main) {
         c.first = if c.cols == 7 { first_of_week(at, start) } else { at };
     }
     let end = plus(c.first, (c.cols * c.weeks) as i32);
-    let look = Look { show_completed: v.show_completed(), from: None };
+    let look = Look { show_completed: v.show_completed(), ..Look::default() };
     let found = dates::dated(&world, &v.place, &look, v.cal.first, end, &v.now);
     let c = &mut v.cal;
     (c.items, c.late, c.bare) = (found.on, found.late, found.bare);

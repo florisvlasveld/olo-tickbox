@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use tickbox_core::{
     Book, Command, Id, World,
     account::Account,
+    command,
     edit::{self, History, New, Step},
     look::{Layout, Only},
     model::{Due, Task, Tint},
@@ -162,11 +163,14 @@ pub enum After {
     Quiet,
     /// It is chosen in the list.
     Show(Id),
-    /// The new-task line empties, if it still says this.
-    Added(String),
-    /// So does the comment field, and the subtask line.
+    /// It was typed in the new-task line.
+    Added(Id),
+    /// Several lines were pasted there.
+    Lines,
+    /// The comment field empties, but for what was typed since.
     Said(Id, String),
-    Subtask(String),
+    /// It was typed in the subtask line of this task.
+    Subtask(Id, String),
     Place(Place),
 }
 
@@ -208,6 +212,15 @@ pub struct Adding {
     pub at: Spot,
     /// What the place gives a task made there.
     pub into: New,
+}
+
+/// A line that was entered and isn't on the disk yet.
+struct Entered {
+    id: Id,
+    line: String,
+    plain: Vec<String>,
+    at: Adding,
+    step: Step,
 }
 
 pub struct Main {
@@ -258,11 +271,17 @@ pub struct Main {
     pub cheer: crate::cheer::State,
     /// Folded here only: with Read-Only on, a fold isn't sent.
     pub folds: HashMap<Id, bool>,
+    /// The tasks whose subtasks show under them in this window, on a card
+    /// and where each task stands by itself.
+    pub opened: HashSet<Id>,
+    /// Which of the rows, counted from the top, has the keyboard: the same
+    /// task may be there twice.
+    pub on_row: usize,
     pub hover: Option<usize>,
     /// The pointer is on that row's circle.
     pub on_circle: bool,
-    /// Or on its date.
-    pub on_date: bool,
+    /// Or on this part of its second line.
+    pub on_part: Option<crate::marks::Part>,
     /// The room at each side of a list that is narrower than the window.
     pub margin: f32,
     /// Where the button Display is.
@@ -284,6 +303,8 @@ pub struct Main {
     pub typed: Quick,
     /// The task that was made of the line last.
     pub typed_in: Option<Id>,
+    /// The lines on their way to the disk.
+    entered: Vec<Entered>,
     /// Words of the line that are to stay words.
     pub plain: Vec<String>,
     pub search: Child<TextField>,
@@ -337,6 +358,8 @@ pub struct Saved {
     /// The day the person went to, in Upcoming or a calendar.
     from: Option<String>,
     history: serde_json::Value,
+    /// The tasks whose subtasks show.
+    opened: Vec<String>,
 }
 
 /// What each window keeps while the app becomes a newer one.
@@ -446,6 +469,11 @@ pub fn place_name(v: &Main, p: &Place) -> olo_kit::SharedString {
     }
 }
 
+/// A line that is put back, before what was typed since.
+pub fn before(line: String, now: &str) -> String {
+    if now.trim().is_empty() { line } else { format!("{line} {now}") }
+}
+
 /// The line a new task is typed in, in the person's text size.
 fn entry_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
     let f = text_field(cx, |f| f.name(w("New Task")).no_controls().font_size(sized().plain()).window_handles_paste().with_text(text));
@@ -545,9 +573,11 @@ impl Main {
             lit: None,
             cheer: Default::default(),
             folds: HashMap::new(),
+            opened: saved.opened.iter().map(|i| i.as_str().into()).collect(),
+            on_row: 0,
             hover: None,
             on_circle: false,
-            on_date: false,
+            on_part: None,
             margin: 0.0,
             display_at: Default::default(),
             pressed_at: None,
@@ -563,6 +593,7 @@ impl Main {
             adding: None,
             typed: Quick::default(),
             typed_in: None,
+            entered: Vec::new(),
             plain: Vec::new(),
             search,
             renaming: None,
@@ -747,14 +778,19 @@ impl Main {
         for id in self.on.iter_mut().chain(self.chosen.iter_mut()).chain(self.anchor.iter_mut()) {
             *id = self.book.now(id);
         }
+        self.opened = self.opened.iter().map(|id| self.book.now(id)).collect();
         let world = self.world.clone();
         self.chosen.retain(|id| world.tasks.contains_key(id));
+        // (Before the copy is there nothing is known to be gone.)
+        if self.loaded {
+            self.opened.retain(|id| world.tasks.contains_key(id));
+        }
         self.counts = places::counts(&self.book.shown, &self.now);
         // (A query is run where its figure shows: the favourites, and all
         // of them in their list.)
         let every = self.place == Place::Labels;
         self.counts.filters = places::found(&self.book.shown, self.book.shown.filters.values().filter(|f| every || f.favorite), &self.now);
-        let look = Look { show_completed: self.show_completed(), from: self.from };
+        let look = Look { show_completed: self.show_completed(), from: self.from, open: self.opened.clone() };
         self.groups = places::lay(&world, &self.place, &look, &self.now);
         self.scale = cx.scale_factor();
         // (What changes while something is dragged is under the pointer at
@@ -989,7 +1025,30 @@ impl Main {
         cx.invalidate();
     }
 
+    /// Whether subtasks are shown and hidden in this window alone. In a
+    /// project's own list Todoist keeps which are folded.
+    pub fn folds_here(&self) -> bool {
+        self.is_board() || !self.place.nests(&self.world)
+    }
+
+    /// Whether a task's open subtasks are hidden. None when it has none.
+    pub fn folded(&self, id: &Id) -> Option<bool> {
+        let t = self.world.tasks.get(id).filter(|t| !t.checked)?;
+        let has = self.world.tasks.values().any(|k| k.parent.as_ref() == Some(id));
+        has.then(|| if self.folds_here() { !self.opened.contains(id) } else { t.collapsed })
+    }
+
     pub fn fold(&mut self, id: &Id, on: bool, cx: &mut Cx<Self>) {
+        if self.folds_here() && self.world.tasks.contains_key(id) {
+            if on {
+                self.opened.remove(id);
+            } else {
+                self.opened.insert(id.clone());
+            }
+            self.here.now();
+            self.rework(cx);
+            return;
+        }
         let step = if let Some(t) = self.world.tasks.get(id) {
             edit::fold(t, on)
         } else if let Some(s) = self.world.sections.get(id) {
@@ -1114,7 +1173,13 @@ impl Main {
         if self.is_calendar() {
             return self.cal.ids();
         }
-        if self.is_board() { self.board.columns.iter().flat_map(|c| c.cards.iter().map(|s| s.row.task.id.clone())).collect() } else { self.lines.iter().filter_map(|l| l.id().cloned()).collect() }
+        if self.is_board() { board::ids(self) } else { self.lines.iter().filter_map(|l| l.id().cloned()).collect() }
+    }
+
+    /// Which of the rows `ids` has the keyboard.
+    pub fn row_with_keyboard(&self, ids: &[Id]) -> Option<usize> {
+        let on = self.on.as_ref()?;
+        Some(self.on_row).filter(|n| ids.get(*n) == Some(on)).or_else(|| ids.iter().position(|i| i == on))
     }
 
     pub fn step_focus(&mut self, by: isize, cx: &mut Cx<Self>) {
@@ -1122,13 +1187,13 @@ impl Main {
         if ids.is_empty() {
             return;
         }
-        let at = self.on.as_ref().and_then(|on| ids.iter().position(|i| i == on));
-        let to = match at {
+        let to = match self.row_with_keyboard(&ids) {
             Some(a) => (a as isize + by).clamp(0, ids.len() as isize - 1) as usize,
             None if by < 0 => ids.len() - 1,
             None => 0,
         };
         self.on = Some(ids[to].clone());
+        self.on_row = to;
         self.reveal(&ids[to].clone());
         cx.invalidate();
     }
@@ -1367,16 +1432,42 @@ impl Main {
             return;
         }
         let new = self.new_task(&a, &self.typed);
-        let (step, id) = edit::add(&self.book.shown, &new);
+        // (It may go after one that isn't on the disk yet.)
+        let (step, id) = if self.entered.is_empty() {
+            edit::add(&self.book.shown, &new)
+        } else {
+            let mut w = self.book.shown.clone();
+            for c in self.entered.iter().flat_map(|e| &e.step.forward) {
+                command::apply(&mut w, c, self.now.timestamp().as_second());
+            }
+            edit::add(&w, &new)
+        };
         self.typed_in = Some(id.clone());
         // (The next one goes right after it.)
         if let Some(a) = &mut self.adding
             && matches!(a.at, Spot::Before(_) | Spot::After(_))
         {
             (a.into.before, a.into.after) = (None, Some(id.clone()));
-            a.at = Spot::After(id);
+            a.at = Spot::After(id.clone());
         }
-        self.change(step, After::Added(line), cx);
+        // (The line is free at once: who types on doesn't wait for the disk.)
+        self.entered.push(Entered { id: id.clone(), line, plain: std::mem::take(&mut self.plain), at: a, step: step.clone() });
+        self.entry.update(cx, |f, cx| f.set_text("", cx));
+        self.read_entry(cx);
+        self.change(step, After::Added(id), cx);
+    }
+
+    /// The disk didn't take a line: it stands in its field again, before
+    /// what was typed since.
+    fn put_back(&mut self, id: &Id, cx: &mut Cx<Self>) {
+        let Some(e) = self.entered.iter().position(|e| e.id == *id).map(|i| self.entered.remove(i)) else { return };
+        if self.adding.as_ref().is_none_or(|a| a.at == Spot::After(id.clone())) {
+            self.adding = Some(e.at);
+        }
+        self.plain.extend(e.plain);
+        let line = before(e.line, self.entry.read(cx).text());
+        self.entry.update(cx, |f, cx| f.set_text(line, cx));
+        self.read_entry(cx);
     }
 
     fn add_lines(&mut self, lines: Vec<String>, cx: &mut Cx<Self>) {
@@ -1395,7 +1486,7 @@ impl Main {
             }
             step = step.and(one);
         }
-        self.change(step, After::Added(self.entry.read(cx).text().to_owned()), cx);
+        self.change(step, After::Lines, cx);
     }
 
     /// Pasted into the new-task line: several lines are several tasks,
@@ -1510,9 +1601,7 @@ impl Main {
                 }
                 "left" | "right" => {
                     let Some(id) = self.on.clone() else { return false };
-                    let folded = self.world.tasks.get(&id).is_some_and(|t| t.collapsed);
-                    let has = self.world.tasks.values().any(|t| t.parent.as_ref() == Some(&id));
-                    if has && folded == (key == "right") {
+                    if self.folded(&id) == Some(key == "right") {
                         self.fold(&id, key == "left", cx);
                     }
                     return true;
@@ -1743,7 +1832,7 @@ impl Main {
         m = add(m, "Activity", "place:activity").checked(self.place == Place::Activity).enabled(signed);
         out.push(add(m, "Notifications", "place:notifications").checked(self.place == Place::Notices).enabled(signed));
 
-        let (board, looks) = (self.is_board(), self.lays());
+        let looks = self.lays();
         let now = self.place.layout(&self.book.shown);
         let mut m = Menu::new("View");
         for (english, l, key) in [("As List", Layout::List, "l"), ("As Board", Layout::Board, "b"), ("As Calendar", Layout::Calendar, ""), ("As Table", Layout::Table, "")] {
@@ -1760,7 +1849,7 @@ impl Main {
         m = m.separator();
         m = add(m, "Display…", "display").enabled(looks && signed);
         m = add(m, "Show Completed", "show-completed").checked(self.show_completed()).enabled((looks && signed) || matches!(self.place, Place::Search(_)));
-        m = add(m, "Fold All", "fold-all").enabled(!board && self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds)));
+        m = add(m, "Fold All", "fold-all").enabled(if self.folds_here() { self.row_ids().iter().any(|id| self.opened.contains(id)) } else { self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds)) });
         m = add(m, "Edit Project…", "edit-project").enabled(in_project && here);
         m = add(m, "Share…", "share").enabled(matches!(self.place, Place::Project(_)) && self.place.project(&self.book.shown) != self.book.shown.inbox()).separator();
         // (The commands and keys that Olo's apps have for it.)
@@ -1809,6 +1898,10 @@ impl Main {
         m = add(m, "Reminders…", "reminders").enabled(may && one);
         m = lacks(add(m, "Location…", "location").enabled(may && one), limits.places > 0).separator();
         m = add(m, "New Subtask", "subtask").enabled(may && one);
+        if !self.alone && !self.is_calendar() {
+            let folded = task.filter(|_| one && self.card.is_none()).and_then(|t| self.folded(&t.id));
+            m = add(m, "Show Subtasks", "show-subtasks").checked(folded == Some(false)).enabled(folded.is_some());
+        }
         if !self.alone {
             m = add(m, "New Task Above", "above").enabled(may && one && self.card.is_none());
             m = add(m, "New Task Below", "below").enabled(may && one && self.card.is_none());
@@ -2050,6 +2143,9 @@ impl View for Main {
             }
             Msg::Made(Ok(step), after) => {
                 list::land(self);
+                if let After::Added(id) = &after {
+                    self.entered.retain(|e| e.id != *id);
+                }
                 let quiet = matches!(after, After::Quiet);
                 if !quiet {
                     self.history.push(step);
@@ -2062,24 +2158,23 @@ impl View for Main {
                     }
                     // (In a calendar one task fills its place.)
                     After::Added(_) if matches!(&self.adding, Some(Adding { at: Spot::Slot(..), .. })) => self.stop_adding(cx),
-                    After::Added(line) => {
-                        if self.entry.read(cx).text() == line {
-                            self.entry.update(cx, |f, cx| f.set_text("", cx));
-                            self.plain.clear();
-                            self.read_entry(cx);
-                        }
+                    After::Added(_) | After::Lines => {
                         self.rework(cx);
                         list::reveal_entry(self);
                     }
                     After::Said(id, text) => card::said(self, &id, &text, cx),
-                    After::Subtask(line) => card::added(self, &line, cx),
                     After::Place(p) => self.go(p, cx),
-                    After::Step | After::Quiet => {}
+                    After::Step | After::Quiet | After::Subtask(..) => {}
                 }
                 crate::cheer::written(self, cx);
             }
-            Msg::Made(Err(why), _) => {
+            Msg::Made(Err(why), after) => {
                 self.lingering.clear();
+                match after {
+                    After::Added(id) => self.put_back(&id, cx),
+                    After::Subtask(over, line) => card::put_back(self, &over, line, cx),
+                    _ => {}
+                }
                 self.rework(cx);
                 list::land(self);
                 self.not_made(&why, cx);
@@ -2320,13 +2415,18 @@ impl View for Main {
                 let Some((r, _)) = quick::reminder(&rest, &self.context()) else { return false };
                 self.act(&about, &Act::Remind(r), cx);
             }
+            "show-subtasks" => {
+                let task = if rest.is_empty() { first } else { Some(rest.into()) };
+                let Some((id, folded)) = task.and_then(|id| Some((id.clone(), self.folded(&id)?))) else { return false };
+                self.fold(&id, !folded, cx);
+            }
             "subtask" if may => {
                 let Some(first) = first else { return false };
                 if self.card.is_some() || self.is_board() || self.is_calendar() || self.project().is_none() {
                     card::open(self, &first, cx);
                     card::new_subtask(self, cx);
                 } else {
-                    if self.world.tasks.get(&first).is_some_and(|t| t.collapsed) {
+                    if self.folds_here() || self.folded(&first) == Some(true) {
                         self.fold(&first, false, cx);
                     }
                     self.add_at(&format!("under:{first}"), cx);
@@ -2529,7 +2629,12 @@ impl View for Main {
             "shortcuts" => crate::panel::shortcuts(&mut self.picker),
             "fold-all" => {
                 let ids: Vec<Id> = self.groups.iter().flat_map(|g| g.rows.iter()).filter(|r| r.folds && !r.folded).map(|r| r.task.id.clone()).collect();
-                if self.read_only() {
+                if self.folds_here() {
+                    let here = self.row_ids();
+                    self.opened.retain(|id| !here.contains(id));
+                    self.here.now();
+                    self.rework(cx);
+                } else if self.read_only() {
                     self.folds.extend(ids.into_iter().map(|i| (i, true)));
                     self.rework(cx);
                 } else {
@@ -2673,6 +2778,7 @@ impl View for Main {
             title: task.map(|t| crate::markdown::plain(t.name())).unwrap_or_default(),
             from: self.from.or(self.cal.from).map(|d| d.to_string()),
             history: self.history.save(),
+            opened: self.opened.iter().map(|i| i.to_string()).collect(),
         })))
         .ok()
     }
@@ -2684,7 +2790,7 @@ impl Main {
     pub fn overdue(&self) -> Vec<Id> {
         let (today, tz) = (self.now.date(), self.now.time_zone());
         let mut seen = HashSet::new();
-        let late = self.groups.iter().flat_map(|g| &g.rows).map(|r| &r.task).filter(|t| !t.checked && !self.lingering.contains_key(&t.id) && t.day(tz).is_some_and(|d| d < today));
+        let late = self.groups.iter().flat_map(|g| g.own()).map(|r| &r.task).filter(|t| !t.checked && !self.lingering.contains_key(&t.id) && t.day(tz).is_some_and(|d| d < today));
         late.filter(|t| seen.insert(t.id.clone())).map(|t| t.id.clone()).collect()
     }
 
@@ -2693,22 +2799,24 @@ impl Main {
         !t.checked && !t.closing && !self.lingering.contains_key(&t.id) && self.may_change(&t.project)
     }
 
-    /// Where the panel for a date hangs: at what was pressed for it, else at
-    /// the task that has the keyboard, in whatever way the place shows it.
-    pub fn place_for_panel(&self, deadline: bool) -> Option<Bounds<Pixels>> {
+    /// Where a panel about these tasks hangs: at what was pressed for it,
+    /// else at that field of the task that is open, else at the task that
+    /// has the keyboard, in whatever way the place shows it.
+    pub fn place_for_panel(&self, ids: &[Id], about: crate::panel::About) -> Option<Bounds<Pixels>> {
         if self.pressed_at.is_some() {
             return self.pressed_at;
         }
         if let Some(c) = &self.card {
-            return if deadline { c.deadline_at.get() } else { c.date_at.get() };
+            // (For more than the task that is open there is no such field.)
+            return c.at[about as usize].get().filter(|_| ids.len() == 1);
         }
-        let id = self.on.as_ref()?;
+        let (id, date) = (self.on.as_ref()?, about == crate::panel::About::Date);
         if self.is_calendar() {
             crate::cal::place_of(self, id)
         } else if self.is_board() {
-            board::date_of(self, id)
+            board::part_of(self, id, date)
         } else {
-            list::date_of(self, id)
+            list::part_of(self, id, date)
         }
     }
 

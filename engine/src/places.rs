@@ -1,7 +1,11 @@
 //! What each place shows: which tasks, under which headings, in what
 //! order. The window draws these and `--print` writes them.
 
-use std::{cmp::Ordering, collections::HashMap, sync::Arc};
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use jiff::{Zoned, civil::Date};
 
@@ -93,6 +97,13 @@ impl Place {
             Layout::Calendar => limits.calendar,
             Layout::Table => limits.table,
         }
+    }
+
+    /// Whether its tasks stand under one another as they do in the project.
+    /// Elsewhere each stands by itself, and shows its subtasks when asked.
+    pub fn nests(&self, w: &World) -> bool {
+        let view = self.view(w);
+        matches!(self, Place::Inbox | Place::Project(_)) && Pile::of(self, w).is_none() && view.filtered_by.is_none() && view.deadline.is_none()
     }
 
     /// Whether its order can be changed by hand.
@@ -231,6 +242,11 @@ impl Group {
     fn new(heading: Heading) -> Group {
         Group { heading, rows: Vec::new(), folded: false }
     }
+
+    /// The rows that stand here by themselves, without those under them.
+    pub fn own(&self) -> impl Iterator<Item = &Row> {
+        self.rows.iter().filter(|r| r.depth == 0)
+    }
 }
 
 /// How the place is looked at.
@@ -239,6 +255,9 @@ pub struct Look {
     pub show_completed: bool,
     /// The first day Upcoming shows; today unless the person went on.
     pub from: Option<Date>,
+    /// The tasks whose subtasks are shown under them, where each task
+    /// stands by itself.
+    pub open: HashSet<Id>,
 }
 
 /// What is asked about each task's place in the whole, once.
@@ -273,6 +292,34 @@ impl<'a> Whole<'a> {
     fn row(&self, task: Arc<Task>, depth: usize) -> Row {
         let kids = self.kids.get(&task.id).copied().unwrap_or_default();
         Row { kids, folds: false, folded: false, depth, task }
+    }
+
+    /// Tasks that stand by themselves, each with its subtasks under it
+    /// when it is open.
+    fn stand(&self, tasks: impl IntoIterator<Item = Arc<Task>>, look: &Look, out: &mut Vec<Row>) {
+        for t in tasks {
+            self.with_subtasks(t, 0, look, out);
+        }
+    }
+
+    fn with_subtasks(&self, t: Arc<Task>, depth: usize, look: &Look, out: &mut Vec<Row>) {
+        let mut row = self.row(t.clone(), depth);
+        let open = look.open.contains(&t.id) && depth < 12;
+        // (Only an open one's are looked for. One that was completed a
+        // moment ago still has its row.)
+        let under = if open && !t.checked { self.w.children(&t.id) } else { Vec::new() };
+        row.folds = !under.is_empty() || !t.checked && row.kids.0 < row.kids.1;
+        row.folded = row.folds && !open;
+        let shows = row.folds && open;
+        out.push(row);
+        if shows {
+            for k in under {
+                self.with_subtasks(k, depth + 1, look, out);
+            }
+            if look.show_completed {
+                out.extend(self.done(|d| d.parent.as_ref() == Some(&t.id)).into_iter().map(|d| self.row(d, depth + 1)));
+            }
+        }
     }
 
     /// When it comes: the date and time, or the deadline when it has no
@@ -362,7 +409,7 @@ impl<'a> Whole<'a> {
 
     /// A project's section with the tasks that Display's filters let
     /// through. One whose parent isn't let through stands in its place.
-    fn sieve(&self, of: Vec<Arc<Task>>, sort: Sort, keep: &dyn Fn(&Task) -> bool, out: &mut Vec<Row>) {
+    fn sieve(&self, of: Vec<Arc<Task>>, sort: Sort, look: &Look, keep: &dyn Fn(&Task) -> bool, out: &mut Vec<Row>) {
         let mut found = Vec::new();
         let mut next = of;
         while let Some(t) = next.pop() {
@@ -390,11 +437,11 @@ impl<'a> Whole<'a> {
         } else {
             found.sort_by(|a, b| self.compare(sort, a, b));
         }
-        out.extend(found.into_iter().map(|t| self.row(t, 0)));
+        self.stand(found, look, out);
     }
 
     /// Tasks put together by what they have in common.
-    fn piles(&self, by: Pile, tasks: Vec<Arc<Task>>) -> Vec<Group> {
+    fn piles(&self, by: Pile, tasks: Vec<Arc<Task>>, look: &Look) -> Vec<Group> {
         let today = self.now.date();
         let tz = self.now.time_zone();
         let labels: HashMap<String, usize> = self.w.labels_in_order().iter().enumerate().map(|(n, l)| (l.name.clone(), n)).collect();
@@ -429,8 +476,7 @@ impl<'a> Whole<'a> {
                 },
                 Pile::Project => ((self.projects.get(&t.project).map_or(i64::MAX, |n| *n as i64), t.project.to_string()), Heading::In(t.project.clone())),
             };
-            let row = self.row(t, 0);
-            piles.entry(at).or_insert_with(|| Group::new(heading)).rows.push(row);
+            self.stand([t], look, &mut piles.entry(at).or_insert_with(|| Group::new(heading)).rows);
         }
         piles.into_values().collect()
     }
@@ -460,7 +506,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
     let piled = |by: Pile, mut tasks: Vec<Arc<Task>>, sort: Sort| {
         let sort = Sort { by: if sort.by == By::Manual { By::Smart } else { sort.by }, ..sort };
         tasks.sort_by(|a, b| all.compare(sort, a, b));
-        all.piles(by, tasks)
+        all.piles(by, tasks, look)
     };
     match place {
         Place::Inbox | Place::Project(_) if pile.is_some() => {
@@ -479,7 +525,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
                 let mut g = Group::new(s.as_ref().map_or(Heading::Plain, |s| Heading::Section(s.id.clone())));
                 g.folded = s.as_ref().is_some_and(|s| s.collapsed);
                 if sifted {
-                    all.sieve(w.roots(p, id), sort, &keep, &mut g.rows);
+                    all.sieve(w.roots(p, id), sort, look, &keep, &mut g.rows);
                 } else {
                     all.tree(w.roots(p, id), 0, sort, look, &mut g.rows);
                 }
@@ -519,7 +565,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
             // (Overdue is never sorted by hand.)
             let smart = Sort { by: if sort.by == By::Manual { By::Smart } else { sort.by }, ..sort };
             old.sort_by(|a, b| all.compare(smart, a, b));
-            late.rows = old.into_iter().map(|t| all.row(t, 0)).collect();
+            all.stand(old, look, &mut late.rows);
             let mut out = Vec::new();
             if !late.rows.is_empty() && from == today {
                 out.push(late);
@@ -527,7 +573,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
             for (d, mut tasks) in days {
                 tasks.sort_by(|a, b| all.compare(sort, a, b));
                 let mut g = Group::new(Heading::Day(d));
-                g.rows = tasks.into_iter().map(|t| all.row(t, 0)).collect();
+                all.stand(tasks, look, &mut g.rows);
                 if look.show_completed {
                     let done = all.done(|t| t.completed.is_some_and(|c| c.to_zoned(tz.clone()).date() == d) && keep(t));
                     g.rows.extend(done.into_iter().map(|t| all.row(t, 0)));
@@ -575,7 +621,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
                     tasks.sort_by(|a, b| all.compare(sort, a, b))
                 }
                 let mut g = Group::new(heading);
-                g.rows = tasks.into_iter().chain(done).map(|t| all.row(t, 0)).collect();
+                all.stand(tasks.into_iter().chain(done), look, &mut g.rows);
                 out.push(g);
             }
             out
@@ -599,7 +645,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
             let mut found: Vec<_> = w.tasks.values().filter(|t| w.listed(t) && fits(&words, &[&t.title, &t.description])).cloned().collect();
             found.sort_by(|a, b| all.by_weight(a, b));
             let mut g = Group::new(Heading::Tasks);
-            g.rows = found.into_iter().map(|t| all.row(t, 0)).collect();
+            all.stand(found, look, &mut g.rows);
             if look.show_completed {
                 g.rows.extend(all.done(|t| fits(&words, &[&t.title, &t.description])).into_iter().map(|t| all.row(t, 0)));
             }

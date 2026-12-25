@@ -18,7 +18,7 @@ largest are worth one each.
 
 It needs Olo's app_server and olo-fakesound built beside Tickbox.
 """
-import atexit, importlib.machinery, importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.request
+import atexit, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 
 desk = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk", importlib.machinery.SourceFileLoader("desk", str(Path(__file__).resolve().parent / "desk"))))
@@ -28,6 +28,8 @@ ENTRIES = {
     "Today": ("ordinary", []),
     "A Project": ("ordinary", ["--show", "#Kitchen"]),
     "A Board": ("board", ["--show", "#Kitchen"]),
+    "Subtasks in a List": ("ordinary", []),
+    "Subtasks on a Card": ("ordinary", []),
     "A Task": ("ordinary", ["--show", "Choose the worktop"]),
     "Many Projects": ("full", []),
     "A Locked Project": ("over", ["--show", "#Band"]),
@@ -58,8 +60,11 @@ ENTRIES = {
     "Account": ("ordinary", []),
 }
 # What is done in a window before it is looked at. A command that ends in
-# a colon gets the ID of the project that shows.
+# a colon gets the ID of the project that shows, and {A Title} is the ID of
+# that task.
 THEN = {
+    "Subtasks in a List": ["place:today", "show-subtasks:{Choose the worktop}"],
+    "Subtasks on a Card": ["place:today", "layout:board", "show-subtasks:{Choose the worktop}"],
     "A Table": ["layout:table"],
     "A Week": ["layout:calendar"],
     "A Month": ["layout:calendar", "calendar-days:0"],
@@ -128,7 +133,8 @@ def entry(name):
     if name in THEN:
         shown = args[-1][1:] if args and args[-1].startswith("#") else ""
         project = next((p["id"] for p in tell(port, all="projects") if p["name"] == shown), "")
-        TO_DO[str(here / "secrets")] = [c + project if c.endswith(":") else c for c in THEN[name]]
+        task = lambda m: next(t["id"] for t in tell(port, all="items") if t["content"] == m[1])
+        TO_DO[str(here / "secrets")] = [c + project if c.endswith(":") else re.sub(r"\{(.+)\}", task, c) for c in THEN[name]]
     return (name, ["tickbox", *args], env, False)
 
 

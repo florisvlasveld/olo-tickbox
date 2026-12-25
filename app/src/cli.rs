@@ -140,7 +140,7 @@ pub fn print(place: Option<&str>) -> ExitCode {
         Heading::Unread(_, why) => Some(format!("no place or filter is called “{word}”. Read as a query: {}", crate::words::fault(why))),
         _ => None,
     };
-    let groups = places::lay(&b.shown, &p, &Look { show_completed: matches!(p, places::Place::Completed), from: None }, &z);
+    let groups = places::lay(&b.shown, &p, &Look { show_completed: matches!(p, places::Place::Completed), ..Default::default() }, &z);
     if let Some(why) = groups.iter().find_map(unread) {
         return fail(why);
     }

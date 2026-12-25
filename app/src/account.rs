@@ -8,7 +8,7 @@ use std::sync::{
 };
 
 use olo_kit::{
-    Child, ClickEvent, Cx, Element, FocusHandle, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, div, metrics as m, open_window, px, style,
+    Child, ClickEvent, Cx, Element, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, div, metrics as m, open_window, px, style,
     widgets::{Button, CheckBox, MenuField, StringView, TextControl, TextField, TextFieldEvent, open_alert, text_field},
 };
 use serde_json::{Value, json};
@@ -55,7 +55,6 @@ pub enum Msg {
 }
 
 pub struct Account {
-    frame: FocusHandle,
     book: Arc<Book>,
     who: Option<account::Account>,
     sync: Sync,
@@ -82,7 +81,7 @@ pub fn open(v: &mut Main, cx: &mut Cx<Main>) {
         let me = cx.messenger();
         let ear = hub().listen(move |t| _ = me.send(Msg::Told(t)));
         let (sync, running) = hub().state();
-        Account { frame: FocusHandle::new(), book: hub().book(), who: hub().account(), sync, running, settings, to, trouble: None, _ear: ear }
+        Account { book: hub().book(), who: hub().account(), sync, running, settings, to, trouble: None, _ear: ear }
     });
     v.account_window = Some(Box::new(move || olo_kit::raise(Some(&window))));
 }
@@ -287,7 +286,7 @@ impl View for Account {
                     .pl(px(labels()))
                     .child(CheckBox::new(w("Reopen subtasks when a repeating task is completed"), world.reset_subtasks).wrap().enabled(!ro).on_toggle(cx.msg_with(|on: &bool| Msg::Reset(*on)))),
             );
-        let mut col = panel::bare_form(&self.frame, cx)
+        let mut col = panel::form(cx)
             .gap(px(m::WINDOW_INSET))
             .child(who)
             .child(status)

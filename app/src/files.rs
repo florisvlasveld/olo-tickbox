@@ -4,7 +4,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use olo_kit::{
-    ClickEvent, Cx, Element, FocusHandle, IntoElement as _, ParentElement as _, ScrollHandle, SharedString, Styled as _, View, div,
+    ClickEvent, Cx, Element, IntoElement as _, ParentElement as _, ScrollHandle, SharedString, Styled as _, View, div,
     file_panel::{self, FilePanel, PanelResult},
     metrics as m, px, style, theme,
     widgets::{Button, ScrollView, StringView, open_alert},
@@ -385,7 +385,6 @@ fn pages(s: &Sheet, paper: Paper) -> Vec<Page> {
 
 /// The copies Todoist keeps of the account.
 pub struct Backups {
-    frame: FocusHandle,
     all: Option<Result<Vec<(String, String)>, String>>,
     saving: Option<String>,
     trouble: Option<String>,
@@ -405,7 +404,7 @@ pub fn backups(v: &mut Main, _: &mut Cx<Main>) {
     }
     panel::open(&mut v.picker, w("Backups"), 380.0, |cx| {
         cx.work(|| crate::hub::ask(|_, api| web::backups(api).map_err(Failure::Net)).map_err(|e| list::trouble(&e)), BackupMsg::All);
-        Backups { frame: FocusHandle::new(), all: None, saving: None, trouble: None, scroll: ScrollHandle::new() }
+        Backups { all: None, saving: None, trouble: None, scroll: ScrollHandle::new() }
     });
 }
 
@@ -458,7 +457,7 @@ impl View for Backups {
 
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
         let p = theme::palette();
-        let mut col = panel::bare_form(&self.frame, cx).child(panel::note(w("Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project."), false));
+        let mut col = panel::form(cx).child(panel::note(w("Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project."), false));
         match &self.all {
             None => col = col.child(StringView::new(w("Asking Todoist…")).dim(true)),
             Some(Err(why)) => col = col.child(panel::note(why.clone(), true)),
@@ -494,7 +493,6 @@ impl View for Backups {
 
 /// The address that mail is sent to for it to become a task.
 pub struct Mail {
-    frame: FocusHandle,
     project: Id,
     name: String,
     address: Option<Result<String, String>>,
@@ -512,7 +510,7 @@ pub fn mail(v: &mut Main, project: Id, _: &mut Cx<Main>) {
     panel::open(&mut v.picker, w("Mail to a Project"), 420.0, move |cx| {
         let id = project.clone();
         cx.work(move || crate::hub::ask(|_, api| web::address(api, "project", &id, &id).map_err(Failure::Net)).map_err(|e| list::trouble(&e)), MailMsg::Has);
-        Mail { frame: FocusHandle::new(), project, name, address: None, gone: false }
+        Mail { project, name, address: None, gone: false }
     });
 }
 
@@ -546,7 +544,7 @@ impl View for Mail {
     }
 
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
-        let mut col = panel::bare_form(&self.frame, cx);
+        let mut col = panel::form(cx);
         let has = matches!(&self.address, Some(Ok(_))) && !self.gone;
         col = match &self.address {
             _ if self.gone => col.child(StringView::new(w("The address is removed. Mail to it no longer arrives.")).wrap(true)),

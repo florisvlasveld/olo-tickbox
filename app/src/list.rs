@@ -31,7 +31,7 @@ use crate::{
     card,
     hub::hub,
     markdown::Rich,
-    marks::{self, CHECK, CHECK_X, Fact, INDENT, Mark, TEXT_X},
+    marks::{self, CHECK, CHECK_X, Fact, INDENT, Mark, Part, TEXT_X},
     motion::{self, Slide, Tick},
     panel::Sign,
     say,
@@ -333,7 +333,8 @@ pub fn lay(v: &mut Main, moves: bool) {
             row: row.clone(),
             done: t.checked || v.lingering.contains_key(&t.id),
             facts: shown,
-            project: elsewhere.then(|| marks::project_of(&world, &t.project)).flatten(),
+            // (A subtask is in the project of the task over it.)
+            project: (elsewhere && row.depth == 0).then(|| marks::project_of(&world, &t.project)).flatten(),
             waiting: stuck.contains(&t.id),
             // (Where all of them are this person's, nobody needs saying.)
             who: marks::whose(&world, t).filter(|_| v.place != Place::Mine),
@@ -344,8 +345,8 @@ pub fn lay(v: &mut Main, moves: bool) {
     for g in &v.groups {
         let named = g.heading != Heading::Plain && !(v.place == Place::Today && v.groups.len() == 1 && matches!(g.heading, Heading::Day(_)));
         if named {
-            let n = g.rows.iter().filter(|r| r.depth == 0 && !r.task.checked).count();
-            let n = if matches!(v.place, Place::Completed | Place::Search(_)) { g.rows.len() } else { n };
+            let all = matches!(v.place, Place::Completed | Place::Search(_));
+            let n = g.own().filter(|r| all || !r.task.checked).count();
             lines.push(Line::Heading { of: g.heading.clone(), said: heading_words(v, &g.heading), n, first: lines.is_empty(), folded: g.folded });
         }
         if g.folded {
@@ -656,8 +657,15 @@ fn rest(v: &Main, i: usize) -> (f32, f32) {
     (at(i), at(i + 1))
 }
 
+/// The line of a task: the one with the keyboard, when it has more.
+fn line_of(v: &Main, id: &Id) -> Option<usize> {
+    let mut all = v.lines.iter().enumerate().filter(|(_, l)| l.id().is_some());
+    let on = all.clone().nth(v.on_row).filter(|(_, l)| l.id() == Some(id));
+    on.or_else(|| all.find(|(_, l)| l.id() == Some(id))).map(|(i, _)| i)
+}
+
 pub fn reveal(v: &Main, id: &Id) {
-    if let Some(i) = v.lines.iter().position(|l| l.id() == Some(id)) {
+    if let Some(i) = line_of(v, id) {
         let from = if i > 0 && matches!(v.lines[i - 1], Line::Heading { .. }) { i - 1 } else { i };
         scroller(v).reveal_span(px(rest(v, from).0), px(rest(v, i).1));
     }
@@ -679,7 +687,7 @@ fn reveal_heading(v: &Main, h: &Heading, cx: &mut Cx<Main>) {
 
 /// Where a row stands in the window: for a menu opened with a key.
 pub fn place_of(v: &Main, id: &Id) -> Option<Point<Pixels>> {
-    let i = v.lines.iter().position(|l| l.id() == Some(id))?;
+    let i = line_of(v, id)?;
     let s = scroller(v);
     let x = if v.is_table() { crate::table::cell_left(v) } else { sheet(v).0 + px(TEXT_X) };
     Some(point(x, s.bounds().top() + s.offset().y + px(span(v, i).1)))
@@ -690,33 +698,42 @@ fn text_x(it: &Item) -> f32 {
     TEXT_X + INDENT * it.row.depth.min(5) as f32
 }
 
-/// The row of a task from its date on, or from its title: what the panel
-/// for its date hangs under. None when it can't be seen.
-pub fn date_of(v: &Main, id: &Id) -> Option<Bounds<Pixels>> {
-    let i = v.lines.iter().position(|l| l.id() == Some(id))?;
+/// The row of a task from its title on, or for a `date` from there: what a
+/// panel about it hangs under. None when it can't be seen.
+pub fn part_of(v: &Main, id: &Id, date: bool) -> Option<Bounds<Pixels>> {
+    let i = line_of(v, id)?;
     let Line::Task(it) = &v.lines[i] else { return None };
     let (b, (top, foot)) = (scroller(v).bounds(), span(v, i));
     let y = b.top() + scroller(v).offset().y;
     let (left, wide) = if v.is_table() {
         (crate::table::cell_left(v), 1.0)
     } else {
-        let (from, to) = marks::date_in(&it.facts).unwrap_or((0.0, 1.0));
+        let (from, to) = marks::part_in(&it.facts, Part::Date, f32::MAX).filter(|_| date).unwrap_or((0.0, 1.0));
         (sheet(v).0 + px(text_x(it) + from), to - from)
     };
     let r = Bounds { origin: point(left, y + px(top)), size: size(px(wide), px(foot - top)) };
     Some(r.intersect(&b)).filter(|r| r.size.height > px(0.0))
 }
 
-/// Whether a point `x` and `y` from a row's top left is on its date, and
-/// that can be changed.
-fn on_date(v: &Main, it: &Item, x: f32, y: f32) -> bool {
-    !v.is_table() && v.date_opens(&it.row.task) && marks::on_date(&it.facts, point(px(x), px(y)), px(text_x(it)), px(sized().second()))
+/// The parts of a row's second line that a click is for: a date that can
+/// be changed, and subtasks to show or hide.
+fn parts(v: &Main, it: &Item) -> Vec<Part> {
+    let date = v.date_opens(&it.row.task).then_some(Part::Date);
+    date.into_iter().chain(it.row.folds.then_some(Part::Subtasks)).collect()
+}
+
+/// Which of them a point `x` and `y` from a row's top left is on.
+fn on_part(v: &Main, it: &Item, x: f32, y: f32) -> Option<Part> {
+    if v.is_table() {
+        return None;
+    }
+    marks::part_at(&it.facts, &parts(v, it), point(px(x), px(y)), px(text_x(it)), px(sheet(v).1 - CHECK_X), px(sized().second()))
 }
 
 /// Where a row's title begins, and its middle, in the window, once nothing
 /// moves, and how wide it can be. None when it can't be seen.
 fn title_at(v: &Main, id: &Id) -> Option<(Point<Pixels>, f32)> {
-    let i = v.lines.iter().position(|l| l.id() == Some(id)).filter(|_| !v.is_board() && !v.is_calendar())?;
+    let i = line_of(v, id).filter(|_| !v.is_board() && !v.is_calendar())?;
     let s = scroller(v);
     let (b, (top, foot), depth) = (s.bounds(), rest(v, i), v.lines[i].depth().min(5) as f32);
     let two = !v.is_table() && matches!(&v.lines[i], Line::Task(it) if !it.facts.is_empty());
@@ -786,7 +803,7 @@ fn line_shows(v: &Main, i: usize) -> u64 {
                 (&t.title, v.done(t).key(), t.priority, t.uncompletable()),
                 (&it.facts, &it.project, it.waiting, &it.at, &it.who),
                 (it.row.depth, it.row.folds, it.row.folded),
-                (selected(v, &t.id), v.on.as_ref() == Some(&t.id), v.focused, hover, hover && v.on_circle, hover && v.on_date),
+                (selected(v, &t.id), v.on.as_ref() == Some(&t.id), v.focused, hover, hover && v.on_circle, v.on_part.filter(|_| hover)),
                 (held(v, &t.id), lands(v, &t.id)),
                 v.renaming.as_ref().is_some_and(|r| r.0 == t.id),
                 v.now.date(),
@@ -1119,8 +1136,8 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
     }
     if two {
         let (right, cy) = (b.right() - px(CHECK_X), b.top() + px(sized().second()));
-        if hover && v.on_date && !gone {
-            marks::date_over(g, &it.facts, x, right, cy, ground, p);
+        if let Some(part) = v.on_part.filter(|_| hover && !gone) {
+            marks::part_over(g, &it.facts, part, x, right, cy, ground, p);
         }
         marks::second_line(g, &it.facts, x, right, cy, ground, p, one);
     }
@@ -1152,9 +1169,7 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
         focused: v.on.as_ref() == Some(&t.id) && v.focused,
         ..Default::default()
     });
-    if !it.facts.is_empty() && v.date_opens(t) {
-        marks::tell_date(g, &it.facts, b.left() + px(text_x(it)), b.right() - px(CHECK_X), b.top() + px(sized().second()));
-    }
+    marks::tell_parts(g, &it.facts, &parts(v, it), b.left() + px(text_x(it)), b.right() - px(CHECK_X), b.top() + px(sized().second()));
 }
 
 /// What an empty place says, and whether its New Task helps.
@@ -1286,9 +1301,9 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             let at = line_under(v, e.position);
             let over = at.map(|l| l.0);
             let circle = at.is_some_and(|(i, x, _)| matches!(v.lines.get(i), Some(Line::Task(it)) if on_circle(it, x)));
-            let date = at.is_some_and(|(i, x, y)| matches!(v.lines.get(i), Some(Line::Task(it)) if on_date(v, it, x, y)));
-            if (v.hover, v.on_circle, v.on_date) != (over, circle, date) && e.pressed_button.is_none() {
-                (v.hover, v.on_circle, v.on_date) = (over, circle, date);
+            let part = at.and_then(|(i, x, y)| if let Some(Line::Task(it)) = v.lines.get(i) { on_part(v, it, x, y) } else { None });
+            if (v.hover, v.on_circle, v.on_part) != (over, circle, part) && e.pressed_button.is_none() {
+                (v.hover, v.on_circle, v.on_part) = (over, circle, part);
                 cx.invalidate();
             }
         }))
@@ -1533,6 +1548,9 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
     if v.renaming.is_some() {
         v.renamed(cx);
     }
+    if let Some((i, ..)) = hit {
+        v.on_row = v.lines[..i].iter().filter(|l| l.id().is_some()).count();
+    }
     let line = hit.map(|(i, x, y)| (v.lines[i].clone(), x, y));
     if v.adding.is_some() && !typing {
         v.adding = None;
@@ -1544,10 +1562,17 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         cx.invalidate();
         return;
     };
-    let date = matches!(&line, Line::Task(it) if on_date(v, it, x, y));
+    let part = if let Line::Task(it) = &line { on_part(v, it, x, y) } else { None };
+    if let (Some(Part::Subtasks), Line::Task(it)) = (part, &line)
+        && !with_command(&e.modifiers)
+        && !e.modifiers.shift
+    {
+        v.fold(&it.row.task.id.clone(), !it.row.folded, cx);
+        return;
+    }
     press_line(v, line, x, e.position, cx);
     if let Some(d) = &mut v.drag {
-        d.date = date;
+        d.date = part == Some(Part::Date);
     }
 }
 
@@ -1877,7 +1902,9 @@ fn aim(v: &Main, at: Point<Pixels>) -> Option<Drop> {
         // (Under another heading, it gets what that one says.)
         let k = v.lines[..=i].iter().rposition(|l| matches!(l, Line::Heading { .. }))?;
         let h = heading(k + 1)?;
-        let there = |id: &Id| v.groups.iter().any(|g| g.heading == h && g.rows.iter().any(|r| r.task.id == *id));
+        // (A subtask that shows under its task doesn't stand there itself.)
+        let nests = v.place.nests(&v.world);
+        let there = |id: &Id| v.groups.iter().any(|g| g.heading == h && g.rows.iter().any(|r| r.task.id == *id && (nests || r.depth == 0)));
         return (gives(&h) && !d.ids.iter().all(there)).then_some(Drop::Into(h, k));
     }
     // The gap the pointer is nearest to: before line `k`.
@@ -1894,13 +1921,17 @@ fn aim(v: &Main, at: Point<Pixels>) -> Option<Drop> {
         Line::Task(it) if !it.row.task.checked && !mine.contains(&it.row.task.id) => Some((it.row.task.id.clone(), it.row.depth, it.row.folded)),
         _ => None,
     };
+    if v.place == Place::Today {
+        // (Not between a task and what shows under it.)
+        k += v.lines[k..].iter().take_while(|l| l.depth() > 0).count();
+    }
     let from = v.lines[..k].iter().rposition(|l| matches!(l, Line::Heading { .. })).map_or(0, |h| h + 1);
     let above = &v.lines[from..k];
     if v.place == Place::Today {
         if heading(k).is_some_and(|h| h == Heading::Overdue) {
             return None;
         }
-        return Some(Drop::Today { after: above.iter().rev().find_map(row).map(|r| r.0), line: k });
+        return Some(Drop::Today { after: above.iter().rev().filter_map(row).find(|r| r.1 == 0).map(|r| r.0), line: k });
     }
     let last = above.iter().rev().find_map(row);
     let next = v.lines[k..].iter().take_while(|l| matches!(l, Line::Task(_))).find_map(row);
@@ -1934,7 +1965,7 @@ pub fn release(v: &mut Main, cx: &mut Cx<Main>) {
             return;
         }
         if let Some(id) = v.on.clone().filter(|_| d.date) {
-            v.pressed_at = date_of(v, &id);
+            v.pressed_at = part_of(v, &id, true);
             crate::date::open(v, vec![id], crate::date::What::Date, cx);
             v.pressed_at = None;
             return;
@@ -2030,7 +2061,7 @@ pub fn drop_on(v: &mut Main, ids: &[Id], to: Drop, cx: &mut Cx<Main>) {
         Drop::Into(h, _) => into(v, &ids, &h, cx),
         Drop::Today { after, .. } => {
             let (mut book, mut step, mut after) = ((*v.book).clone(), Step::new(Did::Reorder), after);
-            let mut day: Vec<Id> = v.groups.iter().filter(|g| matches!(g.heading, Heading::Day(_))).flat_map(|g| g.rows.iter().filter(|r| !r.task.checked).map(|r| r.task.id.clone())).collect();
+            let mut day: Vec<Id> = v.groups.iter().filter(|g| matches!(g.heading, Heading::Day(_))).flat_map(|g| g.own().filter(|r| !r.task.checked).map(|r| r.task.id.clone())).collect();
             for id in &ids {
                 day.retain(|x| x != id);
                 let at = after.as_ref().and_then(|a| day.iter().position(|x| x == a)).map_or(0, |i| i + 1);
@@ -2084,7 +2115,7 @@ pub fn into(v: &mut Main, ids: &[Id], h: &Heading, cx: &mut Cx<Main>) {
         Heading::Label(to) => {
             let mut step = Step::new(Did::Labels);
             for id in ids {
-                let from = v.groups.iter().find(|g| g.rows.iter().any(|r| r.task.id == *id)).map(|g| g.heading.clone());
+                let from = v.groups.iter().find(|g| g.own().any(|r| r.task.id == *id)).map(|g| g.heading.clone());
                 let mut book = (*v.book).clone();
                 if let Some(Heading::Label(Some(old))) = from {
                     let one = acts::step(&book.shown, std::slice::from_ref(id), &Act::Label(old, false), &v.now);

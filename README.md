@@ -51,11 +51,14 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
 
 ## Use
 
-- Click a task to open it as a card over the list. Its circle completes it, and
-  a click on its date changes the date.
+- Click a task to open it as a card over the list. Its circle completes it, a
+  click on its date changes the date, and a click on “1/3” shows its subtasks
+  under it.
+- New Task and Search are at the top of the sidebar.
 - Quick Add (Q) reads Todoist's own short forms: `Water the plants every
   friday 9:00 #Garden @outside p2 {fri}`. The description has a field of its
-  own, or you type it in the same line after ` // `. Quick Add reads dates in
+  own, or you type it in the same line after ` // `. A deadline, a reminder and a
+  duration can also be added with a click. Quick Add reads dates in
   English, Dutch, German and Spanish without a network. A date in another
   language goes to Todoist as you typed it, and Todoist reads it.
 - Tickbox Quick Add is also an application of its own, so you can start it

@@ -33,7 +33,7 @@ use crate::{
     markdown::Rich,
     marks::{self, CHECK, Mark},
     motion,
-    panel::{self, Item, List, Pick, Sign},
+    panel::{self, About, Item, List, Sign},
     quick::Suggest,
     say,
     sizes::{Sizes, sized},
@@ -107,9 +107,8 @@ pub struct Card {
     side: ScrollHandle,
     writing: ScrollHandle,
     pub focus: FocusHandle,
-    /// Where the fields for its date and its deadline are, as last drawn.
-    pub date_at: panel::Seen,
-    pub deadline_at: panel::Seen,
+    /// Where the field of each [`About`] is, as last drawn.
+    pub at: [panel::Seen; About::ALL],
     kept: String,
     /// It was opened from outside the list (a reminder, a link): its row is
     /// shown once the card is put away.
@@ -159,8 +158,7 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
         side: ScrollHandle::new(),
         writing: ScrollHandle::new(),
         focus: FocusHandle::new(),
-        date_at: Default::default(),
-        deadline_at: Default::default(),
+        at: Default::default(),
         kept: draft,
         from_outside: false,
     };
@@ -487,27 +485,35 @@ fn add_subtask(v: &mut Main, cx: &mut Cx<Main>) {
     let q = quick::read(&line, v.shown(), &v.context(), Some(&t.project), &[]);
     let into = New { priority: 1, project: Some(t.project.clone()), section: t.section.clone(), parent: Some(t.id.clone()), ..New::default() };
     let step = edit::add(v.shown(), &crate::quick::made(&q, &into, v.shown())).0;
-    v.change(step, After::Subtask(line), cx);
+    // (The line is free at once: who types on doesn't wait for the disk.)
+    f.update(cx, |f, cx| f.set_text("", cx));
+    let over = t.id.clone();
+    v.change(step, After::Subtask(over, line), cx);
 }
 
-/// A subtask is in: the line empties for the next.
-pub fn added(v: &mut Main, line: &str, cx: &mut Cx<Main>) {
-    if let Some(f) = v.card.as_ref().and_then(|c| c.subtask.as_ref())
-        && f.read(cx).text() == line
-    {
-        f.update(cx, |f, cx| f.set_text("", cx));
+/// The disk didn't take a subtask: it stands in its line again, before what
+/// was typed since.
+pub fn put_back(v: &mut Main, over: &Id, line: String, cx: &mut Cx<Main>) {
+    let Some(c) = v.card.as_mut().filter(|c| c.task == *over) else { return };
+    match &c.subtask {
+        Some(f) => {
+            let line = crate::win::before(line, f.read(cx).text());
+            f.update(cx, |f, cx| f.set_text(line, cx));
+        }
+        None => c.subtask = Some(subtask_field(&line, cx)),
     }
 }
 
-/// A comment is in the queue: the field empties.
+/// A comment is in the queue: the field empties, but for what was typed
+/// since.
 pub fn said(v: &mut Main, id: &Id, text: &str, cx: &mut Cx<Main>) {
     let key = format!("draft:{id}");
     hub().with(move |s| s.set_meta(&key, ""), |_| hub().refresh());
     if let Some(c) = &mut v.card
         && c.task == *id
-        && c.comment.read(cx).text().trim() == text
+        && let Some(more) = c.comment.read(cx).text().trim_start().strip_prefix(text).map(|t| t.trim_start().to_owned())
     {
-        c.comment.update(cx, |f, cx| f.set_text("", cx));
+        c.comment.update(cx, |f, cx| f.set_text(more, cx));
         c.along = None;
         (c.names, c.tell) = (None, None);
         c.kept.clear();
@@ -578,11 +584,8 @@ fn choose_told(v: &mut Main, cx: &mut Cx<Main>) {
         .map(|p| Item { on: Some(now.contains(&p.id)), ..Item::new(p.id.to_string(), p.name.clone(), Sign::Person(p.name)) })
         .collect();
     let to = cx.messenger();
-    panel::open(&mut v.picker, w("Notify"), 280.0, move |cx| {
-        Pick::new(cx, List { name: w("Notify"), items, empty: w("Nobody in the project has that name."), several: true, new: None }, move |key, _| {
-            to.send(Say::Command(format!("tell:{key}")));
-        })
-    });
+    let list = List { name: w("Notify"), items, empty: w("Nobody in the project has that name."), several: true, new: None };
+    panel::pick(&mut v.picker, w("Notify"), 280.0, list, v.pressed_at, cx, move |key, _| _ = to.send(Say::Command(format!("tell:{key}"))));
 }
 
 pub fn send(v: &mut Main, cx: &mut Cx<Main>) {
@@ -1674,7 +1677,7 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
         if let Some(who) = tells(v, t, &text) {
             let said = if who.is_empty() { w("Nobody").to_string() } else { who.iter().filter_map(|p| v.shown().person(p)).map(|p| p.name).collect::<Vec<_>>().join(", ") };
             row = row
-                .child(div().ml(px(TEXT)).flex_shrink_0().child(Button::new(w("Notify…")).id("notify").small().on_click(does(cx, "notify"))))
+                .child(div().ml(px(TEXT)).flex_shrink_0().child(Button::new(w("Notify…")).id("notify").small().on_click(does_here(cx, "notify"))))
                 .child(div().flex_1().min_w_0().child(StringView::new(said).small(true).dim(true).cut(true)));
         } else {
             row = row.child(div().flex_1());
@@ -1689,7 +1692,7 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
 }
 
 /// The column of the fields' names, as wide as the widest in this language.
-fn names(z: Sizes) -> f32 {
+pub fn names(z: Sizes) -> f32 {
     z.wide(crate::panel::labels(NAMES, &[w("Assignee"), w("Location"), w("Project"), w("Date"), w("Deadline"), w("Duration"), w("Priority"), w("Labels"), w("Reminders")]))
 }
 
@@ -1759,7 +1762,7 @@ impl Value {
 }
 
 /// From a value's sign to its words.
-const SIGN: f32 = 19.0;
+pub const SIGN: f32 = 19.0;
 
 /// A field: its name, and its value, which opens what changes it. An empty
 /// one shows a plus, or why it can't be filled. It is as large as `z` says:
@@ -1837,19 +1840,21 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
     let red = style::c(p.hue_text(olo_theme::Hue::Red));
     let lacks = |has: bool| (!has).then(|| w("Not in your plan"));
     let mut col = div().w_full().flex().flex_col();
+    let places = v.card.as_ref().map(|c| c.at.clone()).unwrap_or_default();
+    let seen = |about: About, field: Element| panel::seen(places[about as usize].clone(), field);
     let section = t.section.as_ref().and_then(|s| w_.sections.get(s)).map(|s| Value::under(s.name.clone(), &p));
     let place = Value::project(w_, &t.project).into_iter().chain(section).collect();
-    col = col.child(field(sized(), w("Project"), place, wide, may, None, does(cx, "move")));
+    col = col.child(seen(About::Project, field(sized(), w("Project"), place, wide, may, None, does_here(cx, "move"))));
     if w_.projects.get(&t.project).is_some_and(|p| p.assigns()) {
         let who = t.responsible.as_ref().map(|r| marks::whose(w_, t).or_else(|| w_.person(r).map(|p| p.name)).unwrap_or_else(|| w("Someone").into()));
-        col = col.child(field(sized(), w("Assignee"), who.map(|n| Value::new(Before::Person(n.clone()), n)).into_iter().collect(), wide, may, None, does(cx, "assign")));
+        let who = who.map(|n| Value::new(Before::Person(n.clone()), n)).into_iter().collect();
+        col = col.child(seen(About::Person, field(sized(), w("Assignee"), who, wide, may, None, does_here(cx, "assign"))));
     }
     let date = t.due.as_ref().map(|d| Value::due(d, &v.now, &p)).unwrap_or_default();
-    let (date_at, deadline_at) = v.card.as_ref().map(|c| (c.date_at.clone(), c.deadline_at.clone())).unwrap_or_default();
-    col = col.child(panel::seen(date_at, field(sized(), w("Date"), date, wide, may, None, does_here(cx, "date"))));
+    col = col.child(seen(About::Date, field(sized(), w("Date"), date, wide, may, None, does_here(cx, "date"))));
     let deadline = t.deadline.map(|d| Value::new(Before::Mark(Mark::Deadline), words::day(d, v.now.date())).ink((d < v.now.date()).then_some(red)));
     let press = does_here(cx, "deadline");
-    col = col.child(panel::seen(deadline_at, field(sized(), w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), press)));
+    col = col.child(seen(About::Deadline, field(sized(), w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), press)));
     let lasts = t.duration.filter(|d| !d.days).map(|d| d.amount);
     if t.duration.is_some() || t.due.as_ref().and_then(|d| d.time(v.now.time_zone())).is_some() {
         let long = t.duration.map(|d| Value::new(Before::Mark(Mark::Clock), words::duration(d)));
@@ -1875,10 +1880,10 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
             v.priorities(at, cx);
         }),
     ));
-    col = col.child(field(sized(), w("Labels"), Value::labels(w_, &t.labels), wide, may, None, does(cx, "labels")));
+    col = col.child(seen(About::Labels, field(sized(), w("Labels"), Value::labels(w_, &t.labels), wide, may, None, does_here(cx, "labels"))));
     let (spots, bells): (Vec<_>, Vec<_>) = w_.reminders_of(&t.id).into_iter().partition(|r| matches!(r.when, Remind::Place(_)));
     let rows = |all: &[Arc<Reminder>], k: Mark| all.iter().map(|r| Value::new(Before::Mark(k), words::remind(&r.when, &v.now))).collect::<Vec<_>>();
-    col = col.child(field(sized(), w("Reminders"), rows(&bells, Mark::Bell), wide, may, None, does(cx, "reminders")));
+    col = col.child(seen(About::Reminders, field(sized(), w("Reminders"), rows(&bells, Mark::Bell), wide, may, None, does_here(cx, "reminders"))));
     if limits.places > 0 || !spots.is_empty() {
         col = col.child(field(sized(), w("Location"), rows(&spots, Mark::Pin), wide, may, None, does(cx, "location")));
     }

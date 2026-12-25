@@ -600,8 +600,8 @@ Sair sem adicionar esta tarefa?
 Leave
 Sair
 
-No Reminder
-Sem lembrete
+Show Subtasks
+Mostrar subtarefas
 
 You are signed out. Open Tickbox to sign in.
 Você não está conectado. Abra o Tickbox para entrar.

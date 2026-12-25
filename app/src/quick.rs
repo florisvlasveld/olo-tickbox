@@ -7,7 +7,7 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 use jiff::Zoned;
 use olo_kit::{
     Bounds, Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels,
-    ScrollHandle, SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, px, style, theme,
+    ScrollHandle, SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, point, px, size, style, theme,
     widgets::{ScrollView, StringView, TextControl, TextField, TextFieldEvent, control, open_alert, text_field},
 };
 use olo_sync::Mutex;
@@ -23,10 +23,10 @@ use tickbox_core::{
 
 use crate::{
     acts::{self, Act},
-    card::{Before, Value, field},
+    card::{Before, SIGN, Value, field},
     hub::{Ear, Not, Told, hub, now},
     marks::{self, Fact},
-    panel::{self, Item, List, Pick, Sign},
+    panel::{self, Item, List, Sign},
     say,
     sizes::USUAL,
     words::{self, count, w},
@@ -81,8 +81,10 @@ pub fn made(q: &Quick, into: &New, world: &World) -> New {
             n.labels.push(l.clone());
         }
     }
-    if !q.reminders.is_empty() {
-        n.reminders = q.reminders.clone();
+    for r in &q.reminders {
+        if !n.reminders.contains(r) {
+            n.reminders.push(r.clone());
+        }
     }
     n.who = q.who.clone().or(n.who);
     // (Nobody can be given a task of a project they aren't in.)
@@ -504,9 +506,20 @@ impl Add {
                 self.unsay(&[Kind::Person], None, cx);
                 self.into.who = who;
             }
-            Act::Remind(r) => {
+            Act::Remind(_) | Act::DropReminder(_) => {
+                // (Those the line says are the field's from now on.)
+                let mut all = n.reminders;
+                match act {
+                    Act::Remind(r) if !all.contains(&r) => all.push(r),
+                    Act::DropReminder(at) => {
+                        if let Some(i) = at.parse().ok().filter(|i: &usize| *i < all.len()) {
+                            all.remove(i);
+                        }
+                    }
+                    _ => {}
+                }
                 self.unsay(&[Kind::Reminder], None, cx);
-                self.into.reminders = vec![r];
+                self.into.reminders = all;
             }
             _ => {}
         }
@@ -601,8 +614,52 @@ impl Add {
             let rows = n.reminders.iter().map(|r| Value::new(Before::Mark(marks::Mark::Bell), words::remind(r, &z))).collect();
             out.push(field(USUAL, w("Reminders"), rows, wide, true, None, does!("reminders", cx)));
         }
+        // (What else a task can have, one click away: nobody has to know the
+        // words for it.)
+        let timed = n.due.as_ref().is_some_and(|d| d.time(z.time_zone()).is_some());
+        let shared = n.project.as_ref().and_then(|p| world.projects.get(p)).is_some_and(|p| p.assigns());
+        let mut more = Vec::new();
+        if n.deadline.is_none() && world.limits.deadlines {
+            more.push(adds(w("Deadline"), does!("deadline", cx)));
+        }
+        if n.reminders.is_empty() && (world.limits.reminders || world.limits.reminders_at_due) {
+            more.push(adds(w("Reminder"), does!("reminders", cx)));
+        }
+        if n.minutes.is_none() && timed && world.limits.durations {
+            more.push(adds(w("Duration"), does!("durations", cx)));
+        }
+        if n.who.is_none() && shared {
+            more.push(adds(w("Assignee"), does!("assign", cx)));
+        }
+        if !more.is_empty() {
+            out.push(div().w(px(wide)).pl(px(crate::card::names(USUAL))).flex().flex_row().flex_wrap().gap_x(px(m::WINDOW_INSET)).children(more).into_element());
+        }
         out
     }
+}
+
+/// A plus and what it adds, in line with the plus of an empty field.
+fn adds(name: SharedString, on_click: impl Fn(&ClickEvent, &mut WindowCx) + 'static) -> Element {
+    let said = name.clone();
+    let wide = SIGN + style::text_width_app(&name, style::PLAIN_SIZE, &marks::plain()).ceil();
+    control(SharedString::from(format!("add-{name}")), wide, USUAL.field(), move |g, b, s| {
+        let p = theme::palette();
+        let b = style::snap(g, b);
+        if s.hovered {
+            let r = Bounds { origin: point(b.left() - px(6.0), b.top()), size: size(b.size.width + px(12.0), b.size.height) };
+            g.paint_quad(olo_kit::fill(style::snap(g, r), style::c(style::hovered_ground(&p, p.panel_background))).corner_radii(px(m::CARD_RADIUS)));
+        }
+        let quiet = style::secondary_text(&p);
+        marks::mark(g, marks::Mark::Plus, b.left(), b.center().y, quiet);
+        let at = style::label(g, b.left() + px(SIGN), b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), quiet);
+        if s.focused {
+            style::hline(g, at.left(), at.right(), b.bottom() - px(3.0), style::c(p.control_highlight));
+        }
+    })
+    .focusable()
+    .agent_value("Button", name, w("Add…"))
+    .on_click(on_click)
+    .into_element()
 }
 
 impl View for Add {
@@ -662,29 +719,23 @@ impl View for Add {
             }
             "move" => {
                 let items = crate::pick::places(&self.book.shown, true, &|_| true);
-                panel::open(&mut self.picker, w("Project"), 300.0, move |cx| {
-                    Pick::new(cx, List { items, ..crate::pick::all_places() }, move |key, _| {
-                        if let Some(t) = crate::pick::target(key) {
-                            to.send(Msg::Act(Act::Move(t)));
-                        }
-                    })
+                panel::pick(&mut self.picker, w("Project"), 300.0, List { items, ..crate::pick::all_places() }, self.pressed_at, cx, move |key, _| {
+                    if let Some(t) = crate::pick::target(key) {
+                        to.send(Msg::Act(Act::Move(t)));
+                    }
                 });
             }
             "assign" => {
                 let Some(p) = n.project.clone() else { return false };
                 let items = crate::pick::people(&self.book.shown, &p, n.who.as_ref());
-                panel::open(&mut self.picker, w("Assign To"), 280.0, move |cx| {
-                    Pick::new(cx, crate::pick::people_list(items), move |key, _| {
-                        to.send(Msg::Act(Act::Assign((!key.is_empty()).then(|| key.into()))));
-                    })
+                panel::pick(&mut self.picker, w("Assign To"), 280.0, crate::pick::people_list(items), self.pressed_at, cx, move |key, _| {
+                    to.send(Msg::Act(Act::Assign((!key.is_empty()).then(|| key.into()))));
                 });
             }
             "labels" => {
                 let items: Vec<Item> = crate::pick::label_items(&self.book.shown, &|l| n.labels.iter().any(|x| x == l));
-                panel::open(&mut self.picker, w("Labels"), 280.0, move |cx| {
-                    Pick::new(cx, crate::pick::label_list(items), move |key, on| {
-                        to.send(Msg::Act(Act::Label(key.strip_prefix(panel::NEW).unwrap_or(key).to_owned(), on)));
-                    })
+                panel::pick(&mut self.picker, w("Labels"), 280.0, crate::pick::label_list(items), self.pressed_at, cx, move |key, on| {
+                    to.send(Msg::Act(Act::Label(key.strip_prefix(panel::NEW).unwrap_or(key).to_owned(), on)));
                 });
             }
             "priorities" => {
@@ -707,11 +758,9 @@ impl View for Add {
             }
             "duration" => self.act(Act::Duration(rest.parse().ok().filter(|m| *m > 0)), cx),
             "reminders" => {
-                let mut menu = olo_kit::Menu::new(w("Reminder"));
-                for i in crate::remind::BEFORE {
-                    menu = menu.item(words::before(i), format!("remind:{i}")).checked(n.reminders == [Remind::Before(i)]);
-                }
-                self.menu(menu.separator().item(w("No Reminder"), "remind:none"), cx);
+                let timed = n.due.as_ref().is_some_and(|d| d.time(now().time_zone()).is_some());
+                let of = crate::remind::Of::New(n.reminders, timed);
+                crate::remind::show(&mut self.picker, self.book.clone(), of, self.pressed_at, cx, move |_, act| _ = to.send(Msg::Act(act)));
             }
             "remind" => match rest.parse() {
                 Ok(m) => self.act(Act::Remind(Remind::Before(m)), cx),

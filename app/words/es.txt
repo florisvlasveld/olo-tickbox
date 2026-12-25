@@ -600,8 +600,8 @@ Leave without adding this task?
 Leave
 Salir
 
-No Reminder
-Sin recordatorio
+Show Subtasks
+Mostrar subtareas
 
 You are signed out. Open Tickbox to sign in.
 No has iniciado sesión. Abre Tickbox para iniciarla.

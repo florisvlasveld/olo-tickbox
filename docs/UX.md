@@ -161,6 +161,11 @@ The rules:
 
 ### Sidebar
 
+At the top, beside the header, stand New Task, which opens Quick Add, and a
+magnifier for Search. They stay there while the places under them scroll. No
+other place has a magnifier: Filters & Labels has the funnel that each of its
+filters has.
+
 Inbox, Today, Upcoming, Filters & Labels, Completed. Then Favourites, then
 Projects, then each team with its folders. Todoist's word for it is
 workspace in its API and team in its apps, and Tickbox says team. The order
@@ -206,7 +211,7 @@ The second line, in this order, leaving out what the task lacks:
 2. Date, in its colour, with a calendar before it, or two arrows in a circle
    when it repeats. On the row with the focus it has the selection's ink.
 3. Deadline, with a target. Red when it has passed.
-4. Subtasks done, "1/3", with a branch.
+4. Subtasks done, "1/3", with a branch. A click shows or hides them.
 5. Comments, a figure with a speech bubble.
 6. Reminder, a bell, when it is not the automatic one.
 7. Labels, each a tag in its colour and its name. "+2" stands for two that
@@ -225,9 +230,19 @@ parts one task from the next.
 the last try failed. An edit that is just on its way shows nothing.
 
 A row under the pointer changes its background, a circle under the pointer
-shows the check mark that a click would give it, and a date gets a ground of
-its own. A row's commands are in the
+shows the check mark that a click would give it, and a date and the figure of
+the subtasks get a ground of their own. A row's commands are in the
 Item menu and under a right click, in the same order.
+
+**Subtasks outside their project.** In a project's list the subtasks stand under
+their task, and Todoist keeps which of them are folded. Anywhere else, so in
+Today, Upcoming, a label or a filter, and on every board, they are hidden until
+they are asked for: by the arrow before a row, the figure, → or Show Subtasks in
+the task's menu. A card shows them under its own lines, each with a small circle
+and one line for its title. They don't count in a heading's figure, because that
+is about what the place looks for. So a subtask with a date of its own can stand
+in Upcoming twice, under its task and on its day. What is unfolded stays so until
+the window closes, and Todoist doesn't hear of it. Fold All hides them again.
 
 **What a row does**
 
@@ -413,9 +428,9 @@ opens that field's menu.
 
 ## 4. Panels and small windows
 
-Display… and the date panel hang from what they are about, as a menu does:
-Display… under its button, and a date under the row, the card or the field it
-belongs to, or over it where there is no room below. On a low screen a task in
+Display…, the date panel, Labels, Move To, Assign To and Reminders hang from what
+they are about, as a menu does: Display… under its button, and the others under
+the row, the card or the field they belong to, or over it where there is no room below. On a low screen a task in
 the middle may have room on neither side: then the panel is beside it, and
 leaves the date and the beginning of the title free.
 They have no tab. Escape or a press beside one closes it, and that press does
@@ -465,7 +480,8 @@ a dot on days that hold tasks. At the foot Time, Duration and Repeat.
 A row for each, with a cross. A new one is "Before the Task" (at the time, 10,
 30 or 45 minutes, 1, 2 or 3 hours, 1 day, 1 week) or "Date and Time", with the
 same field as the date panel. Return adds what stands in that field. When it is
-empty, Return is Done.
+empty, Return is Done. Quick Add has the same panel for a task that isn't made
+yet.
 
 ### Quick Add
 
@@ -474,9 +490,12 @@ empty, Return is Done.
 A window of 460 points with a line for the task and a field for its
 description. Words it understood are marked in the line. Under it stand the
 fields they set: Date, Project, Priority and Labels
-from the start, so the window stays as it is while a line is typed. Deadline,
-Duration, Assignee and Reminders come when they are named. A click on a field
-changes it, and a click on a marked word makes it ordinary text again.
+from the start, so the window stays as it is while a line is typed. Under them
+one row offers what else a task can have, each with a plus: Deadline, Reminder,
+Duration when the task has a time, and Assignee in a shared project. What isn't in
+the plan isn't offered. One that is set, there or by a word in the line, leaves
+that row and becomes a field. A click on a field changes it, and a click on a
+marked word makes it ordinary text again.
 
 The description's field is as high as the line and grows with its text up to
 six lines, and then it scrolls. Tab goes there from the line. ⇧Return begins a
@@ -635,8 +654,8 @@ no key show none.
   All, Delete… ⌘⌫, Find… ⌘F, Find Again, Find Previous
 - **Item**: Complete ⌘K, Complete for Good, Date ▸ (Today ⌘T, Tomorrow, Next
   Week, Postpone, No Date, Other…), Deadline…, Priority ▸, Labels…, Move To…,
-  Reminders…, Assign To ▸, New Subtask, New Task Above, New Task Below,
-  Duplicate, Copy Link ⇧⌘C, Copy as Text, Open Link (when the title or the
+  Reminders…, Assign To ▸, New Subtask, Show Subtasks, New Task Above,
+  New Task Below, Duplicate, Copy Link ⇧⌘C, Copy as Text, Open Link (when the title or the
   description has one, and a submenu of them when there are more), Open in New
   Window, Open in Todoist, Activity
 - **Go**: Back ⌘[, Forward ⌘], Inbox ⌘1, Today ⌘2, Upcoming ⌘3, Filters &

@@ -600,8 +600,8 @@ Quitter sans ajouter cette tâche ?
 Leave
 Quitter
 
-No Reminder
-Aucun rappel
+Show Subtasks
+Afficher les sous-tâches
 
 You are signed out. Open Tickbox to sign in.
 Vous êtes déconnecté. Ouvrez Tickbox pour vous connecter.

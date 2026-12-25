@@ -76,8 +76,7 @@ impl Ask {
 pub fn open(v: &mut Main, ids: Vec<Id>, what: What, cx: &mut Cx<Main>) {
     let tasks: Vec<_> = ids.iter().filter_map(|i| v.shown().tasks.get(i)).cloned().collect();
     let ask = Ask::new(what, &tasks.iter().map(|t| &**t).collect::<Vec<_>>(), v.shown(), v.context());
-    // (For more than the task that is open it hangs at what was pressed.)
-    let at = if v.card.is_some() && ids.len() > 1 { v.pressed_at } else { v.place_for_panel(what == What::Deadline) };
+    let at = v.place_for_panel(&ids, if what == What::Deadline { panel::About::Deadline } else { panel::About::Date });
     let to = cx.messenger();
     show(&mut v.picker, ask, at, cx, move |act| _ = to.send(Say::Act(ids.clone(), act)));
 }

@@ -600,8 +600,8 @@ Leave without adding this task?
 Leave
 닫기
 
-No Reminder
-미리 알림 없음
+Show Subtasks
+하위 작업 표시
 
 You are signed out. Open Tickbox to sign in.
 로그아웃되어 있습니다. Tickbox를 열어 로그인하세요.

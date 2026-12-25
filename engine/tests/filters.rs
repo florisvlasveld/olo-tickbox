@@ -152,7 +152,7 @@ fn a_week_of_a_place() {
     (done.id, done.checked, done.completed) = ("z".into(), true, "2030-10-22T10:00:00Z".parse().ok());
     w.done.insert("z".into(), Arc::new(done));
     let week = |place: &Place, show_completed: bool| {
-        let all = dates::dated(&w, place, &Look { show_completed, from: None }, date(2030, 10, 21), date(2030, 10, 28), &now());
+        let all = dates::dated(&w, place, &Look { show_completed, ..Look::default() }, date(2030, 10, 21), date(2030, 10, 28), &now());
         let on: Vec<String> = all
             .on
             .iter()
@@ -334,6 +334,30 @@ fn a_filters_place() {
     );
     let f = w.filters.values().cloned().collect::<Vec<_>>();
     assert_eq!(places::found(&w, f.iter(), &now())["q"], 3, "one that is in two lists counts once");
+}
+
+/// Outside its project a task has its subtasks under it only when they are
+/// asked for. They aren't counted there, and what is found for itself stays.
+#[test]
+fn subtasks_outside_their_project() {
+    let mut w = account();
+    let mut deeper = Task::clone(&w.tasks["f"]);
+    (deeper.id, deeper.parent) = ("m".into(), Some("f".into()));
+    w.tasks.insert("m".into(), Arc::new(deeper));
+    let mut done = Task::clone(&w.tasks["f"]);
+    (done.id, done.checked) = ("n".into(), true);
+    w.done.insert("n".into(), Arc::new(done));
+    w.filters.insert("q".into(), Arc::new(Filter { id: "q".into(), name: "Q".into(), query: "7 days".into(), ..Filter::default() }));
+    let rows = |open: &[&str]| {
+        let look = Look { open: open.iter().map(|id| (*id).into()).collect(), ..Look::default() };
+        let all = places::lay(&w, &Place::Filter("q".into()), &look, &now());
+        let said: Vec<String> = all.iter().flat_map(|g| &g.rows).map(|r| format!("{}{}{}", r.depth, r.task.id, if !r.folds { "" } else if r.folded { "+" } else { "-" })).collect();
+        (said.join(" "), all.iter().map(|g| g.own().count()).sum::<usize>())
+    };
+    let (shut, n) = rows(&[]);
+    assert_eq!(shut, "0b 0a 0e 0g+ 0f+ 0m");
+    assert_eq!(rows(&["g"]), ("0b 0a 0e 0g- 1f+ 0f+ 0m".into(), n));
+    assert_eq!(rows(&["g", "f"]), ("0b 0a 0e 0g- 1f- 2m 0f- 1m 0m".into(), n));
 }
 
 /// Display's menus and Todoist's queries say the same, both ways.

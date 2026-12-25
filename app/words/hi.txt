@@ -600,8 +600,8 @@ Leave without adding this task?
 Leave
 बंद करें
 
-No Reminder
-कोई रिमाइंडर नहीं
+Show Subtasks
+उप-कार्य दिखाएँ
 
 You are signed out. Open Tickbox to sign in.
 आप साइन आउट हैं। साइन इन करने के लिए Tickbox खोलें।

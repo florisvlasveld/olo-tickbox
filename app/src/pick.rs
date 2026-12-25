@@ -10,7 +10,7 @@ use tickbox_core::{
 
 use crate::{
     acts::Act,
-    panel::{self, Item, List, NEW, Pick, Sign},
+    panel::{self, About, Item, List, NEW, Pick, Sign},
     say,
     win::{After, Main, Msg, place_name, place_word},
     words::w,
@@ -65,12 +65,11 @@ pub fn all_places() -> List {
 pub fn move_to(v: &mut Main, ids: Vec<Id>, cx: &mut olo_kit::Cx<Main>) {
     let items = places(v.shown(), true, &|p| v.may_change(p));
     let to = cx.messenger();
-    panel::open(&mut v.picker, w("Move To"), 300.0, move |cx| {
-        Pick::new(cx, List { items, ..all_places() }, move |key, _| {
-            if let Some(t) = target(key) {
-                to.send(Msg::Act(ids.clone(), Act::Move(t)));
-            }
-        })
+    let at = v.place_for_panel(&ids, About::Project);
+    panel::pick(&mut v.picker, w("Move To"), 300.0, List { items, ..all_places() }, at, cx, move |key, _| {
+        if let Some(t) = target(key) {
+            to.send(Msg::Act(ids.clone(), Act::Move(t)));
+        }
     });
 }
 
@@ -109,10 +108,9 @@ pub fn labels(v: &mut Main, ids: Vec<Id>, cx: &mut olo_kit::Cx<Main>) {
     }
     let to = cx.messenger();
     let title = if ids.len() == 1 { w("Labels").to_string() } else { say!("Labels of {} Tasks", ids.len()) };
-    panel::open(&mut v.picker, title, 280.0, move |cx| {
-        Pick::new(cx, label_list(items), move |key, on| {
-            to.send(Msg::Act(ids.clone(), Act::Label(key.strip_prefix(NEW).unwrap_or(key).to_owned(), on)));
-        })
+    let at = v.place_for_panel(&ids, About::Labels);
+    panel::pick(&mut v.picker, title, 280.0, label_list(items), at, cx, move |key, on| {
+        to.send(Msg::Act(ids.clone(), Act::Label(key.strip_prefix(NEW).unwrap_or(key).to_owned(), on)));
     });
 }
 
@@ -122,8 +120,8 @@ pub fn go_to(v: &mut Main, cx: &mut olo_kit::Cx<Main>) {
     if v.shown().shares() {
         fixed.extend([Place::Mine, Place::Notices]);
     }
-    let fixed = fixed.into_iter().map(|p| (p.clone(), crate::view::place_icon(&p)));
-    let mut items: Vec<Item> = fixed.map(|(p, icon)| Item::new(format!("place:{}", place_word(&p)), place_name(v, &p).to_string(), Sign::Icon(icon))).collect();
+    let fixed = fixed.into_iter().map(|p| (p.clone(), crate::view::place_sign(&p)));
+    let mut items: Vec<Item> = fixed.map(|(p, sign)| Item::new(format!("place:{}", place_word(&p)), place_name(v, &p).to_string(), sign)).collect();
     items.extend(places(v.shown(), true, &|_| true).into_iter().filter(|i| i.sign != Sign::Icon("folder")));
     let world = v.shown();
     let teams = world.workspaces_in_order();
@@ -176,9 +174,8 @@ pub fn assign(v: &mut Main, ids: Vec<Id>, cx: &mut olo_kit::Cx<Main>) {
         items[0].on = Some(false);
     }
     let to = cx.messenger();
-    panel::open(&mut v.picker, w("Assign To"), 280.0, move |cx| {
-        Pick::new(cx, people_list(items), move |key, _| {
-            to.send(Msg::Act(ids.clone(), Act::Assign((!key.is_empty()).then(|| key.into()))));
-        })
+    let at = v.place_for_panel(&ids, About::Person);
+    panel::pick(&mut v.picker, w("Assign To"), 280.0, people_list(items), at, cx, move |key, _| {
+        to.send(Msg::Act(ids.clone(), Act::Assign((!key.is_empty()).then(|| key.into()))));
     });
 }

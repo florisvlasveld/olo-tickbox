@@ -600,8 +600,8 @@ Leave without adding this task?
 Leave
 Закрыть
 
-No Reminder
-Без напоминания
+Show Subtasks
+Показать подзадачи
 
 You are signed out. Open Tickbox to sign in.
 Вы не вошли. Откройте Tickbox, чтобы войти.

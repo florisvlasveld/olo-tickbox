@@ -267,7 +267,7 @@ fn foot_line(f: &(String, Option<(SharedString, &'static str)>, bool), cx: &mut 
 /// What the header says after the name.
 fn quiet_words(v: &Main) -> String {
     // (A task that two parts of a filter find, or with two labels, is one.)
-    let n = v.groups.iter().flat_map(|g| &g.rows).filter(|r| !r.task.checked && !v.lingering.contains_key(&r.task.id)).map(|r| &r.task.id).collect::<std::collections::HashSet<_>>().len();
+    let n = v.groups.iter().flat_map(|g| g.own()).filter(|r| !r.task.checked && !v.lingering.contains_key(&r.task.id)).map(|r| &r.task.id).collect::<std::collections::HashSet<_>>().len();
     let to_do = |n: usize| count(n, "1 to do", "{n} to do");
     if v.is_calendar() {
         return v.cal.said(v.now.date());
@@ -294,12 +294,17 @@ fn quiet_words(v: &Main) -> String {
     }
 }
 
+/// The sign of a place that every account has.
+pub fn place_sign(p: &Place) -> Sign {
+    if *p == Place::Labels { Sign::Funnel(side::FILTERS.into()) } else { Sign::Icon(place_icon(p)) }
+}
+
 pub fn place_icon(p: &Place) -> &'static str {
     match p {
         Place::Inbox => "folder",
         Place::Today => "calendar",
         Place::Upcoming => "datetime",
-        Place::Labels | Place::Search(_) => "query",
+        Place::Search(_) => "query",
         Place::Completed => "todo-done",
         Place::Archived => "archive",
         Place::Unsent => "network",
@@ -307,7 +312,7 @@ pub fn place_icon(p: &Place) -> &'static str {
         Place::Mine => "people",
         Place::Activity => "activity",
         Place::Notices => "notifications",
-        Place::Project(_) | Place::Label(_) | Place::Filter(_) => "",
+        Place::Labels | Place::Project(_) | Place::Label(_) | Place::Filter(_) => "",
     }
 }
 
@@ -355,7 +360,7 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         Place::Project(id) => v.shown().projects.get(id).map_or(Sign::None, |p| Sign::of(p)),
         Place::Label(n) => Sign::Label(v.shown().label(n).map_or_else(|| "charcoal".into(), |l| l.color.clone())),
         Place::Filter(id) => v.shown().filters.get(id).map_or(Sign::None, |f| Sign::Funnel(f.color.clone())),
-        p => Sign::Icon(place_icon(p)),
+        p => place_sign(p),
     };
     let beside = v.margin;
     let key = style::key((&name, &quiet, glad, format!("{sign:?}"), beside.to_bits()));

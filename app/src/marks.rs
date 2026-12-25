@@ -203,6 +203,7 @@ pub enum Mark {
     Back,
     On,
     Lock,
+    Loupe,
 }
 
 /// How wide a mark of the second line is, with the gap after it.
@@ -231,6 +232,7 @@ const DRAWN: &[(Mark, &[P])] = &[
             "M9.5 5 L5.4 9.1 C4.2 10.3 2.6 10.3 1.6 9.3 C0.6 8.3 0.6 6.8 1.7 5.7 L6 1.4 C6.8 0.6 8 0.6 8.7 1.3 C9.4 2 9.4 3.1 8.6 3.9 L4.5 8 C4.1 8.4 3.5 8.4 3.1 8 C2.7 7.6 2.7 7 3.1 6.6 L6.5 3.2",
         )],
     ),
+    (Mark::Loupe, &[P::Line(1.5, "M4.75 1 C6.8 1 8.5 2.7 8.5 4.75 C8.5 6.8 6.8 8.5 4.75 8.5 C2.7 8.5 1 6.8 1 4.75 C1 2.7 2.7 1 4.75 1 Z M7.5 7.5 L11 11")]),
     (Mark::Lock, &[P::Line(LINE, "M3 5 L7 5 C7.6 5 8 5.4 8 6 L8 9 C8 9.6 7.6 10 7 10 L3 10 C2.4 10 2 9.6 2 9 L2 6 C2 5.4 2.4 5 3 5 Z M3 5 L3 3 C3 1.9 3.9 1 5 1 C6.1 1 7 1.9 7 3 L7 5")]),
 ];
 /// A label's tag, on the same grid.
@@ -314,7 +316,9 @@ pub enum Fact {
     Refused,
     Date { said: String, repeats: bool, at: Option<Nearness> },
     Deadline { said: String, late: bool },
-    Subtasks(usize, usize),
+    /// Those done, all of them, and on a card with open ones whether these
+    /// are folded: a row has its arrow before the circle.
+    Subtasks(usize, usize, Option<bool>),
     Comments(usize),
     Reminder,
     Label(String, String),
@@ -330,7 +334,7 @@ impl Fact {
             Fact::Refused => 16.0 + text(&w("Todoist refused the last change")),
             Fact::Date { said, .. } if said.is_empty() => MARK - 4.0,
             Fact::Date { said, .. } | Fact::Deadline { said, .. } => MARK + text(said),
-            Fact::Subtasks(done, all) => MARK + text(&format!("{done}/{all}")),
+            Fact::Subtasks(done, all, arrow) => MARK + text(&format!("{done}/{all}")) + if arrow.is_some() { ARROW } else { 0.0 },
             Fact::Comments(n) => MARK + text(&n.to_string()),
             Fact::Reminder => MARK - 4.0,
             Fact::Label(name, _) => MARK + text(name),
@@ -340,42 +344,67 @@ impl Fact {
     }
 }
 
-/// Where the date stands on a second line, from where that begins: for a
-/// click on it.
-pub fn date_in(facts: &[Fact]) -> Option<(f32, f32)> {
+/// What of a second line a click is for: the date, which it changes, and
+/// the count of subtasks, which it shows or hides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Part {
+    Date,
+    Subtasks,
+}
+
+impl Part {
+    fn is(self, f: &Fact) -> bool {
+        match self {
+            Part::Date => matches!(f, Fact::Date { .. }),
+            Part::Subtasks => matches!(f, Fact::Subtasks(..)),
+        }
+    }
+}
+
+/// Where a part stands on a second line with this much room, from where
+/// that begins.
+pub fn part_in(facts: &[Fact], part: Part, room: f32) -> Option<(f32, f32)> {
     let mut x = 0.0;
     for f in facts {
-        let wide = f.wide();
-        if matches!(f, Fact::Date { .. }) {
-            return Some((x, x + wide));
+        let mut wide = f.wide();
+        // (Without room for its date a deadline is its mark.)
+        if matches!(f, Fact::Deadline { .. }) && x + wide > room {
+            wide = 10.0;
+        }
+        if part.is(f) {
+            return (part == Part::Date || x + wide <= room).then_some((x, x + wide));
         }
         x += wide + APART;
     }
     None
 }
 
-/// Whether a point is on the date of a second line that begins at `x` with
-/// its middle at `cy`.
-pub fn on_date(facts: &[Fact], at: Point<Pixels>, x: Pixels, cy: Pixels) -> bool {
+/// Which of these parts of a second line, that begins at `x` with its
+/// middle at `cy`, a point is on.
+pub fn part_at(facts: &[Fact], parts: &[Part], at: Point<Pixels>, x: Pixels, right: Pixels, cy: Pixels) -> Option<Part> {
     let high = f32::from(at.y - cy).abs() <= sized().detail() / 2.0 + 4.0;
-    high && date_in(facts).is_some_and(|(from, to)| (from - 4.0..=to + 4.0).contains(&f32::from(at.x - x)))
+    let on = |p: &Part| part_in(facts, *p, f32::from(right - x)).is_some_and(|(from, to)| (from - 4.0..=to + 4.0).contains(&f32::from(at.x - x)));
+    parts.iter().copied().filter(|_| high).find(on)
 }
 
-/// Tells agents of a date that a click changes.
-pub fn tell_date(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy: Pixels) {
-    let Some((from, to)) = date_in(facts) else { return };
-    let date: Vec<Fact> = facts.iter().filter(|f| matches!(f, Fact::Date { .. })).cloned().collect();
-    // (One with only the sign for a repeat has no words.)
-    let name = Some(said(&date)).filter(|s| !s.is_empty()).unwrap_or_else(|| w("Date").into());
-    let high = sized().detail() + 6.0;
-    let bounds = Bounds { origin: point(x + px(from), cy - px(high / 2.0)), size: size((px(to - from)).min(right - x - px(from)), px(high)) };
-    g.agent(olo_kit::agent::Node { role: "Link", name: Some(name.into()), bounds, enabled: true, clickable: true, ..Default::default() });
+/// Tells agents of the parts that a click is for.
+pub fn tell_parts(g: &mut Painter, facts: &[Fact], parts: &[Part], x: Pixels, right: Pixels, cy: Pixels) {
+    for part in parts {
+        let Some((from, to)) = part_in(facts, *part, f32::from(right - x)) else { continue };
+        let it: Vec<Fact> = facts.iter().filter(|f| part.is(f)).cloned().collect();
+        // (A date with only the sign for a repeat has no words.)
+        let name = Some(said(&it)).filter(|s| !s.is_empty()).unwrap_or_else(|| w("Date").into());
+        let high = sized().detail() + 6.0;
+        let bounds = Bounds { origin: point(x + px(from), cy - px(high / 2.0)), size: size((px(to - from)).min(right - x - px(from)), px(high)) };
+        g.agent(olo_kit::agent::Node { role: if *part == Part::Date { "Link" } else { "Button" }, name: Some(name.into()), bounds, enabled: true, clickable: true, ..Default::default() });
+    }
 }
 
-/// The ground under a date that the pointer is on, no further than
-/// `right`: a click there changes it.
-pub fn date_over(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy: Pixels, ground: Rgba, p: &Palette) {
-    let Some((from, to)) = date_in(facts) else { return };
+/// The ground under a part that the pointer is on, no further than
+/// `right`.
+#[allow(clippy::too_many_arguments)]
+pub fn part_over(g: &mut Painter, facts: &[Fact], part: Part, x: Pixels, right: Pixels, cy: Pixels, ground: Rgba, p: &Palette) {
+    let Some((from, to)) = part_in(facts, part, f32::from(right - x)) else { return };
     let (left, end) = (x + px(from - 4.0), (x + px(to + 4.0)).min(right));
     let r = style::snap_centred(g, point((left + end) / 2.0, cy), f32::from(end - left), sized().detail() + 6.0);
     g.paint_quad(olo_kit::fill(r, style::c(style::hovered_ground(p, ground))).corner_radii(px(olo_kit::metrics::CARD_RADIUS)));
@@ -400,6 +429,8 @@ fn labels_in(names: &[f32], room: f32, count: impl Fn(usize) -> f32) -> usize {
 const NOTE: f32 = 90.0;
 /// Between two facts.
 const APART: f32 = 12.0;
+/// The arrow after a count of subtasks, with the gap before it.
+const ARROW: f32 = 13.0;
 
 /// The facts on lines of `room`, `most` of them, for a card. A description
 /// takes what is left of a line and none of its own.
@@ -468,7 +499,7 @@ pub fn facts(world: &World, t: &Task, now: &Zoned, kids: (usize, usize), refused
         out.push(Fact::Deadline { said: words::day(d, now.date()), late: d < now.date() });
     }
     if kids.1 > 0 {
-        out.push(Fact::Subtasks(kids.0, kids.1));
+        out.push(Fact::Subtasks(kids.0, kids.1, None));
     }
     if comments > 0 {
         out.push(Fact::Comments(comments));
@@ -530,16 +561,23 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
                 if fits(x + px(MARK), said) { say(g, x + px(MARK), said.clone().into(), ink) } else { x + px(10.0) }
             }
             Fact::Subtasks(..) | Fact::Comments(_) => {
-                let (which, said) = match f {
-                    Fact::Subtasks(done, all) => (Mark::Sub, format!("{done}/{all}")),
-                    Fact::Comments(n) => (Mark::Comments, n.to_string()),
+                let (which, said, arrow) = match f {
+                    Fact::Subtasks(done, all, arrow) => (Mark::Sub, format!("{done}/{all}"), *arrow),
+                    Fact::Comments(n) => (Mark::Comments, n.to_string(), None),
                     _ => continue,
                 };
-                if !fits(x + px(MARK), &said) {
+                if !fits(x + px(MARK + if arrow.is_some() { ARROW } else { 0.0 }), &said) {
                     continue;
                 }
                 mark(g, which, x, cy, quiet);
-                say(g, x + px(MARK), said.into(), quiet)
+                let end = say(g, x + px(MARK), said.into(), quiet);
+                match arrow {
+                    None => end,
+                    Some(folded) => {
+                        mark(g, if folded { Mark::Fold } else { Mark::Unfold }, x + px(f.wide() - 10.0), cy, quiet);
+                        x + px(f.wide())
+                    }
+                }
             }
             Fact::Reminder => {
                 mark(g, Mark::Bell, x, cy, quiet);
@@ -595,7 +633,7 @@ pub fn said(facts: &[Fact]) -> String {
                 }
             }
             Fact::Deadline { said, .. } => crate::say!("Deadline {}", said),
-            Fact::Subtasks(d, n) => crate::say!("{} of {} subtasks done", d, n),
+            Fact::Subtasks(d, n, _) => crate::say!("{} of {} subtasks done", d, n),
             Fact::Comments(n) => words::count(*n, "1 comment", "{n} comments"),
             Fact::Reminder => w("Reminder").to_string(),
             Fact::Label(n, _) => format!("@{n}"),

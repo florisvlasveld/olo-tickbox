@@ -189,6 +189,11 @@ impl Sizes {
         self.line(18.0, 0.0)
     }
 
+    /// A subtask on a card.
+    pub fn card_under(self) -> f32 {
+        self.line(20.0, 0.25)
+    }
+
     /// Over and under a card's lines together.
     pub fn card_room(self) -> f32 {
         20.0 + self.air()

@@ -8,7 +8,7 @@ use std::{rc::Rc, sync::Arc};
 use olo_kit::{
     Bounds, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, Menu, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels, Point,
     ScrollHandle, Styled as _, View as _, agent, canvas, div, metrics as m, point, px, size, style, theme,
-    widgets::{ScrollView, sidebar},
+    widgets::{Button, ScrollView, sidebar},
 };
 use tickbox_core::{
     Id, World,
@@ -24,10 +24,13 @@ use crate::{
     marks::{self, Mark},
     say,
     sizes::sized,
-    win::{After, Main, place_name},
+    view::{does, tool},
+    win::{After, HEADER, Main, place_name},
     words::{count, w},
 };
 
+/// The colour of the funnel that stands for all filters.
+pub const FILTERS: &str = "blue";
 const OVER: f32 = 6.0;
 const PAD: f32 = 6.0;
 const ICON_X: f32 = 14.0;
@@ -96,7 +99,7 @@ pub fn lay(v: &mut Main) {
         Row::Place(Place::Inbox, "folder"),
         Row::Place(Place::Today, "calendar"),
         Row::Place(Place::Upcoming, "datetime"),
-        Row::Place(Place::Labels, "query"),
+        Row::Place(Place::Labels, "funnel"),
         Row::Place(Place::Completed, "todo-done"),
     ];
     if world.shares() || world.unread() > 0 || v.place == Place::Notices {
@@ -160,9 +163,10 @@ pub fn lay(v: &mut Main) {
             }
         }
     }
-    let mut y = PAD;
     let mut tops = Vec::with_capacity(rows.len() + 1);
     let whole = |p: f32| (p * v.scale).round() / v.scale;
+    // (Level with the first heading beside it, in every size.)
+    let mut y = whole(crate::board::FIRST - sized().side_row() / 2.0).max(0.0);
     for r in &rows {
         tops.push(y);
         y += whole(if matches!(r, Row::Heading(..) | Row::Team(..)) { sized().side_heading() + OVER } else { sized().side_row() });
@@ -281,6 +285,11 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
         let x = if let Row::Project { depth, .. } = row { LEVEL * (*depth).min(5) as f32 } else { 0.0 };
         let icon = style::snap_centred(g, point(r.left() + px(ICON_X + x + 8.0), marks::level(g, cy, sized().plain())), 16.0, 16.0);
         let name: olo_kit::SharedString = match row {
+            // (A filter's sign: the loupe is Search's.)
+            Row::Place(pl @ Place::Labels, _) => {
+                crate::signs::funnel(g, icon, style::c(marks::colour(FILTERS, ground)));
+                place_name(v, pl)
+            }
             Row::Place(pl, i) => {
                 olo_kit::icons::paint(g, icon, i);
                 place_name(v, pl)
@@ -396,8 +405,30 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         .track_focus(&focus)
         .tab_stop()
         .on_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| keys(v, e, cx)))
-        .child(ScrollView::new(&v.side.scroll).border(false).auto_hide(true).background(sidebar::row_behind(&p, false, false)).child(inner))
+        .flex()
+        .flex_col()
+        .child(top(v, cx))
+        .child(div().flex_1().min_h_0().w_full().child(ScrollView::new(&v.side.scroll).border(false).auto_hide(true).background(sidebar::row_behind(&p, false, false)).child(inner)))
         .child(edge)
+        .into_element()
+}
+
+/// Over the places, in line with the list's name: a new task, and what
+/// finds one.
+fn top(v: &Main, cx: &mut Cx<Main>) -> Element {
+    div()
+        .w_full()
+        .h(px(HEADER))
+        .flex_shrink_0()
+        .pl(px(ICON_X))
+        // (The loupe ends where the figures do.)
+        .pr(px(ICON_X - 6.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .child(Button::new(w("New Task")).id("side-new").small().enabled(!v.read_only()).on_click(does(cx, "quick-add")))
+        .child(div().flex_1())
+        .child(tool("side-search", w("Search"), Mark::Loupe, does(cx, "search")))
         .into_element()
 }
 

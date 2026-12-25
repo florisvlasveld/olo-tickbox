@@ -600,8 +600,8 @@ Leave without adding this task?
 Leave
 关闭
 
-No Reminder
-无提醒
+Show Subtasks
+显示子任务
 
 You are signed out. Open Tickbox to sign in.
 您已退出登录。请打开 Tickbox 登录。

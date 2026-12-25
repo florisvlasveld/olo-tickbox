@@ -600,8 +600,8 @@ Schließen, ohne diese Aufgabe hinzuzufügen?
 Leave
 Schließen
 
-No Reminder
-Keine Erinnerung
+Show Subtasks
+Unteraufgaben zeigen
 
 You are signed out. Open Tickbox to sign in.
 Sie sind abgemeldet. Öffnen Sie Tickbox, um sich anzumelden.

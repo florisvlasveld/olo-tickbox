@@ -600,8 +600,8 @@ Leave without adding this task?
 Leave
 閉じる
 
-No Reminder
-リマインダーなし
+Show Subtasks
+サブタスクを表示
 
 You are signed out. Open Tickbox to sign in.
 サインアウトしています。Tickboxを開いてサインインしてください。

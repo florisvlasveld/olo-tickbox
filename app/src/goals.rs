@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use olo_kit::{
-    Bounds, Child, ClickEvent, Cx, Element, FocusHandle, IntoElement as _, Messenger, Painter, ParentElement as _, Pixels, SharedString, Styled as _, View, agent, canvas, div, metrics as m,
+    Bounds, Child, ClickEvent, Cx, Element, IntoElement as _, Messenger, Painter, ParentElement as _, Pixels, SharedString, Styled as _, View, agent, canvas, div, metrics as m,
     open_window, point, px, size, style, theme,
     widgets::{Button, CheckBox, MenuField, StringView, TextControl, TextField, TextFieldEvent, text_field},
 };
@@ -50,7 +50,6 @@ struct Goals {
 }
 
 pub struct Productivity {
-    frame: FocusHandle,
     stats: Option<Stats>,
     slow: bool,
     trouble: Option<String>,
@@ -79,7 +78,7 @@ pub fn open(v: &mut Main, cx: &mut Cx<Main>) {
         let (day, week) = (field(cx, w("Tasks each day")), field(cx, w("Tasks each week")));
         let none = Goals { day: String::new(), week: String::new(), off: [false; 7], away: false, karma: true };
         ask(cx);
-        Productivity { frame: FocusHandle::new(), stats: None, slow: false, trouble: None, day, week, now: none.clone(), was: none, to }
+        Productivity { stats: None, slow: false, trouble: None, day, week, now: none.clone(), was: none, to }
     });
     v.keep_window("productivity", move || olo_kit::raise(Some(&window)));
 }
@@ -362,7 +361,7 @@ impl View for Productivity {
     }
 
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
-        let col = panel::bare_form(&self.frame, cx).gap(px(m::WINDOW_INSET));
+        let col = panel::form(cx).gap(px(m::WINDOW_INSET));
         let done = |cx: &mut Cx<Self>| Button::new(w("Done")).id("done").default(true).on_click(cx.listener(|_: &mut Self, _: &ClickEvent, cx| cx.close_window()));
         if let Some(s) = self.stats.clone() {
             let shown = self.shown(&s);

@@ -1,7 +1,7 @@
 //! A place as a board: a column for each section, a card for each task.
 //! Cards drag between the columns and within them.
 
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use olo_kit::{
     Bounds, Child, Cx, Element, InteractiveElement as _, IntoElement as _, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels, Point, ScrollHandle, Styled as _, agent,
@@ -11,12 +11,13 @@ use olo_kit::{
 use tickbox_core::{
     Id,
     edit::To,
+    model::Task,
     places::{By, Heading, Place, Row, Sort},
 };
 
 use crate::{
     card, list,
-    marks::{self, CHECK, Fact, Mark},
+    marks::{self, CHECK, Fact, Mark, Part},
     more::{self, Bar, End, GAP},
     motion::{self, Slide},
     say,
@@ -27,8 +28,18 @@ use crate::{
 };
 
 const HEAD: f32 = 36.0;
+/// The middle of a column's heading, from its top.
+pub const FIRST: f32 = 20.0;
 const PAD: f32 = 12.0;
 const TEXT: f32 = PAD + CHECK + 10.0;
+/// A subtask on the card of the task over it: its circle stands under that
+/// one's title.
+const SMALL: f32 = 14.0;
+const UNDER: f32 = TEXT + SMALL + 8.0;
+/// One level of subtasks further.
+const DEEPER: f32 = 14.0;
+/// Over the first of them.
+const OVER: f32 = 4.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
@@ -38,11 +49,31 @@ pub struct Card {
     project: Option<(String, String)>,
     who: Option<String>,
     waiting: bool,
+    /// Its open subtasks, while they are shown.
+    under: Vec<Under>,
     /// Whether it was completed when it was last laid out: on its way out
     /// it is drawn as it stood.
     done: bool,
     top: f32,
     high: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Under {
+    task: Arc<Task>,
+    depth: usize,
+    done: bool,
+}
+
+/// The subtasks a card shows, those of its subtasks under them.
+fn under(v: &Main, id: &Id, depth: usize, out: &mut Vec<Under>) {
+    for task in v.world.children(id) {
+        let id = task.id.clone();
+        out.push(Under { depth, done: task.checked || v.lingering.contains_key(&id), task });
+        if depth < 5 {
+            under(v, &id, depth + 1, out);
+        }
+    }
 }
 
 pub struct Column {
@@ -72,7 +103,9 @@ pub struct State {
 pub enum On {
     Card,
     Circle,
-    Date,
+    Part(Part),
+    /// A subtask, and whether it is on that one's circle.
+    Under(usize, bool),
 }
 
 pub struct Drag {
@@ -84,6 +117,8 @@ pub struct Drag {
     said: bool,
     /// The press was on the card's date: let go there, it is changed.
     date: bool,
+    /// It was on a subtask, which stays on its card.
+    stays: bool,
 }
 
 fn column_width(room: f32, z: Sizes) -> f32 {
@@ -113,15 +148,25 @@ pub fn lay(v: &mut Main, moves: bool) {
         let mut cards = Vec::new();
         for r in g.rows.iter().filter(|r| r.depth == 0) {
             let t = &r.task;
-            let facts = marks::facts(&world, t, &v.now, r.kids, refused.contains(&t.id), day, world.notes_of(&t.id).len(), bells.contains(&t.id));
+            let mut facts = marks::facts(&world, t, &v.now, r.kids, refused.contains(&t.id), day, world.notes_of(&t.id).len(), bells.contains(&t.id));
+            let mut row = r.clone();
+            let mut kids = Vec::new();
+            if v.opened.contains(&t.id) && !t.checked {
+                under(v, &t.id, 0, &mut kids);
+            }
+            row.folds = !kids.is_empty() || !t.checked && r.kids.0 < r.kids.1;
+            row.folded = row.folds && kids.is_empty();
+            if let Some(Fact::Subtasks(.., arrow)) = facts.iter_mut().find(|f| matches!(f, Fact::Subtasks(..))) {
+                *arrow = row.folds.then_some(row.folded);
+            }
             let who = marks::whose(&world, t);
             let room = wide - TEXT - PAD - if who.is_some() { marks::PERSON + 6.0 } else { 0.0 };
             let title = marks::wrapped(&crate::markdown::plain(t.name()), sized().plain(), &font, room, 3);
             let project = elsewhere.then(|| marks::project_of(&world, &t.project)).flatten();
             let facts = marks::flow(&facts, wide - TEXT - PAD, 2);
             let lines = title.len() + facts.len() + project.is_some() as usize;
-            let high = z.card_room() + z.card_line() * lines as f32;
-            cards.push(Card { row: r.clone(), facts, title, project, who, waiting: stuck.contains(&t.id), done: t.checked || v.lingering.contains_key(&t.id), top: y, high });
+            let high = z.card_room() + z.card_line() * lines as f32 + if kids.is_empty() { 0.0 } else { OVER + z.card_under() * kids.len() as f32 };
+            cards.push(Card { row, facts, title, project, who, waiting: stuck.contains(&t.id), under: kids, done: t.checked || v.lingering.contains_key(&t.id), top: y, high });
             y += high + z.card_gap();
         }
         let mut was = old.iter().position(|c| c.heading == g.heading).map(|n| old.swap_remove(n));
@@ -179,38 +224,76 @@ fn find(v: &Main, id: &Id) -> Option<(usize, usize)> {
     v.board.columns.iter().enumerate().find_map(|(k, c)| c.cards.iter().position(|x| x.row.task.id == *id).map(|i| (k, i)))
 }
 
+/// A card's place, its column first, and which of its subtasks.
+type Stop = (usize, usize, Option<usize>);
+
+/// Every task on the board, down each column: the cards and the subtasks
+/// that show on them.
+fn stops(v: &Main) -> impl Iterator<Item = (Stop, &Id)> {
+    v.board.columns.iter().enumerate().flat_map(|(k, c)| {
+        c.cards.iter().enumerate().flat_map(move |(i, x)| {
+            let own = std::iter::once(((k, i, None), &x.row.task.id));
+            own.chain(x.under.iter().enumerate().map(move |(n, u)| ((k, i, Some(n)), &u.task.id)))
+        })
+    })
+}
+
+fn row_of(v: &Main, at: Stop) -> usize {
+    stops(v).position(|s| s.0 == at).unwrap_or(0)
+}
+
+pub fn ids(v: &Main) -> Vec<Id> {
+    stops(v).map(|s| s.1.clone()).collect()
+}
+
+/// Where a task is: the place with the keyboard, when it has more.
+fn stop_of(v: &Main, id: &Id) -> Option<Stop> {
+    let on = stops(v).nth(v.on_row).filter(|s| s.1 == id);
+    on.or_else(|| stops(v).find(|s| s.1 == id)).map(|s| s.0)
+}
+
+/// The top and the height of a card, or of one of its subtasks, in its
+/// column.
+fn stretch(c: &Card, n: Option<usize>) -> (f32, f32) {
+    n.map_or((c.top, c.high), |n| (c.top + c.under_at(n), sized().card_under()))
+}
+
 pub fn reveal(v: &Main, id: &Id) {
-    let Some((k, i)) = find(v, id) else { return };
+    let Some((k, i, n)) = stop_of(v, id) else { return };
     let c = &v.board.columns[k];
-    let (top, high) = (c.cards[i].top, c.cards[i].high);
+    let (top, high) = stretch(&c.cards[i], n);
     let clear = more::clear(high, f32::from(c.scroll.bounds().size.height));
     c.scroll.reveal_span(px((top - clear).max(0.0)), px(top + high + clear));
 }
 
 /// The focus goes to another card: along its column, or to the one beside.
 pub fn step(v: &mut Main, across: isize, down: isize, cx: &mut Cx<Main>) -> bool {
-    let at = v.on.as_ref().and_then(|id| find(v, id));
+    let at = v.on.as_ref().and_then(|id| stop_of(v, id));
     let cols = &v.board.columns;
     let to = match at {
-        None => cols.iter().position(|c| !c.cards.is_empty()).map(|k| (k, 0)),
-        Some((k, i)) if across == 0 => Some((k, (i as isize + down).clamp(0, cols[k].cards.len() as isize - 1) as usize)),
-        Some((k, i)) => {
+        None => cols.iter().position(|c| !c.cards.is_empty()).map(|k| (k, 0, None)),
+        Some(at) if across == 0 => {
+            let all: Vec<Stop> = stops(v).map(|s| s.0).filter(|s| s.0 == at.0).collect();
+            let i = all.iter().position(|s| *s == at).unwrap_or(0);
+            all.get((i as isize + down).clamp(0, all.len() as isize - 1) as usize).copied()
+        }
+        Some((k, i, _)) => {
             let mut n = k as isize + across;
             loop {
                 match usize::try_from(n).ok().and_then(|n| cols.get(n)) {
                     None => break None,
-                    Some(c) if !c.cards.is_empty() => break Some((n as usize, i.min(c.cards.len() - 1))),
+                    Some(c) if !c.cards.is_empty() => break Some((n as usize, i.min(c.cards.len() - 1), None)),
                     _ => n += across,
                 }
             }
         }
     };
-    if let Some((k, i)) = to {
-        let id = cols[k].cards[i].row.task.id.clone();
+    if let Some((row, (at, id))) = to.and_then(|to| stops(v).enumerate().find(|s| s.1.0 == to)) {
+        let (k, id) = (at.0, id.clone());
         let wide = column_width(v.board.wide, sized());
         let x = (wide + GAP) * k as f32;
         v.board.scroll.reveal(cx, px(x), px(x + wide));
-        v.on = Some(id.clone());
+        (v.on, v.on_row) = (Some(id.clone()), row);
         reveal(v, &id);
         cx.invalidate();
     }
@@ -244,14 +327,30 @@ fn card_at(v: &Main, p: Point<Pixels>) -> Option<(usize, usize, f32, f32)> {
     Some((k, i, x, y - c.stands(i).0))
 }
 
-/// What of a card a point `x` and `y` from its top left is on: the circle
-/// that completes it, the date that a click changes, or neither.
+/// The parts of a card's facts that a click is for.
+fn parts(v: &Main, c: &Card) -> Vec<Part> {
+    let date = v.date_opens(&c.row.task).then_some(Part::Date);
+    date.into_iter().chain(c.row.folds.then_some(Part::Subtasks)).collect()
+}
+
+/// What of a card a point `x` and `y` from its top left is on.
 fn on(v: &Main, c: &Card, x: f32, y: f32) -> On {
     let t = &c.row.task;
     if !t.uncompletable() && x < PAD + CHECK + 5.0 && y < sized().card_first() + CHECK / 2.0 + 5.0 {
         return On::Circle;
     }
-    if v.date_opens(t) && c.facts.iter().enumerate().any(|(n, line)| marks::on_date(line, point(px(x), px(y)), px(TEXT), px(c.line(n)))) { On::Date } else { On::Card }
+    if let Some(n) = (0..c.under.len()).find(|n| (c.under_at(*n)..c.under_at(*n) + sized().card_under()).contains(&y)) {
+        let left = under_x(&c.under[n]) - UNDER + TEXT;
+        return On::Under(n, !c.under[n].task.uncompletable() && (left - 4.0..left + SMALL + 4.0).contains(&x));
+    }
+    let (parts, right) = (parts(v, c), px(column_width(v.board.wide, sized()) - PAD));
+    let part = c.facts.iter().enumerate().find_map(|(n, line)| marks::part_at(line, &parts, point(px(x), px(y)), px(TEXT), right, px(c.line(n))));
+    part.map_or(On::Card, On::Part)
+}
+
+/// Where a subtask's title begins, from its card's left.
+fn under_x(u: &Under) -> f32 {
+    UNDER + DEEPER * u.depth as f32
 }
 
 impl Card {
@@ -259,17 +358,28 @@ impl Card {
     fn line(&self, n: usize) -> f32 {
         sized().card_first() + sized().card_line() * (self.title.len() + n) as f32
     }
+
+    /// The top of a subtask, from its own.
+    fn under_at(&self, n: usize) -> f32 {
+        let z = sized();
+        self.high - z.card_room() / 2.0 - z.card_under() * (self.under.len() - n) as f32
+    }
 }
 
-/// A card from its date on, or from its title: what the panel for its date
-/// hangs under. None when it can't be seen.
-pub fn date_of(v: &Main, id: &Id) -> Option<Bounds<Pixels>> {
-    let at = place_of(v, id)?;
-    let (k, i) = find(v, id)?;
+/// A card from its title on, or for a `date` from there, or one of its
+/// subtasks: what a panel about it hangs under. None when it can't be seen.
+pub fn part_of(v: &Main, id: &Id, date: bool) -> Option<Bounds<Pixels>> {
+    let (k, i, n) = stop_of(v, id)?;
     let c = &v.board.columns[k].cards[i];
-    let (from, to) = c.facts.iter().find_map(|l| marks::date_in(l)).unwrap_or((0.0, 1.0));
-    let r = Bounds { origin: point(at.x + px(TEXT + from), at.y), size: size(px(to - from), px(c.high)) };
-    Some(r.intersect(&v.board.area.get())).filter(|r| r.size.height > px(0.0) && r.size.width > px(0.0))
+    let (area, (top, high)) = (v.board.area.get(), stretch(c, n));
+    let (from, to) = match n {
+        Some(n) => (under_x(&c.under[n]) - TEXT, under_x(&c.under[n]) - TEXT + 1.0),
+        None => c.facts.iter().find_map(|l| marks::part_in(l, Part::Date, f32::MAX)).filter(|_| date).unwrap_or((0.0, 1.0)),
+    };
+    let left = area.left() + v.board.scroll.offset().x + px(m::WINDOW_INSET + (column_width(v.board.wide, sized()) + GAP) * k as f32 + TEXT + from);
+    let r = Bounds { origin: point(left, area.top() + px(HEAD + top) + v.board.columns[k].scroll.offset().y), size: size(px(to - from), px(high)) };
+    let cards = Bounds { origin: point(area.left(), area.top() + px(HEAD)), size: size(area.size.width, area.size.height - px(HEAD)) };
+    Some(r.intersect(&cards)).filter(|r| r.size.height > px(0.0) && r.size.width > px(0.0))
 }
 
 fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
@@ -285,8 +395,11 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         return;
     };
     let c = &v.board.columns[k].cards[i];
-    let (id, on) = (c.row.task.id.clone(), on(v, c, x, y));
-    if on == On::Circle {
+    let (folded, on) = (c.row.folded, on(v, c, x, y));
+    let n = if let On::Under(n, _) = on { Some(n) } else { None };
+    let id = n.map_or(&c.row.task, |n| &c.under[n].task).id.clone();
+    v.on_row = row_of(v, (k, i, n));
+    if matches!(on, On::Circle | On::Under(_, true)) {
         v.on = Some(id.clone());
         v.check(&id, cx);
         return;
@@ -295,9 +408,13 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         v.choose(&id, e.modifiers.shift, cx);
         return;
     }
+    if on == On::Part(Part::Subtasks) {
+        v.fold(&id, !folded, cx);
+        return;
+    }
     let ids = if v.chosen.contains(&id) { v.chosen.clone() } else { vec![id.clone()] };
     v.on = Some(id);
-    v.board.drag = Some(Drag { ids, from: e.position, at: None, to: None, said: false, date: on == On::Date });
+    v.board.drag = Some(Drag { ids, from: e.position, at: None, to: None, said: false, date: on == On::Part(Part::Date), stays: n.is_some() });
 }
 
 pub fn moved(v: &mut Main, e: &MouseMoveEvent, cx: &mut Cx<Main>) {
@@ -311,7 +428,7 @@ pub fn moved(v: &mut Main, e: &MouseMoveEvent, cx: &mut Cx<Main>) {
     if d.at.is_none() && far < 5.0 {
         return;
     }
-    if d.ids.iter().any(|i| v.shown().tasks.get(i).is_none_or(|t| !v.may_change(&t.project))) {
+    if d.stays || d.ids.iter().any(|i| v.shown().tasks.get(i).is_none_or(|t| !v.may_change(&t.project))) {
         v.board.drag = None;
         return;
     }
@@ -345,7 +462,7 @@ pub fn release(v: &mut Main, cx: &mut Cx<Main>) {
     if d.at.is_none() {
         let Some(id) = v.on.clone() else { return };
         if d.date {
-            v.pressed_at = date_of(v, &id);
+            v.pressed_at = part_of(v, &id, true);
             crate::date::open(v, vec![id], crate::date::What::Date, cx);
             v.pressed_at = None;
         } else {
@@ -378,12 +495,13 @@ fn drops(v: &Main, d: &Drag, at: Point<Pixels>) -> Option<list::Drop> {
 fn card_key(v: &Main, k: usize) -> u64 {
     let c = &v.board.columns[k];
     let on: Vec<bool> = c.cards.iter().map(|x| selected(v, &x.row.task.id)).collect();
+    let under: Vec<_> = c.cards.iter().flat_map(|x| &x.under).map(|u| (&u.task.title, u.depth, u.task.priority, v.done(&u.task).key(), selected(v, &u.task.id))).collect();
     let cards: Vec<_> =
         c.cards.iter().map(|x| (&x.facts, &x.title, &x.project, &x.who, x.waiting, x.row.task.priority, v.done(&x.row.task).key(), x.row.task.uncompletable(), x.top.to_bits())).collect();
     let held: Vec<_> = c.cards.iter().map(|x| (held(v, &x.row.task.id), list::lands(v, &x.row.task.id))).collect();
     let lit: Vec<u32> = c.cards.iter().map(|x| v.light(&x.row.task.id).to_bits()).collect();
     let way = c.slide.as_ref().map(|s| s.far.to_bits());
-    style::key(((cards, on, held), v.focused, v.board.hover.filter(|h| h.0 == k), way, lit, crate::faces::turn()))
+    style::key(((cards, on, held, under), v.focused, v.board.hover.filter(|h| h.0 == k), way, lit, crate::faces::turn()))
 }
 
 fn held(v: &Main, id: &Id) -> bool {
@@ -425,7 +543,11 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, k: usize) {
         let hover = v.board.hover.filter(|h| (h.0, h.1) == (k, i)).map(|h| h.2);
         match col.slide.as_ref().and_then(|s| s.stands(i)) {
             None => paint_card(v, g, r, c, hover, false, &p),
-            Some((_, strong)) => motion::partly(g, r, shown, strong, p.panel_background, |g| paint_card(v, g, r, c, hover, false, &p)),
+            // (One that grows has its own foot all the way.)
+            Some((_, strong)) => {
+                let own = if strong < 1.0 { r } else { at(g, top, shown) };
+                motion::partly(g, r, shown, strong, p.panel_background, |g| paint_card(v, g, own, c, hover, false, &p));
+            }
         }
         motion::light(g, at(g, top, shown), v.light(&c.row.task.id));
     }
@@ -468,8 +590,8 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
         cy += px(sized().card_line());
     }
     for line in &c.facts {
-        if hover == Some(On::Date) {
-            marks::date_over(g, line, x, right, cy, ground, p);
+        if let Some(On::Part(part)) = hover {
+            marks::part_over(g, line, part, x, right, cy, ground, p);
         }
         marks::second_line(g, line, x, right, cy, ground, p, one);
         cy += px(sized().card_line());
@@ -480,6 +602,31 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
     }
     if c.waiting {
         marks::mark(g, Mark::Waiting, r.right() - px(16.0), r.top() + px(11.0), quiet);
+    }
+    for (n, u) in c.under.iter().enumerate() {
+        let row = Bounds { origin: point(r.left() + px(TEXT - 6.0), r.top() + px(c.under_at(n))), size: size(r.size.width - px(TEXT - 6.0 + 6.0), px(sized().card_under())) };
+        let over = if let Some(On::Under(k, circle)) = hover.filter(|h| matches!(h, On::Under(k, _) if *k == n)) { Some((k, circle)) } else { None };
+        let on = !gone && selected(v, &u.task.id);
+        // (On a card that is selected the ground is that one's.)
+        let (ground, ink, quiet) = if on || over.is_some() && one.is_none() {
+            let (ground, one) = list::ground(v, on, true, p);
+            let ground = if on { ground } else { style::hovered_ground(p, ground) };
+            g.paint_quad(olo_kit::fill(style::snap(g, row), style::c(ground)).corner_radii(px(m::CARD_RADIUS)));
+            (ground, one.unwrap_or_else(|| style::c(p.document_text)), one.unwrap_or_else(|| style::secondary_text(p)))
+        } else {
+            (ground, ink, quiet)
+        };
+        let x = r.left() + px(under_x(u));
+        let circle = point(x - px(UNDER - TEXT - SMALL / 2.0), row.center().y);
+        let tick = if gone { u.done.into() } else { v.done(&u.task) };
+        if !u.task.uncompletable() {
+            marks::check(g, circle, SMALL, u.task.p(), tick, ground, p);
+            if over.is_some_and(|o| o.1) && !u.done && v.may_change(&u.task.project) {
+                marks::check_over(g, circle, SMALL, u.task.p(), ground, p);
+            }
+        }
+        let name = crate::markdown::plain(u.task.name());
+        marks::struck(g, x, circle.y, &name, sized().detail(), row.right() - px(4.0) - x, (ink, quiet), tick);
     }
 }
 
@@ -504,9 +651,19 @@ fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
         focused: on && v.focused,
         ..Default::default()
     });
-    if v.date_opens(t) {
-        for (n, line) in c.facts.iter().enumerate() {
-            marks::tell_date(g, line, r.left() + px(TEXT), r.right() - px(PAD), r.top() + px(c.line(n)));
+    for (n, line) in c.facts.iter().enumerate() {
+        marks::tell_parts(g, line, &parts(v, c), r.left() + px(TEXT), r.right() - px(PAD), r.top() + px(c.line(n)));
+    }
+    for (n, u) in c.under.iter().enumerate() {
+        let row = Bounds { origin: point(r.left() + px(TEXT), r.top() + px(c.under_at(n))), size: size(r.size.width - px(TEXT + PAD), px(sized().card_under())) };
+        if row.bottom() > r.bottom() {
+            break;
+        }
+        let (name, on) = (crate::markdown::plain(u.task.name()), selected(v, &u.task.id));
+        let circle = Bounds { origin: point(r.left() + px(under_x(u) - UNDER + TEXT), row.center().y - px(SMALL / 2.0)), size: size(px(SMALL), px(SMALL)) };
+        g.agent(agent::Node { role: "ListItem", name: Some(name.clone().into()), bounds: row, enabled: true, clickable: true, selected: Some(on), focused: on && v.focused, ..Default::default() });
+        if !u.task.uncompletable() {
+            g.agent(agent::Node { role: "CheckBox", name: Some(name.into()), bounds: circle, enabled: may, clickable: true, checked: Some(u.done), ..Default::default() });
         }
     }
 }
@@ -551,8 +708,11 @@ pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
             MouseButton::Right,
             cx.listener(|v: &mut Main, e: &MouseDownEvent, cx| {
                 v.focus.focus(cx);
-                if let Some((k, i, ..)) = card_at(v, e.position) {
-                    let id = v.board.columns[k].cards[i].row.task.id.clone();
+                if let Some((k, i, x, y)) = card_at(v, e.position) {
+                    let c = &v.board.columns[k].cards[i];
+                    let n = if let On::Under(n, _) = on(v, c, x, y) { Some(n) } else { None };
+                    let id = n.map_or(&c.row.task, |n| &c.under[n].task).id.clone();
+                    v.on_row = row_of(v, (k, i, n));
                     v.task_menu(&id, e.position, cx);
                 } else if let Some((k, ..)) = at(v, e.position)
                     && let Heading::Section(s) = v.board.columns[k].heading.clone()
@@ -582,8 +742,8 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
     let title = canvas(move |g, b| {
         let p = theme::palette();
         let ink = if quiet { style::secondary_text(&p) } else { style::c(p.panel_text) };
-        let at = style::label_fit(g, b.left(), b.top() + px(20.0), style::Align::Left, name.clone(), sized().plain(), marks::bold(), ink, b.size.width - px(28.0));
-        style::label(g, at.right() + px(8.0), b.top() + px(20.0), style::Align::Left, n.to_string(), sized().plain(), marks::plain(), style::secondary_text(&p));
+        let at = style::label_fit(g, b.left(), b.top() + px(FIRST), style::Align::Left, name.clone(), sized().plain(), marks::bold(), ink, b.size.width - px(28.0));
+        style::label(g, at.right() + px(8.0), b.top() + px(FIRST), style::Align::Left, n.to_string(), sized().plain(), marks::plain(), style::secondary_text(&p));
         g.agent(agent::Node { role: "Heading", name: Some(name.clone().into()), value: Some(n.to_string().into()), bounds: at, enabled: true, ..Default::default() });
     })
     .paint_key(key)

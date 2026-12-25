@@ -106,6 +106,15 @@ class T:
         w = self.d.window()
         return w and next((t for t in self.d.ask(w["pid"], {"tree": True}) if t["title"] == title), None)
 
+    def hung_at(self, title):
+        """Where on the screen a panel is that hangs: Olo tells each popup's
+        frame, so it is known by its size."""
+        w = self.panel(title)
+        for f in json.loads(self.ts("ipc", '{"type":"list_windows"}'))["windows"]:
+            for p in f.get("popups", []):
+                if abs(p["width"] - w["width"]) <= 1 and abs(p["height"] - w["height"]) <= 1:
+                    return p["x"], p["y"]
+
     def hangs(self):
         """Whether a panel or a menu hangs in a window of the app."""
         known = {w["title"] for w in self.d.windows()}
@@ -188,6 +197,9 @@ class T:
 
     def click(self, n, title=""):
         w = self.d.window(title)
+        if not w:
+            x, y = self.wait(f"the place of {title}", lambda: self.hung_at(title))
+            return self.ts("click", x + n["x"] + n["width"] / 2, y + n["y"] + n["height"] / 2)
         self.drawn(w)
         # (While a panel hangs in it, that has the keyboard, and to bring the
         # window to the front puts it away.)
@@ -713,6 +725,14 @@ def escape_closes_every_panel():
         t.wait(f"{title} with the keyboard", lambda: (t.d.window(title) or {}).get("focused") or (t.panel(title) or {}).get("active"))
         t.key(1)
         t.wait(f"{title} closed", lambda: not t.d.window(title) and not t.panel(title))
+    # And one that hangs at a task, also after a click in it.
+    t.do("show:#Kitchen")
+    t.press("ListItem", "Order the tiles")
+    t.key(1)
+    t.do("reminders")
+    t.wait("the reminders", lambda: (t.panel("Reminders") or {}).get("active"))
+    t.key(1)
+    t.wait("them closed", lambda: not t.panel("Reminders"))
 
 
 @test
@@ -1101,6 +1121,9 @@ def an_upgrade_in_place_keeps_what_was_typed():
     shutil.copy2(desk.BIN / "tickbox", own)
     p = t.app(own)
     task, other = t.tasks("Order the tiles")[0], t.tasks("Choose the worktop")[0]
+    t.do("place:today")
+    t.press("Button", "1 of 3 subtasks done")
+    t.sees("Collect the samples")
     t.do("show:#Kitchen")
     t.do(f"show:{other['id']}")
     t.do("open-window")
@@ -1127,6 +1150,9 @@ def an_upgrade_in_place_keeps_what_was_typed():
     t.sees("Half a task tomorrow", "Half a description", title="Quick Add")
     t.sees("Half a comment", title="Tickbox")
     t.sees("Ask two suppliers", title="Choose the worktop")
+    # What was unfolded is still.
+    t.do("place:today", title="Tickbox")
+    t.sees("Collect the samples", title="Tickbox")
     assert t.tasks("Half a task") == []
 
 
@@ -1493,10 +1519,160 @@ def a_reminder_that_is_deleted_again_is_not_set():
     t.wait("nothing to add", lambda: not any(n["enabled"] for n in t.nodes("Reminders") if n["role"] == "Button" and n.get("name") == "Add"))
     # (With nothing to add, Return is Done.)
     t.key(ENTER)
-    t.wait("the panel gone", lambda: not t.d.window("Reminders"))
+    t.wait("the panel gone", lambda: not t.panel("Reminders"))
     t.do("sync")
     t.sees("Reminders Tomorrow 10:00 AM")
     assert mine() == ["10:00"], mine()
+
+
+@test
+def subtasks_unfold_where_their_task_stands():
+    """In a list that isn't their project's: under their task, from its
+    figure, without a part in the counts."""
+    t = yield T("unfold", now=NOW)
+    t.app()
+    t.do("place:today")
+    figure = "1 of 3 subtasks done"
+    said = t.wait("the count", lambda: re.search(r"\d+ to do", t.text()))[0]
+    t.misses("Collect the samples")
+    t.press("Button", figure)
+    t.sees("Collect the samples", "Ask two suppliers for a price", said)
+    # One is completed there, and the task over it knows.
+    t.press("CheckBox", "Collect the samples")
+    t.wait("it completed in Todoist", lambda: t.tasks("Collect the samples")[0]["checked"])
+    t.misses("Collect the samples")
+    t.press("Button", "2 of 3 subtasks done")
+    t.misses("Ask two suppliers")
+    # One with a date of its own is on two days, and the keyboard goes past
+    # both.
+    t.do("place:upcoming")
+    t.press("Button", "2 of 3 subtasks done")
+    twice = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and n["name"] == "Ask two suppliers for a price"]
+    t.wait("it twice", lambda: len(twice()) == 2)
+    t.click(twice()[0])
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    for way, end in ((DOWN, "Check the drawing of the tall cabinet"), (UP, "Order the tiles")):
+        for _ in range(20):
+            t.key(way)
+        t.key(ENTER)
+        t.wait(f"{end} open", lambda: end in (t.node("Dialog", "") or {}).get("name", ""))
+        t.key(ESC)
+        t.wait("the list alone", lambda: not t.node("Dialog", ""))
+
+
+@test
+def a_card_shows_its_subtasks():
+    t = yield T("under", now=NOW)
+    t.app()
+    t.do("place:today")
+    t.do("layout:board")
+    card = lambda: t.still("the card", lambda: t.node("ListItem", "Choose the worktop"))
+    low = card()["height"]
+    t.press("Button", "1 of 3 subtasks done")
+    t.sees("Collect the samples", "Ask two suppliers for a price")
+    high = card()
+    under = t.node("ListItem", "Collect the samples")
+    assert high["height"] >= low + 2 * under["height"], (low, high, under)
+    assert high["y"] < under["y"] and under["y"] + under["height"] <= high["y"] + high["height"], (high, under)
+    # A subtask stays on its card, wherever it is dragged.
+    before = len(t.commands())
+    t.drag(under, (high["x"] + high["width"] + 60, high["y"] + 20))
+    assert card() == high and not t.node("Dialog", "")
+    # A click opens it, and the arrows go through them.
+    t.press("ListItem", "Collect the samples")
+    t.wait("it open", lambda: (t.node("Dialog", "") or {}).get("name") == "Collect the samples")
+    t.key(ESC)
+    t.wait("the board alone", lambda: not t.node("Dialog", ""))
+    chosen = lambda: [n["name"] for n in t.nodes() if n["role"] == "ListItem" and n.get("focused") and n["name"] != "Today"]
+    t.wait("the keyboard on it", lambda: chosen() == ["Collect the samples"])
+    names = [n["name"] for n in t.nodes() if n["role"] == "ListItem" and high["y"] <= n["y"] < high["y"] + high["height"] and n["x"] >= high["x"] and n["x"] < high["x"] + high["width"]]
+    i = names.index("Collect the samples")
+    t.key(UP)
+    t.wait("it on the one before", lambda: chosen() == [names[i - 1]])
+    t.key(DOWN)
+    t.wait("it back", lambda: chosen() == ["Collect the samples"])
+    assert len(t.commands()) == before, t.commands()[before:]
+    t.press("CheckBox", "Collect the samples")
+    t.wait("it completed in Todoist", lambda: t.tasks("Collect the samples")[0]["checked"])
+    t.wait("a lower card", lambda: card()["height"] < high["height"])
+    # They are there again after an upgrade or a quit, until they are folded.
+    t.press("Button", "2 of 3 subtasks done")
+    t.wait("the card as it was", lambda: card()["height"] == low)
+
+
+@test
+def quick_add_offers_what_else_a_task_has():
+    """A reminder and the like, for who doesn't know the words for them."""
+    t = yield T("offers", now=NOW)
+    t.app()
+    t.do("quick-add")
+    t.sees("Deadline Add…", "Reminder Add…", title="Quick Add")
+    assert not t.node("Button", "Duration", "Quick Add"), "a duration without a time"
+    t.type("Call the bank tomorrow 9:00 !1h before")
+    t.sees("Duration Add…", "Reminders 1 hour before", title="Quick Add")
+    assert not t.node("Button", "Assignee", "Quick Add"), "an assignee in a project of one"
+    # One more, by the panel that hangs at them.
+    t.press("Button", "Reminders", "Quick Add")
+    t.wait("the panel", lambda: t.panel("Reminders"))
+    t.sees("1 hour before", title="Reminders")
+    t.click(t.still("Add", lambda: t.node("Button", "Add", "Reminders")), "Reminders")
+    t.sees("Remove: 10 minutes before", title="Reminders")
+    t.key(ESC)
+    t.wait("the panel gone", lambda: not t.panel("Reminders"))
+    t.press("Button", "Duration", "Quick Add")
+    t.key(DOWN)
+    t.key(ENTER)
+    t.wait("a duration", lambda: "Add…" not in ((t.node("Button", "Duration", "Quick Add") or {}).get("value") or "Add…"))
+    t.press("Button", "Add Task", "Quick Add")
+    made = t.wait("the task", lambda: t.tasks("Call the bank"))[0]
+    assert made["duration"], made
+    mine = lambda: sorted(r["minute_offset"] for r in t.tell(all="reminders") if not r["is_deleted"] and r["item_id"] == made["id"] and r["type"] == "relative")
+    t.wait("both reminders", lambda: mine() == [10, 60])
+
+
+@test
+def the_sidebar_begins_with_a_new_task_and_search():
+    t = yield T("begins")
+    t.app()
+    t.press("Button", "New Task")
+    t.wait("Quick Add", lambda: t.d.window("Quick Add"))
+    t.key(ESC)
+    t.wait("it gone", lambda: not t.d.window("Quick Add"))
+    t.press("Button", "Search")
+    t.type("radishes")
+    t.sees("Sow the radishes")
+    # They stay there when the places under them scroll.
+    new = t.node("Button", "New Task")
+    inbox = t.node("ListItem", "Inbox")
+    assert new["y"] + new["height"] < inbox["y"], (new, inbox)
+
+
+@test
+def panels_about_a_task_hang_at_it():
+    t = yield T("athand", now=NOW)
+    t.app()
+    t.do("show:#Kitchen")
+    t.press("ListItem", "Pick the handles")
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    for command, title in {"labels": "Labels", "move": "Move To", "reminders": "Reminders"}.items():
+        t.do(command, "Tickbox")
+        t.wait(f"{title} at the task", lambda: t.panel(title) and t.hung_at(title))
+        assert not t.d.window(title), "a dialog"
+        t.key(ESC)
+        t.wait(f"{title} gone", lambda: not t.panel(title))
+    # What is chosen there is done, and a panel keeps its size while a word
+    # is typed.
+    t.do("labels", "Tickbox")
+    size = t.wait("its size", lambda: (t.panel("Labels") or {}).get("height"))
+    t.type("gard")
+    t.wait("one left", lambda: not t.node("ListItem", "phone", "Labels") and not t.node("CheckBox", "phone", "Labels"))
+    assert t.panel("Labels")["height"] == size
+    t.key(ENTER)
+    t.wait("the label", lambda: "garden" in t.tasks("Pick the handles")[0]["labels"])
 
 
 @test
@@ -1888,6 +2064,72 @@ def typing_goes_on_while_rows_move():
     # (Nothing is left between them of a row that went.)
     gaps = [b["y"] - a["y"] - a["height"] for a, b in zip(at, at[1:])]
     assert all(abs(g) < 1 for g in gaps), (gaps, at)
+
+
+@test
+def a_line_is_free_while_the_disk_is_busy():
+    """Who types on after Return doesn't write behind the title of the task
+    before, and nothing is lost when the disk takes no more."""
+    t = yield T("busydisk")
+    db = sqlite3.connect(t.copy(), isolation_level=None)
+    t.app()
+    t.do("show:#Kitchen")
+    said = lambda name: next((n.get("value") or "" for n in t.nodes("Tickbox") if n.get("name") == name and n["role"] == "TextInput"), None)
+    t.press("ListItem", "Order the tiles")
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    t.do("below")
+    t.wait("the line to type in", lambda: said("New Task") is not None)
+    db.execute("BEGIN IMMEDIATE")
+    names = ("Fit the lamp", "Hang the shelf", "Paint the door")
+    for name in names:
+        t.type(name)
+        t.wait("the title", lambda: said("New Task") == name)
+        t.key(ENTER)
+        t.wait("an empty line", lambda: said("New Task") == "")
+    db.execute("ROLLBACK")
+    t.wait("three tasks in Todoist", lambda: all(t.tasks(n) for n in names))
+    keys = [t.tasks(n)[0]["order_key"] for n in ("Order the tiles", *names, "Choose the worktop")]
+    assert keys == sorted(keys), keys
+    t.key(ESC)
+    # A subtask, and a comment.
+    t.press("ListItem", "Paint the door")
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    t.do("subtask")
+    t.wait("the line to type in", lambda: said("New Subtask") is not None)
+    db.execute("BEGIN IMMEDIATE")
+    for name in ("Brass", "Black"):
+        t.type(name)
+        t.key(ENTER)
+        t.wait("an empty line", lambda: said("New Subtask") == "")
+    db.execute("ROLLBACK")
+    t.wait("both in Todoist", lambda: t.tasks("Brass") and t.tasks("Black"))
+    t.key(ESC)
+    t.do("comment")
+    db.execute("BEGIN IMMEDIATE")
+    t.type("Sixteen of them")
+    t.wait("the comment", lambda: said("Comment") == "Sixteen of them")
+    t.key(SUPER, ENTER)
+    t.type(" or more")
+    t.wait("more of it", lambda: said("Comment") == "Sixteen of them or more")
+    db.execute("ROLLBACK")
+    t.wait("what was typed since", lambda: said("Comment") == "or more")
+    t.wait("the comment in Todoist", lambda: "Sixteen of them" in [n["content"] for n in t.tell(all="notes")])
+    # What the disk refuses is in its line again.
+    t.key(ESC)
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    t.do("new")
+    t.wait("the line to type in", lambda: said("New Task") is not None)
+    db.execute("BEGIN IMMEDIATE")
+    t.type("Seal the sink")
+    t.key(ENTER)
+    t.wait("an empty line", lambda: said("New Task") == "")
+    t.wait("the title in its line", lambda: said("New Task") == "Seal the sink", seconds=40)
+    db.execute("ROLLBACK")
+    db.close()
+    assert not t.tasks("Seal the sink")
 
 
 @test

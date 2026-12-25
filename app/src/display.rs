@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use olo_kit::{
-    ClickEvent, Cx, Element, FocusHandle, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, agent, canvas, div, metrics as m, px, style, theme,
+    ClickEvent, Cx, Element, IntoElement as _, Messenger, ParentElement as _, SharedString, Styled as _, View, agent, canvas, div, metrics as m, px, style, theme,
     widgets::{Button, CheckBox, MenuField, StringView, button_width},
 };
 use tickbox_core::{
@@ -131,7 +131,6 @@ pub enum Msg {
 }
 
 pub struct Display {
-    frame: FocusHandle,
     book: Arc<Book>,
     place: Place,
     to: Messenger<Say>,
@@ -151,7 +150,7 @@ pub fn open(v: &mut Main, cx: &mut Cx<Main>) {
                 me.send(Msg::Told(b));
             }
         });
-        Display { frame: FocusHandle::new(), book, place, to, _ear: ear }
+        Display { book, place, to, _ear: ear }
     });
 }
 
@@ -201,7 +200,7 @@ impl View for Display {
             let to = cx.msg_with(move |i: &usize| Msg::Do(commands.get(*i).cloned().unwrap_or_default()));
             MenuField::new(id, names, at).label(label).divider(labels()).width(room).on_change(to)
         };
-        let mut col = panel::bare_form(&self.frame, cx);
+        let mut col = panel::form(cx);
         let changed = Changed::of(place, world);
 
         let layouts: Vec<Layout> = Layout::ALL.into_iter().filter(|l| place.allows(*l, world)).collect();

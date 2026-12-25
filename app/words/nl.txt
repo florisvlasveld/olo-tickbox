@@ -600,8 +600,8 @@ Sluiten zonder deze taak toe te voegen?
 Leave
 Sluiten
 
-No Reminder
-Geen herinnering
+Show Subtasks
+Subtaken tonen
 
 You are signed out. Open Tickbox to sign in.
 U bent afgemeld. Open Tickbox om u aan te melden.

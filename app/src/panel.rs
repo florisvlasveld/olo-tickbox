@@ -139,6 +139,21 @@ pub fn guard() -> Element {
         .into_element()
 }
 
+/// What of a task a panel is about: it hangs at that field of an open one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum About {
+    Date,
+    Deadline,
+    Project,
+    Person,
+    Labels,
+    Reminders,
+}
+
+impl About {
+    pub const ALL: usize = About::Reminders as usize + 1;
+}
+
 /// Where something in the window is, as last drawn.
 pub type Seen = Rc<Cell<Option<Bounds<Pixels>>>>;
 
@@ -260,21 +275,28 @@ pub fn labels(least: f32, all: &[SharedString]) -> f32 {
     (all.iter().map(|l| style::text_width_app(l, style::PLAIN_SIZE, &font)).fold(0.0, f32::max).ceil() + m::LABEL_GAP).max(least)
 }
 
-/// The frame of a form: its inset, its gaps, and Escape.
-pub fn form<V: View>(cx: &mut Cx<V>) -> olo_kit::Element {
-    div().w_full().p(px(m::WINDOW_INSET)).flex().flex_col().gap(px(m::STACK)).on_key_down(cx.listener(|_: &mut V, e: &KeyDownEvent, cx| {
-        if e.keystroke.key == "escape" {
-            cx.stop_propagation();
-            cx.close_window();
-        }
-    }))
-}
+/// What has the keyboard in a form while nothing in it does.
+#[derive(Default)]
+struct Frame(FocusHandle);
 
-/// The frame of a form in which no field has the keyboard when it opens.
-/// It has the keyboard itself then: without it Escape goes nowhere.
-pub fn bare_form<V: View>(frame: &FocusHandle, cx: &mut Cx<V>) -> olo_kit::Element {
+/// The frame of a form: its inset, its gaps, and Escape. It has the
+/// keyboard itself while no field does: without it Escape goes nowhere.
+pub fn form<V: View>(cx: &mut Cx<V>) -> olo_kit::Element {
+    let frame = cx.window_state::<Frame>().0.clone();
     frame.focus_if_none(cx);
-    form(cx).track_focus(frame)
+    div()
+        .w_full()
+        .p(px(m::WINDOW_INSET))
+        .flex()
+        .flex_col()
+        .gap(px(m::STACK))
+        .on_key_down(cx.listener(|_: &mut V, e: &KeyDownEvent, cx| {
+            if e.keystroke.key == "escape" {
+                cx.stop_propagation();
+                cx.close_window();
+            }
+        }))
+        .track_focus(&frame)
 }
 
 /// A quiet line that says something under a field.
@@ -360,6 +382,8 @@ pub struct Pick {
     several: bool,
     /// What the row says that makes a new one, "New Label “{}”".
     new: Option<&'static str>,
+    /// How many rows it has room for, whatever is typed.
+    rows: usize,
     done: Done,
 }
 
@@ -369,6 +393,32 @@ pub struct List {
     pub empty: SharedString,
     pub several: bool,
     pub new: Option<&'static str>,
+}
+
+impl List {
+    fn rows(&self) -> usize {
+        self.items.len().clamp(3, MOST)
+    }
+}
+
+/// Opens a list to pick from at the part `at` of the window, as [`hang`]
+/// does. What `done` hears is what [`Pick::new`] says.
+pub fn pick(
+    kept: &mut Option<Closer>,
+    title: impl Into<SharedString>,
+    wide: f32,
+    list: List,
+    at: Option<Bounds<Pixels>>,
+    cx: &mut WindowCx,
+    done: impl Fn(&str, bool) + Send + 'static,
+) {
+    let high = 2.0 * m::SPACING + m::CONTROL_HEIGHT + m::STACK + room(list.rows());
+    hang(kept, title, (wide, high), at, cx, move |cx| Pick::new(cx, list, done));
+}
+
+/// The height of so many rows in their frame.
+fn room(rows: usize) -> f32 {
+    rows as f32 * ROW + 4.0
 }
 
 impl Pick {
@@ -385,7 +435,8 @@ impl Pick {
             _ => {}
         });
         field.focus(cx);
-        let mut v = Pick { field, all: l.items, shown: Vec::new(), at: 0, hover: None, scroll: ScrollHandle::new(), empty: l.empty, several: l.several, new: l.new, done: Box::new(done) };
+        let rows = l.rows();
+        let mut v = Pick { field, rows, all: l.items, shown: Vec::new(), at: 0, hover: None, scroll: ScrollHandle::new(), empty: l.empty, several: l.several, new: l.new, done: Box::new(done) };
         v.find(cx);
         v
     }
@@ -547,7 +598,9 @@ impl View for Pick {
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
         let p = theme::palette();
         let n = self.shown.len();
-        let high = (n.clamp(3, MOST) as f32) * ROW + 4.0;
+        // (It keeps its height while something is typed: a panel that hangs
+        // over its field would come loose from it.)
+        let high = room(self.rows);
         let rows = div().relative().w_full().h(px(n as f32 * ROW)).child(
             olo_kit::view_canvas::<Pick>(|v, g, b| v.paint(g, b))
                 .key_by::<Pick>(|v| {

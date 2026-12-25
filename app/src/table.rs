@@ -253,6 +253,7 @@ pub fn pressed(v: &mut Main, cx: &mut Cx<Main>) -> bool {
 /// A press on row `i`.
 fn press(v: &mut Main, i: usize, at: Point<Pixels>, cx: &mut Cx<Main>) {
     let Some(line) = v.lines.get(i).cloned().filter(|l| !matches!(l, Line::Entry(_))) else { return };
+    v.on_row = v.lines[..i].iter().filter(|l| l.id().is_some()).count();
     let x = f32::from(at.x - v.table.model.rows_bounds().left() - v.table.model.scroll().offset().x);
     let keys = cx.modifiers();
     let typing = v.adding.is_some() && !v.entry.read(cx).text().trim().is_empty();

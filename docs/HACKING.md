@@ -123,9 +123,10 @@ What helps to know about it:
   happens. `tools/desk ipc` and the tests' `ts` fail on that answer. Two tests
   and `tools/pictures` sent `maximize` for a while, which doesn't exist, and
   looked at a window that had kept its size. The command is `toggle_zoom`.
-- A panel that hangs (Display…, the date) isn't in Olo's list of windows. The
-  app's own tree has it by its title, without its place. In a test, `T.panel`
-  finds it and `T.nodes(title)` reads it.
+- A panel that hangs (Display…, the date) is in Olo's list of windows only as a
+  frame in the `popups` of the window under it. The app's own tree has it by its
+  title, without its place. In a test, `T.panel` finds it, `T.nodes(title)` reads
+  it, and `T.click` and `T.press` find its place by its size.
 - It is Olo's `tools/dev/tsession` underneath, which runs programs from the
   checkout's `target/debug`. `TSESSION_DIR` must be a folder of our own with
   mode 0700.
@@ -185,12 +186,25 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   A click handler that reads a place noted while drawing then has nothing to
   read, because the handler is new and the drawing is old. Ask
   `cx.listener_bounds()` instead. Links in an open task failed that way.
-- A small window uses `panel::bare_form`, which has no ground of its own, and
+- A small window uses `panel::form`, which has no ground of its own, and
   opens with `panel::small`, so that it fits its content.
 - A panel that belongs to something in the window opens with `panel::hang`,
   which makes a popup, as a menu is. `view::does_here` tells it what was
   pressed, and `Main::place_for_panel` finds the task for a key. It needs a
   window that is active. Without one, or without a place, it is a dialog.
+- A window in which nothing has the keyboard doesn't hear Escape. `panel::form`
+  therefore takes the keyboard while no field in it has it. Reminders had no such
+  field, and Escape did nothing there.
+- A change is in `book.shown` only once it is on the disk, a moment after it was
+  made. A field that waited for that before it emptied kept the old title, and
+  who typed on wrote behind it. So a line empties at Return and gets its text
+  back when the disk refuses it, and the next task finds its place in a world
+  with the unsaved ones in it (`Main::enter`). A test can hold the disk with
+  `BEGIN IMMEDIATE` on the copy.
+- One task can stand in a list or on a board twice: under the task it belongs to
+  and for itself. `Main::on` is the task with the keyboard and `Main::on_row` says
+  which of its rows. Whoever looks for a row by its task asks
+  `row_with_keyboard`, or the arrows go round between the two.
 - Olo hands a program the presses beside its own popup, and closes nothing. The
   window under it calls `panel::press_in` for every press.
 - `stop_propagation` in `on_window_mouse_down` doesn't keep a press from the
