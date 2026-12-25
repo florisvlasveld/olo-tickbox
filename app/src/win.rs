@@ -17,6 +17,7 @@ use olo_kit::{
     open_window, px,
     widgets::{SidePane, TextField, TextFieldEvent, open_alert, text_field},
 };
+use olo_sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tickbox_core::{
     Book, Command, Id, World,
@@ -36,13 +37,13 @@ use crate::{
     card::Card,
     hub::{Ear, Not, Sync, Told, hub, now},
     list::{self, Line},
+    motion::{self, Here, Slide, Tick},
     say, side,
+    sizes::{self, Sizes, Spacing, sized},
     words::{self, count, w},
 };
 
 pub const HEADER: f32 = 46.0;
-/// A completed row stays this long before it goes.
-const LINGER: Duration = Duration::from_secs(2);
 pub const MIN: (f32, f32) = (346.0, 220.0);
 
 /// What this computer keeps about the windows. Everything about tasks is
@@ -68,6 +69,12 @@ pub struct Settings {
     pub push: bool,
     /// What is to be planned stands beside a calendar.
     pub plan: bool,
+    /// A title's size in points, and the room rows have. (A word, not an
+    /// enum: one that a later version writes costs nothing here.)
+    pub text_size: u8,
+    pub spacing: String,
+    /// Rows make room for each other, and a circle fills.
+    pub animations: bool,
 }
 
 impl Default for Settings {
@@ -83,6 +90,9 @@ impl Default for Settings {
             completed: false,
             people: true,
             push: false,
+            text_size: sizes::USUAL_TEXT,
+            spacing: Spacing::Standard.word().into(),
+            animations: true,
             plan: false,
         }
     }
@@ -118,14 +128,30 @@ impl Settings {
         true
     }
 
+    fn sizes(&self) -> Sizes {
+        Sizes::new(self.text_size, Spacing::of(&self.spacing).unwrap_or(Spacing::Standard))
+    }
+
+    /// As the file has them.
     pub fn load() -> Settings {
         olo_kit::store::load(&settings_path()).unwrap_or_default()
     }
 
-    pub fn save(&self) {
+    /// As this program's windows have them: what one of them saves, the
+    /// others have at once ([`Told::Settings`]), or the next one that saves
+    /// would put its old ones back.
+    fn shared() -> Settings {
+        SHARED.lock().unwrap().get_or_insert_with(Settings::load).clone()
+    }
+
+    fn save(&self) {
+        *SHARED.lock().unwrap() = Some(self.clone());
         olo_kit::store::save(settings_path(), self);
+        hub().settings();
     }
 }
+
+static SHARED: Mutex<Option<Settings>> = Mutex::new(None);
 
 /// What follows once an edit is on the disk.
 #[derive(Debug, Clone, PartialEq)]
@@ -161,6 +187,7 @@ pub enum Msg {
     Log(u32, crate::log::Page),
     Files(crate::files::Msg),
     Card(card::Msg),
+    Cheer(crate::cheer::Msg),
     Tick,
     Again,
 }
@@ -195,6 +222,8 @@ pub struct Main {
     pub now: Zoned,
     pub counts: Counts,
     pub settings: Settings,
+    /// Those this window was last laid out in.
+    sizes: Sizes,
     pub pane: SidePane,
     pub side: side::State,
 
@@ -207,7 +236,14 @@ pub struct Main {
     pub lines: Vec<Line>,
     /// A row of them has somebody's letter.
     pub lines_have_people: bool,
+    /// Where each begins, and last where they end, once nothing moves.
     pub tops: Rc<[f32]>,
+    /// The lines on their way there.
+    pub slide: Option<Slide<Line>>,
+    /// The place they were last laid out for, and its layout.
+    laid: Option<(Place, Layout)>,
+    /// An edit was made here a moment ago: what it moves is shown moving.
+    pub here: Here,
     pub scale: f32,
     pub scroll: ScrollHandle,
     pub on: Option<Id>,
@@ -215,12 +251,18 @@ pub struct Main {
     /// Where a run of chosen rows begins.
     anchor: Option<Id>,
     pub lingering: HashMap<Id, (Instant, Arc<Task>)>,
+    /// When a task was completed here, for its circle.
+    pub ticked: HashMap<Id, Instant>,
+    /// The task that is lit to say where it is, and since when.
+    pub lit: Option<(Id, Instant)>,
+    pub cheer: crate::cheer::State,
     /// Folded here only: with Read-Only on, a fold isn't sent.
     pub folds: HashMap<Id, bool>,
     pub hover: Option<usize>,
     /// The pointer is on that row's circle.
     pub on_circle: bool,
     pub drag: Option<list::Drag>,
+    pub dropped: Option<list::Dropped>,
     pub older: list::Reaching,
     pub log: crate::log::Log,
     pub found_done: bool,
@@ -231,12 +273,17 @@ pub struct Main {
     pub entry: Child<TextField>,
     pub adding: Option<Adding>,
     pub typed: Quick,
+    /// The task that was made of the line last.
+    pub typed_in: Option<Id>,
     /// Words of the line that are to stay words.
     pub plain: Vec<String>,
     pub search: Child<TextField>,
     pub renaming: Option<(Id, Child<TextField>)>,
 
     pub card: Option<Card>,
+    /// When a card rose over the list, or went from it.
+    pub rose: Option<Instant>,
+    pub went: Option<Instant>,
     /// A task's own window.
     pub alone: bool,
 
@@ -390,15 +437,46 @@ pub fn place_name(v: &Main, p: &Place) -> olo_kit::SharedString {
     }
 }
 
+/// The line a new task is typed in, in the person's text size.
+fn entry_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(w("New Task")).no_controls().font_size(sized().plain()).window_handles_paste().with_text(text));
+    cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| match e {
+        TextFieldEvent::Changed => cx.send(Msg::EntryChanged),
+        TextFieldEvent::Entered => cx.send(Msg::EntryEntered),
+        _ => {}
+    });
+    f
+}
+
+/// A title that is changed in its row.
+fn name_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(w("Title")).no_controls().font_size(sized().plain()).max_len(edit::TITLE).with_text(text));
+    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
+        if matches!(e, TextFieldEvent::Entered) {
+            v.renamed(cx);
+        }
+    });
+    f
+}
+
+/// The same field made anew, for a text size a field can't change: its
+/// words, what is selected and the keyboard go along.
+pub fn again(old: &Child<TextField>, make: impl FnOnce(&str, &mut Cx<Main>) -> Child<TextField>, cx: &mut Cx<Main>) -> Child<TextField> {
+    let (text, selected, focused) = (old.read(cx).text().to_owned(), old.read(cx).selection(), old.is_focused(cx));
+    let new = make(&text, cx);
+    new.update(cx, |f, cx| f.set_selection(selected, cx));
+    if focused {
+        new.focus(cx);
+    }
+    new
+}
+
 impl Main {
     pub fn new(cx: &mut Cx<Main>, only: Option<Id>, saved: Saved) -> Main {
-        let settings = Settings::load();
-        let entry = text_field(cx, |f| f.name(w("New Task")).no_controls().window_handles_paste().with_text(saved.entry.clone()));
-        cx.subscribe(&entry, |_: &mut Main, e: &TextFieldEvent, cx| match e {
-            TextFieldEvent::Changed => cx.send(Msg::EntryChanged),
-            TextFieldEvent::Entered => cx.send(Msg::EntryEntered),
-            _ => {}
-        });
+        let settings = Settings::shared();
+        sizes::set(settings.sizes());
+        motion::set(settings.animations);
+        let entry = entry_field(&saved.entry, cx);
         let search = text_field(cx, |f| f.name(w("Search")).hint(w("Search tasks, projects, labels and comments")).no_controls());
         cx.subscribe(&search, |_: &mut Main, e: &TextFieldEvent, cx| {
             if matches!(e, TextFieldEvent::Changed) {
@@ -430,6 +508,7 @@ impl Main {
             now: now(),
             counts: Counts::default(),
             settings,
+            sizes: sized(),
             pane,
             side: side::State::default(),
             place: Place::Today,
@@ -440,16 +519,23 @@ impl Main {
             lines: Vec::new(),
             lines_have_people: false,
             tops: Rc::from([0.0]),
+            slide: None,
+            laid: None,
+            here: Here::default(),
             scale: cx.scale_factor(),
             scroll: ScrollHandle::new(),
             on: saved.on.clone().map(Into::into),
             chosen: saved.chosen.iter().map(|i| i.as_str().into()).collect(),
             anchor: None,
             lingering: HashMap::new(),
+            ticked: HashMap::new(),
+            lit: None,
+            cheer: Default::default(),
             folds: HashMap::new(),
             hover: None,
             on_circle: false,
             drag: None,
+            dropped: None,
             older: list::Reaching::default(),
             log: crate::log::Log::default(),
             found_done: false,
@@ -459,10 +545,13 @@ impl Main {
             entry,
             adding: None,
             typed: Quick::default(),
+            typed_in: None,
             plain: Vec::new(),
             search,
             renaming: None,
             card: None,
+            rose: None,
+            went: None,
             alone: only.is_some() || saved.alone,
             history: History::restore(&saved.history),
             focus: FocusHandle::new(),
@@ -525,6 +614,41 @@ impl Main {
 
     pub fn save(&self) {
         self.settings.save();
+    }
+
+    /// Another text size or row spacing, for all of this program's windows.
+    fn resize(&mut self, to: Sizes, cx: &mut Cx<Self>) {
+        if to != sized() {
+            sizes::set(to);
+            (self.settings.text_size, self.settings.spacing) = (to.text(), to.spacing.word().into());
+            self.refit(cx);
+            self.save();
+        }
+    }
+
+    /// Shows everything in the sizes now in force. What the person looks at
+    /// stays where it is, and what they were typing goes on.
+    fn refit(&mut self, cx: &mut Cx<Self>) {
+        let to = sized();
+        let was = std::mem::replace(&mut self.sizes, to);
+        if was == to {
+            return;
+        }
+        if was.text() != to.text() {
+            self.entry = again(&self.entry, entry_field, cx);
+            self.read_entry(cx);
+            self.renaming = self.renaming.as_ref().map(|(id, f)| (id.clone(), again(f, name_field, cx)));
+            card::refit(self, cx);
+        }
+        list::refit(self, cx);
+        side::refit(self, cx);
+        if self.is_board() {
+            board::refit(self, was, cx);
+        }
+        if self.is_calendar() {
+            crate::cal::refit(self, was, cx);
+        }
+        cx.refresh();
     }
 
     pub fn shown(&self) -> &World {
@@ -616,10 +740,22 @@ impl Main {
         let look = Look { show_completed: self.show_completed(), from: self.from };
         self.groups = places::lay(&world, &self.place, &look, &self.now);
         self.scale = cx.scale_factor();
-        list::lay(self);
+        // (What changes while something is dragged is under the pointer at
+        // once, and so is another place.)
+        let to = Some((self.place.clone(), self.place.layout(&world)));
+        let same = std::mem::replace(&mut self.laid, to.clone()) == to;
+        let dragged = self.drag.as_ref().is_some_and(|d| d.at.is_some()) || self.board.drag.is_some();
+        let moves = same && self.active && !dragged && motion::moves();
+        list::lay(self, moves && self.place.layout(&world) == Layout::List);
         side::lay(self);
         if self.place.board(&world) {
-            board::lay(self);
+            board::lay(self, moves);
+        }
+        if self.slide.is_some() || self.board.columns.iter().any(|c| c.slide.is_some()) {
+            self.here.forget();
+        }
+        if self.dropped.as_ref().is_some_and(|d| d.waits) {
+            list::land(self);
         }
         if self.is_calendar() {
             crate::cal::lay(self);
@@ -637,6 +773,49 @@ impl Main {
         card::follow(self, cx);
         self.wake(cx);
         cx.invalidate();
+    }
+
+    /// What moves goes on to where it is by now, and asks for the next
+    /// frame while it isn't there. Nothing runs once it is.
+    pub fn go_on(&mut self, cx: &mut Cx<Self>) {
+        fn step<T>(s: &mut Option<Slide<T>>) -> bool {
+            let on = s.as_mut().is_some_and(|s| s.step());
+            if !on {
+                *s = None;
+            }
+            on
+        }
+        let mut more = step(&mut self.slide);
+        for c in &mut self.board.columns {
+            more |= step(&mut c.slide);
+        }
+        if let Some(since) = self.dropped.as_ref().and_then(|d| d.since) {
+            if motion::progress(since, motion::SLIDE) < 1.0 {
+                more = true;
+            } else {
+                self.dropped = None;
+            }
+        }
+        more |= card::moves(self) || crate::cheer::flies(self);
+        more |= self.ticked.values().any(|since| motion::progress(*since, motion::TICK) < 1.0);
+        more |= self.lit.as_ref().is_some_and(|l| motion::light_moves(l.1));
+        if more {
+            let me = cx.view_ref();
+            cx.on_next_frame(move |cx| me.update(cx, |_: &mut Main, cx| cx.invalidate()));
+        }
+    }
+
+    /// Shows where a task is, if it is in this place: it is chosen, brought
+    /// into view and lit for a moment.
+    pub fn point_out(&mut self, id: &Id, cx: &mut Cx<Self>) {
+        let id = self.book.now(id);
+        if self.row_ids().contains(&id) {
+            self.on = Some(id.clone());
+            self.reveal(&id);
+            self.lit = Some((id, Instant::now()));
+            self.wake(cx);
+            cx.invalidate();
+        }
     }
 
     pub fn is_board(&self) -> bool {
@@ -660,19 +839,25 @@ impl Main {
 
     /// One timer for what comes next: a date that passes, midnight, a
     /// completed row that goes.
-    fn wake(&mut self, cx: &mut Cx<Self>) {
+    pub fn wake(&mut self, cx: &mut Cx<Self>) {
         let tz = self.now.time_zone();
         let midnight = plus(self.now.date(), 1).to_zoned(tz.clone()).map(|z| z.timestamp()).ok();
         let next = self.world.tasks.values().filter_map(|t| t.due.as_ref()?.at.as_ref()?.moment(tz)).filter(|t| *t > self.now.timestamp()).min();
         let at = [midnight, next].into_iter().flatten().min().map(|t| Instant::now() + Duration::from_secs((t.as_second() - self.now.timestamp().as_second()).max(1) as u64));
-        let at = self.lingering.values().map(|l| l.0).chain(at).min();
+        let light = self.lit.as_ref().and_then(|l| motion::light_goes(l.1)).filter(|t| *t > Instant::now());
+        let at = self.lingering.values().map(|l| l.0).chain(self.cheer.until()).chain(light).chain(at).min();
         self.alarm.at(at, cx, |v: &mut Main, cx| v.tick(cx));
     }
 
     fn tick(&mut self, cx: &mut Cx<Self>) {
         self.now = now();
         let at = Instant::now();
+        let n = self.lingering.len();
         self.lingering.retain(|_, l| l.0 > at);
+        if self.lingering.len() < n {
+            self.here.now();
+        }
+        self.cheer.tick(at);
         self.rework(cx);
     }
 
@@ -680,6 +865,10 @@ impl Main {
     pub fn change(&mut self, step: Step, after: After, cx: &mut Cx<Self>) {
         if step.is_empty() {
             return;
+        }
+        self.here.now();
+        if let Some(d) = &mut self.dropped {
+            d.waits = true;
         }
         let to = cx.messenger();
         hub().change(step, move |r| {
@@ -694,14 +883,29 @@ impl Main {
         // (A row completed twice in its two seconds is one that is to
         // come back.)
         let step = acts::step(&self.book.shown, ids, act, &self.now);
-        if matches!(act, Act::Complete | Act::ForGood) && !self.show_completed() {
+        if matches!(act, Act::Complete | Act::ForGood) {
+            let (at, stay) = (Instant::now(), self.show_completed());
+            self.ticked.retain(|_, since| motion::progress(*since, motion::TICK) < 1.0);
             for id in ids {
-                if let Some(t) = self.book.shown.tasks.get(id) {
-                    self.lingering.insert(id.clone(), (Instant::now() + LINGER, t.clone()));
+                let Some(t) = self.book.shown.tasks.get(id) else { continue };
+                self.ticked.insert(id.clone(), at);
+                if !stay {
+                    self.lingering.insert(id.clone(), (at + motion::linger(), t.clone()));
                 }
             }
+            crate::cheer::completed(self, ids);
         }
         self.change(step, After::Step, cx);
+    }
+
+    /// How far a task is drawn as completed.
+    pub fn done(&self, t: &Task) -> Tick {
+        Tick::of(t.checked || self.lingering.contains_key(&t.id), self.ticked.get(&t.id).copied())
+    }
+
+    /// How strongly a task is lit, to say where it is.
+    pub fn light(&self, id: &Id) -> f32 {
+        self.lit.as_ref().filter(|l| l.0 == *id).map_or(0.0, |l| motion::lit(l.1))
     }
 
     /// Checks a task, or takes the check back.
@@ -729,6 +933,7 @@ impl Main {
         }
         let Some(back) = self.history.undo() else { return };
         self.lingering.clear();
+        self.here.now();
         let to = cx.messenger();
         hub().with(
             move |s| {
@@ -753,6 +958,7 @@ impl Main {
         }
         let book = self.book.clone();
         let Some(again) = self.history.redo(&|id| book.now(id)) else { return };
+        self.here.now();
         let to = cx.messenger();
         hub().with(
             move |s| s.enqueue(&again, tickbox_core::sync::now()),
@@ -780,6 +986,7 @@ impl Main {
         };
         if self.read_only() {
             self.folds.insert(id.clone(), on);
+            self.here.now();
             self.rework(cx);
         } else {
             self.change(step, After::Quiet, cx);
@@ -807,6 +1014,7 @@ impl Main {
         self.cal.leave();
         self.chosen.clear();
         self.lingering.clear();
+        self.dropped = None;
         self.found_done = false;
         self.scroll.set_offset(cx, olo_kit::point(px(0.0), px(0.0)));
         if let Place::Search(t) = &self.place {
@@ -1143,6 +1351,7 @@ impl Main {
         }
         let new = self.new_task(&a, &self.typed);
         let (step, id) = edit::add(&self.book.shown, &new);
+        self.typed_in = Some(id.clone());
         // (The next one goes right after it.)
         if let Some(a) = &mut self.adding
             && matches!(a.at, Spot::Before(_) | Spot::After(_))
@@ -1425,13 +1634,8 @@ impl Main {
         if !self.may_change(&t.project) || self.is_board() {
             return;
         }
-        let field = text_field(cx, |f| f.name(w("Title")).no_controls().max_len(edit::TITLE).with_text(t.title.clone()));
+        let field = name_field(&t.title, cx);
         field.update(cx, |f, cx| f.select_all_text(cx));
-        cx.subscribe(&field, |v: &mut Main, e: &TextFieldEvent, cx| {
-            if matches!(e, TextFieldEvent::Entered) {
-                v.renamed(cx);
-            }
-        });
         field.focus(cx);
         self.renaming = Some((t.id.clone(), field));
         cx.invalidate();
@@ -1540,6 +1744,13 @@ impl Main {
         m = add(m, "Fold All", "fold-all").enabled(!board && self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds)));
         m = add(m, "Edit Project…", "edit-project").enabled(in_project && here);
         m = add(m, "Share…", "share").enabled(matches!(self.place, Place::Project(_)) && self.place.project(&self.book.shown) != self.book.shown.inbox()).separator();
+        // (The commands and keys that Olo's apps have for it.)
+        let (z, small) = (sized(), Menu::new(w("Row Spacing")));
+        m = add(m, "Bigger Text", "bigger").key("=").enabled(z.text() < sizes::MOST_TEXT);
+        m = add(m, "Smaller Text", "smaller").key("-").enabled(z.text() > sizes::LEAST_TEXT);
+        m = add(m, "Default Text Size", "default-size").key("0").enabled(z.text() != sizes::USUAL_TEXT);
+        let spacing = [("Compact", Spacing::Compact), ("Standard", Spacing::Standard), ("Roomy", Spacing::Roomy)];
+        m = m.submenu(spacing.into_iter().fold(small, |m, (english, s)| add(m, english, &format!("spacing:{}", s.word())).checked(z.spacing == s))).separator();
         out.push(add(m, "Show Sidebar", "sidebar").key("s").checked(self.pane.showing()));
         out
     }
@@ -1784,6 +1995,7 @@ impl View for Main {
                 if let Some(p) = self.expected.take_if(|p| self.book.shown.projects.contains_key(p)) {
                     self.go(Place::Project(p), cx);
                 }
+                crate::cheer::follow(self, cx);
             }
             Msg::Told(Told::Sync(s, running)) => {
                 let again = s.stuck() != self.sync.stuck();
@@ -1793,6 +2005,12 @@ impl View for Main {
                 }
             }
             Msg::Told(Told::Face) => cx.invalidate(),
+            Msg::Told(Told::Settings) => {
+                self.settings = Settings::shared();
+                motion::set(self.settings.animations);
+                self.refit(cx);
+                cx.invalidate();
+            }
             Msg::Told(Told::Account(a)) => {
                 let new = a.is_some() && self.account.is_none() && self.loaded;
                 self.account = a;
@@ -1804,6 +2022,7 @@ impl View for Main {
                 self.rework(cx);
             }
             Msg::Made(Ok(step), after) => {
+                list::land(self);
                 let quiet = matches!(after, After::Quiet);
                 if !quiet {
                     self.history.push(step);
@@ -1812,7 +2031,7 @@ impl View for Main {
                     After::Show(id) => {
                         self.on = Some(id.clone());
                         self.rework(cx);
-                        self.reveal(&id);
+                        self.point_out(&id, cx);
                     }
                     // (In a calendar one task fills its place.)
                     After::Added(_) if matches!(&self.adding, Some(Adding { at: Spot::Slot(..), .. })) => self.stop_adding(cx),
@@ -1830,15 +2049,24 @@ impl View for Main {
                     After::Place(p) => self.go(p, cx),
                     After::Step | After::Quiet => {}
                 }
+                crate::cheer::written(self, cx);
             }
             Msg::Made(Err(why), _) => {
                 self.lingering.clear();
                 self.rework(cx);
+                list::land(self);
                 self.not_made(&why, cx);
             }
             Msg::Act(ids, act) => self.act(&ids, &act, cx),
             Msg::Change(step, after) => self.change(step, after, cx),
-            Msg::Go(p) => self.go(p, cx),
+            // (From the open task, to where it is.)
+            Msg::Go(p) => {
+                let task = self.card.as_ref().map(|c| c.task.clone());
+                self.go(p, cx);
+                if let Some(id) = task {
+                    self.point_out(&id, cx);
+                }
+            }
             Msg::Open(id) => {
                 // (Asked for by its ID: it may have got its real one.)
                 let id = self.book.now(&id);
@@ -1868,6 +2096,7 @@ impl View for Main {
             Msg::Log(run, r) => crate::log::reached(self, run, r, cx),
             Msg::Files(m) => crate::files::message(self, m, cx),
             Msg::Card(m) => card::message(self, m, cx),
+            Msg::Cheer(m) => crate::cheer::message(self, m, cx),
             Msg::Tick => self.tick(cx),
             Msg::Again => {
                 self.service = Some(crate::service::running());
@@ -2244,15 +2473,8 @@ impl View for Main {
                     crate::service::forget();
                 }
             }
-            // From Quick Add: chosen in the list, if it is there.
-            "added" => {
-                let id = self.book.now(&rest);
-                if self.row_ids().contains(&id) {
-                    self.on = Some(id.clone());
-                    self.reveal(&id);
-                    cx.invalidate();
-                }
-            }
+            // From Quick Add.
+            "added" => self.point_out(&rest.as_str().into(), cx),
             // From another program: a task's ID, or a place.
             "show" => {
                 let id = self.book.now(&rest);
@@ -2260,6 +2482,9 @@ impl View for Main {
                     cx.after(Duration::from_millis(50), Msg::Command(command.to_owned()));
                 } else if self.task(&id).is_some() {
                     card::open(self, &id, cx);
+                    if let Some(c) = self.card.as_mut().filter(|c| c.task == id) {
+                        c.from_outside = true;
+                    }
                 } else if let Some(p) = place_of(&rest, &self.book.shown) {
                     self.go(p, cx);
                 } else {
@@ -2276,6 +2501,28 @@ impl View for Main {
                     let step = Step::all(edit::Did::Fold, ids.iter().filter_map(|i| self.world.tasks.get(i)).map(|t| edit::fold(t, true)));
                     self.change(step, After::Quiet, cx);
                 }
+            }
+            "bigger" | "smaller" | "default-size" | "text-size" => {
+                let z = sized();
+                let text = match name {
+                    "bigger" => z.text() + 1,
+                    "smaller" => z.text() - 1,
+                    "text-size" => match rest.parse() {
+                        Ok(n) => n,
+                        Err(_) => return false,
+                    },
+                    _ => sizes::USUAL_TEXT,
+                };
+                self.resize(Sizes::new(text, z.spacing), cx);
+            }
+            "spacing" => {
+                let Some(to) = Spacing::of(&rest) else { return false };
+                self.resize(Sizes::new(sized().text(), to), cx);
+            }
+            "animations" => {
+                self.settings.animations = rest != "off";
+                motion::set(self.settings.animations);
+                self.save();
             }
             "sidebar" => {
                 if self.pane.alone() {

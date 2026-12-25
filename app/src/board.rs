@@ -17,20 +17,18 @@ use tickbox_core::{
 use crate::{
     card, list,
     marks::{self, CHECK, Fact, Mark},
+    motion::{self, Slide},
     say,
+    sizes::{Sizes, sized},
     view::{does, tool},
     win::{Main, Spot},
     words::w,
 };
 
-const COLUMN: f32 = 236.0;
 const GAP: f32 = 12.0;
 const HEAD: f32 = 36.0;
-const CARD_GAP: f32 = 8.0;
-const LINE: f32 = 18.0;
 const PAD: f32 = 12.0;
 const TEXT: f32 = PAD + CHECK + 10.0;
-const NEW: f32 = 28.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
@@ -40,6 +38,9 @@ pub struct Card {
     project: Option<(String, String)>,
     who: Option<String>,
     waiting: bool,
+    /// Whether it was completed when it was last laid out: on its way out
+    /// it is drawn as it stood.
+    done: bool,
     top: f32,
     high: f32,
 }
@@ -50,6 +51,8 @@ pub struct Column {
     pub cards: Vec<Card>,
     scroll: ScrollHandle,
     open: usize,
+    /// Its cards make room for each other.
+    pub slide: Option<Slide<Card>>,
 }
 
 #[derive(Default)]
@@ -58,7 +61,7 @@ pub struct State {
     scroll: ScrollHandle,
     pub drag: Option<Drag>,
     /// The card, and whether the pointer is on its circle.
-    hover: Option<(usize, usize, bool)>,
+    pub hover: Option<(usize, usize, bool)>,
     /// Where the columns are in the window, as last drawn.
     area: Rc<Cell<Bounds<Pixels>>>,
     wide: f32,
@@ -73,18 +76,22 @@ pub struct Drag {
     said: bool,
 }
 
-fn column_width(room: f32) -> f32 {
+fn column_width(room: f32, z: Sizes) -> f32 {
     // (One column in a narrow window leaves a part of the next in sight.)
-    COLUMN.min((room - 2.0 * m::WINDOW_INSET - 28.0).max(180.0))
+    z.column().min((room - 2.0 * m::WINDOW_INSET - 28.0).max(180.0))
 }
 
-pub fn lay(v: &mut Main) {
+/// The columns and their cards. With `moves`, those that change because of
+/// an edit made here make room for each other.
+pub fn lay(v: &mut Main, moves: bool) {
+    let mut old = std::mem::take(&mut v.board.columns);
+    let seen = f32::from(v.board.area.get().size.height) - HEAD;
     let world = v.world.clone();
-    let wide = if v.board.wide > 0.0 { column_width(v.board.wide) } else { COLUMN };
+    let wide = if v.board.wide > 0.0 { column_width(v.board.wide, sized()) } else { sized().column() };
     let (refused, stuck, bells) = (v.refused(), v.stuck(), marks::with_reminders(&world));
     let elsewhere = !matches!(v.place, Place::Inbox | Place::Project(_));
     let mut out = Vec::new();
-    let font = marks::plain();
+    let (font, z) = (marks::plain(), sized());
     for g in &v.groups {
         // (What stands in no section has a column only when there is
         // something in it, or nothing else.)
@@ -99,19 +106,63 @@ pub fn lay(v: &mut Main) {
             let facts = marks::facts(&world, t, &v.now, r.kids, refused.contains(&t.id), day, world.notes_of(&t.id).len(), bells.contains(&t.id));
             let who = marks::whose(&world, t);
             let room = wide - TEXT - PAD - if who.is_some() { marks::PERSON + 6.0 } else { 0.0 };
-            let title = marks::wrapped(&crate::markdown::plain(t.name()), style::PLAIN_SIZE, &font, room, 3);
+            let title = marks::wrapped(&crate::markdown::plain(t.name()), sized().plain(), &font, room, 3);
             let project = elsewhere.then(|| marks::project_of(&world, &t.project)).flatten();
             let facts = marks::flow(&facts, wide - TEXT - PAD, 2);
             let lines = title.len() + facts.len() + project.is_some() as usize;
-            let high = 20.0 + LINE * lines as f32;
-            cards.push(Card { row: r.clone(), facts, title, project, who, waiting: stuck.contains(&t.id), top: y, high });
-            y += high + CARD_GAP;
+            let high = z.card_room() + z.card_line() * lines as f32;
+            cards.push(Card { row: r.clone(), facts, title, project, who, waiting: stuck.contains(&t.id), done: t.checked || v.lingering.contains_key(&t.id), top: y, high });
+            y += high + z.card_gap();
         }
-        let kept = v.board.columns.iter().find(|c| c.heading == g.heading).map(|c| c.scroll.clone());
+        let was = old.iter().position(|c| c.heading == g.heading).map(|n| old.swap_remove(n));
+        let kept = was.as_ref().map(|c| c.scroll.clone());
+        let slide = was.filter(|c| moves && (v.here.is() || c.slide.is_some())).and_then(|c| {
+            let key = |x: &Card| motion::key(v.book.now(&x.row.task.id));
+            let now = cards.iter().map(|x| motion::To { key: key(x), high: x.high + z.card_gap(), still: false }).collect();
+            let stood = c.cards.into_iter().map(|x| motion::Row { key: key(&x), high: x.high + z.card_gap(), what: x }).collect();
+            Slide::on(c.slide, stood, now, seen, v.scale)
+        });
         let name = if g.heading == Heading::Plain { w("No Section").to_string() } else { list::heading_words(v, &g.heading) };
-        out.push(Column { heading: g.heading.clone(), name, open: cards.iter().filter(|c| !c.row.task.checked).count(), cards, scroll: kept.unwrap_or_default() });
+        out.push(Column { heading: g.heading.clone(), name, open: cards.iter().filter(|c| !c.row.task.checked).count(), cards, scroll: kept.unwrap_or_default(), slide });
     }
     v.board.columns = out;
+}
+
+impl Column {
+    /// Where a card is now: its top, and how much of it shows.
+    fn stands(&self, i: usize) -> (f32, f32) {
+        let c = &self.cards[i];
+        self.slide.as_ref().map_or((c.top, c.high), |s| (s.at.tops[i], s.at.own[i].min(c.high)))
+    }
+
+    /// The foot of the cards and of the room under them: once nothing
+    /// moves, and now.
+    fn foot(&self) -> (f32, f32) {
+        let rest = self.cards.last().map_or(0.0, |x| x.top + x.high + sized().card_gap());
+        (rest, self.slide.as_ref().and_then(|s| s.at.tops.last().copied()).unwrap_or(rest))
+    }
+}
+
+/// The tops of a column's cards, and the last one's foot.
+fn tops(c: &Column) -> Vec<f32> {
+    c.cards.iter().map(|x| x.top).chain(c.cards.last().map(|x| x.top + x.high)).collect()
+}
+
+/// Lays the cards out in other sizes than they were in: what is looked at
+/// stays where it is.
+pub fn refit(v: &mut Main, was: Sizes, cx: &mut Cx<Main>) {
+    let stood: Vec<(Heading, Vec<f32>)> = v.board.columns.iter().map(|c| (c.heading.clone(), tops(c))).collect();
+    lay(v, false);
+    let on = v.on.as_ref().and_then(|id| find(v, id));
+    let high = f32::from(v.board.area.get().size.height) - HEAD;
+    for (k, c) in v.board.columns.iter().enumerate() {
+        let Some((_, old)) = stood.iter().find(|s| s.0 == c.heading) else { continue };
+        let at = on.filter(|o| o.0 == k).map(|o| o.1);
+        let y = crate::sizes::stays(old, &tops(c), f32::from(c.scroll.offset().y), high, at);
+        c.scroll.set_offset_once_laid_out(cx, point(px(0.0), px(y)));
+    }
+    let x = f32::from(v.board.scroll.offset().x) * (column_width(v.board.wide, sized()) + GAP) / (column_width(v.board.wide, was) + GAP);
+    v.board.scroll.set_offset_once_laid_out(cx, point(px(x), px(0.0)));
 }
 
 fn find(v: &Main, id: &Id) -> Option<(usize, usize)> {
@@ -144,7 +195,7 @@ pub fn step(v: &mut Main, across: isize, down: isize, cx: &mut Cx<Main>) -> bool
     };
     if let Some((k, i)) = to {
         let id = cols[k].cards[i].row.task.id.clone();
-        let wide = column_width(v.board.wide);
+        let wide = column_width(v.board.wide, sized());
         let x = (wide + GAP) * k as f32;
         v.board.scroll.reveal(cx, px(x), px(x + wide));
         v.on = Some(id.clone());
@@ -161,7 +212,7 @@ fn at(v: &Main, p: Point<Pixels>) -> Option<(usize, f32, f32)> {
     if !area.contains(&p) {
         return None;
     }
-    let wide = column_width(v.board.wide);
+    let wide = column_width(v.board.wide, sized());
     let x = f32::from(p.x - area.left() - v.board.scroll.offset().x) - m::WINDOW_INSET;
     let k = (x / (wide + GAP)).floor();
     let k = usize::try_from(k as i32).ok().filter(|k| *k < v.board.columns.len())?;
@@ -176,13 +227,14 @@ fn card_at(v: &Main, p: Point<Pixels>) -> Option<(usize, usize, f32, f32)> {
     if f32::from(p.y - v.board.area.get().top()) < HEAD {
         return None;
     }
-    let i = v.board.columns[k].cards.iter().position(|c| (c.top..c.top + c.high).contains(&y))?;
-    Some((k, i, x, y - v.board.columns[k].cards[i].top))
+    let c = &v.board.columns[k];
+    let i = (0..c.cards.len()).find(|i| (c.stands(*i).0..c.stands(*i).0 + c.stands(*i).1).contains(&y))?;
+    Some((k, i, x, y - c.stands(i).0))
 }
 
 /// Whether a point of a card is on the circle that completes it.
 fn on_circle(t: &tickbox_core::model::Task, x: f32, y: f32) -> bool {
-    !t.uncompletable() && x < PAD + CHECK + 5.0 && y < 19.0 + CHECK / 2.0 + 5.0
+    !t.uncompletable() && x < PAD + CHECK + 5.0 && y < sized().card_first() + CHECK / 2.0 + 5.0
 }
 
 fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
@@ -228,6 +280,8 @@ pub fn moved(v: &mut Main, e: &MouseMoveEvent, cx: &mut Cx<Main>) {
         v.board.drag = None;
         return;
     }
+    // (Whatever still moved is there now.)
+    v.board.columns.iter_mut().for_each(|c| c.slide = None);
     let to = at(v, e.position).map(|(k, y, _)| {
         let cards = &v.board.columns[k].cards;
         (k, cards.iter().filter(|c| !c.row.task.checked).position(|c| y < c.top + c.high / 2.0).unwrap_or(cards.iter().filter(|c| !c.row.task.checked).count()))
@@ -259,36 +313,41 @@ pub fn release(v: &mut Main, cx: &mut Cx<Main>) {
         }
         return;
     }
+    let Some(at) = d.at else { return };
+    let card = v.on.as_ref().and_then(|id| find(v, id)).map(|(k, i)| v.board.columns[k].cards[i].clone());
+    list::let_go(v, &d.ids, drops(v, &d, at), at - ghost_from(), card, cx);
+}
+
+/// Where a card that is let go there would go.
+fn drops(v: &Main, d: &Drag, at: Point<Pixels>) -> Option<list::Drop> {
     // (On a place in the sidebar, as from the list.)
-    if let Some(p) = d.at.and_then(|at| crate::side::place_at(v, at)) {
-        list::drop_on(v, &d.ids, list::Drop::Place(p), cx);
-        return;
+    if let Some(p) = crate::side::place_at(v, at) {
+        return Some(list::Drop::Place(p));
     }
-    let Some((k, slot)) = d.to else { return };
+    let (k, slot) = d.to?;
     let c = &v.board.columns[k];
     let after = c.cards.iter().filter(|x| !x.row.task.checked).take(slot).map(|x| x.row.task.id.clone()).filter(|id| !d.ids.contains(id)).last();
-    let to = match &c.heading {
-        Heading::Section(s) => list::Drop::Slot { to: To::Section(s.clone()), after, line: 0, depth: 0 },
-        Heading::Plain => match v.project() {
-            Some(p) => list::Drop::Slot { to: To::Project(p), after, line: 0, depth: 0 },
-            None => return,
-        },
-        h if list::gives(h) => list::Drop::Into(h.clone(), 0),
-        _ => return,
-    };
-    list::drop_on(v, &d.ids, to, cx);
+    match &c.heading {
+        Heading::Section(s) => Some(list::Drop::Slot { to: To::Section(s.clone()), after, line: 0, depth: 0 }),
+        Heading::Plain => Some(list::Drop::Slot { to: To::Project(v.project()?), after, line: 0, depth: 0 }),
+        h if list::gives(h) => Some(list::Drop::Into(h.clone(), 0)),
+        _ => None,
+    }
 }
 
 fn card_key(v: &Main, k: usize) -> u64 {
     let c = &v.board.columns[k];
     let on: Vec<bool> = c.cards.iter().map(|x| selected(v, &x.row.task.id)).collect();
-    let cards: Vec<_> = c
-        .cards
-        .iter()
-        .map(|x| (&x.facts, &x.title, &x.project, &x.who, x.waiting, x.row.task.priority, x.row.task.checked || v.lingering.contains_key(&x.row.task.id), x.row.task.uncompletable(), x.top.to_bits()))
-        .collect();
-    let held = v.board.drag.as_ref().filter(|d| d.at.is_some()).map(|d| &d.ids);
-    style::key((cards, on, v.focused, v.board.hover.filter(|h| h.0 == k), held, crate::faces::turn()))
+    let cards: Vec<_> =
+        c.cards.iter().map(|x| (&x.facts, &x.title, &x.project, &x.who, x.waiting, x.row.task.priority, v.done(&x.row.task).key(), x.row.task.uncompletable(), x.top.to_bits())).collect();
+    let held: Vec<_> = c.cards.iter().map(|x| (held(v, &x.row.task.id), list::lands(v, &x.row.task.id))).collect();
+    let lit: Vec<u32> = c.cards.iter().map(|x| v.light(&x.row.task.id).to_bits()).collect();
+    let way = c.slide.as_ref().map(|s| s.far.to_bits());
+    style::key(((cards, on, held), v.focused, v.board.hover.filter(|h| h.0 == k), way, lit, crate::faces::turn()))
+}
+
+fn held(v: &Main, id: &Id) -> bool {
+    v.board.drag.as_ref().is_some_and(|d| d.at.is_some() && d.ids.contains(id)) || list::held(v, id)
 }
 
 fn selected(v: &Main, id: &Id) -> bool {
@@ -298,42 +357,63 @@ fn selected(v: &Main, id: &Id) -> bool {
 fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, k: usize) {
     olo_kit::review::own_grid(g, b);
     let p = theme::palette();
-    for (i, c) in v.board.columns[k].cards.iter().enumerate() {
-        let r = style::snap(g, Bounds { origin: point(b.left(), b.top() + px(c.top)), size: size(b.size.width, px(c.high)) });
+    let col = &v.board.columns[k];
+    let at = |g: &Painter, top: f32, high: f32| style::snap(g, Bounds { origin: point(b.left(), b.top() + px(top)), size: size(b.size.width, px(high)) });
+    if let Some(s) = &col.slide {
+        for (gone, (top, high)) in s.gone.iter().zip(&s.at.gone) {
+            let r = at(g, *top, *high);
+            motion::partly(g, r, *high, 1.0 - s.far, p.panel_background, |g| {
+                let mut y = *top;
+                for c in &gone.rows {
+                    if y >= top + high {
+                        break;
+                    }
+                    paint_card(v, g, at(g, y, c.what.high), &c.what, None, true, &p);
+                    y += c.high;
+                }
+            });
+        }
+    }
+    for (i, c) in col.cards.iter().enumerate() {
+        let (top, shown) = col.stands(i);
+        tell(v, g, at(g, top, shown), c);
+        // (The place of one that is still on its way there is empty.)
+        if list::lands(v, &c.row.task.id) {
+            continue;
+        }
+        let r = at(g, top, c.high);
         let hover = v.board.hover.filter(|h| (h.0, h.1) == (k, i)).map(|h| h.2);
-        paint_card(v, g, r, c, hover, &p);
+        match col.slide.as_ref().and_then(|s| s.stands(i)) {
+            None => paint_card(v, g, r, c, hover, false, &p),
+            Some((_, strong)) => motion::partly(g, r, shown, strong, p.panel_background, |g| paint_card(v, g, r, c, hover, false, &p)),
+        }
+        motion::light(g, at(g, top, shown), v.light(&c.row.task.id));
     }
 }
 
-fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Option<bool>, p: &olo_theme::Palette) {
+/// `gone`: the card isn't in the column any more.
+fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Option<bool>, gone: bool, p: &olo_theme::Palette) {
     let t = &c.row.task;
-    let on = selected(v, &t.id);
+    let on = !gone && selected(v, &t.id);
     let (ground, one) = list::ground(v, on, hover.is_some(), p);
     let edge = if on { style::c(p.control_highlight) } else { marks::line(p) };
     g.paint_quad(olo_kit::fill(r, edge).corner_radii(px(m::CARD_RADIUS)));
     let w1 = px(marks::whole(g, 1.0));
     let inner = Bounds { origin: point(r.left() + w1, r.top() + w1), size: size(r.size.width - w1 * 2.0, r.size.height - w1 * 2.0) };
     g.paint_quad(olo_kit::fill(inner, style::c(ground)).corner_radii(px(m::CARD_RADIUS) - w1));
-    let done = t.checked || v.lingering.contains_key(&t.id);
-    let held = v.board.drag.as_ref().is_some_and(|d| d.at.is_some() && d.ids.contains(&t.id));
+    let done = if gone { c.done } else { t.checked || v.lingering.contains_key(&t.id) };
+    let tick = if gone { done.into() } else { v.done(t) };
     let quiet = one.unwrap_or_else(|| style::secondary_text(p));
-    let ink = if done || held { quiet } else { one.unwrap_or_else(|| style::c(p.document_text)) };
-    let first = r.top() + px(19.0);
+    let ink = if held(v, &t.id) { quiet } else { one.unwrap_or_else(|| style::c(p.document_text)) };
+    let first = r.top() + px(sized().card_first());
     let circle = point(r.left() + px(PAD + CHECK / 2.0), first);
     if !t.uncompletable() {
-        marks::check(g, circle, CHECK, t.p(), done, ground, p);
+        marks::check(g, circle, CHECK, t.p(), tick, ground, p);
+        let column = || find(v, &t.id).map(|(k, _)| v.board.columns[k].scroll.clone());
+        v.cheer.drawn(&t.id, circle, || column().into_iter().chain([v.board.scroll.clone()]).collect());
         if hover == Some(true) && !done && v.may_change(&t.project) {
             marks::check_over(g, circle, CHECK, t.p(), ground, p);
         }
-        g.agent(agent::Node {
-            role: "CheckBox",
-            name: Some(crate::markdown::plain(t.name()).into()),
-            bounds: Bounds { origin: point(circle.x - px(CHECK / 2.0), circle.y - px(CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) },
-            enabled: v.may_change(&t.project),
-            clickable: true,
-            checked: Some(done),
-            ..Default::default()
-        });
     }
     let x = r.left() + px(TEXT);
     let right = r.right() - px(PAD);
@@ -344,26 +424,35 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
         end -= px(marks::PERSON + 6.0);
     }
     for l in &c.title {
-        let at = style::label_fit(g, x, cy, style::Align::Left, l.clone(), style::PLAIN_SIZE, marks::plain(), ink, end - x);
-        if done {
-            style::hline(g, at.left(), at.right(), at.center().y, ink);
-        }
-        cy += px(LINE);
+        marks::struck(g, x, cy, l, sized().plain(), end - x, (ink, quiet), tick);
+        cy += px(sized().card_line());
     }
     for line in &c.facts {
         marks::second_line(g, line, x, right, cy, ground, p, one);
-        cy += px(LINE);
+        cy += px(sized().card_line());
     }
     if let Some((name, color)) = &c.project {
         marks::dot(g, point(x + px(3.5), cy), marks::colour(color, ground));
-        style::label_fit(g, x + px(11.0), cy, style::Align::Left, name.clone(), style::DETAIL_SIZE, marks::plain(), quiet, right - x - px(11.0));
+        style::label_fit(g, x + px(11.0), cy, style::Align::Left, name.clone(), sized().detail(), marks::plain(), quiet, right - x - px(11.0));
     }
     if c.waiting {
         marks::mark(g, Mark::Waiting, r.right() - px(16.0), r.top() + px(11.0), quiet);
     }
+}
+
+/// What agents are told of a card that stands in `r`.
+fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
+    let t = &c.row.task;
+    let name = crate::markdown::plain(t.name());
+    let (on, may) = (selected(v, &t.id), v.may_change(&t.project));
+    let circle = Bounds { origin: point(r.left() + px(PAD), r.top() + px(sized().card_first() - CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) };
+    if !t.uncompletable() && circle.bottom() <= r.bottom() {
+        let done = t.checked || v.lingering.contains_key(&t.id);
+        g.agent(agent::Node { role: "CheckBox", name: Some(name.clone().into()), bounds: circle, enabled: may, clickable: true, checked: Some(done), ..Default::default() });
+    }
     g.agent(agent::Node {
         role: "ListItem",
-        name: Some(crate::markdown::plain(t.name()).into()),
+        name: Some(name.into()),
         value: Some(marks::said(&c.facts.concat()).into()),
         bounds: r,
         enabled: true,
@@ -377,9 +466,9 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
 pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     if v.board.wide != room {
         v.board.wide = room;
-        lay(v);
+        lay(v, false);
     }
-    let wide = column_width(room);
+    let wide = column_width(room, sized());
     let high = high.max(HEAD + 80.0);
     let n = v.board.columns.len();
     let may = v.project().is_some_and(|p| v.may_change(&p));
@@ -435,8 +524,8 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
     let title = canvas(move |g, b| {
         let p = theme::palette();
         let ink = if quiet { style::secondary_text(&p) } else { style::c(p.panel_text) };
-        let at = style::label_fit(g, b.left(), b.top() + px(20.0), style::Align::Left, name.clone(), style::PLAIN_SIZE, marks::bold(), ink, b.size.width - px(28.0));
-        style::label(g, at.right() + px(8.0), b.top() + px(20.0), style::Align::Left, n.to_string(), style::PLAIN_SIZE, marks::plain(), style::secondary_text(&p));
+        let at = style::label_fit(g, b.left(), b.top() + px(20.0), style::Align::Left, name.clone(), sized().plain(), marks::bold(), ink, b.size.width - px(28.0));
+        style::label(g, at.right() + px(8.0), b.top() + px(20.0), style::Align::Left, n.to_string(), sized().plain(), marks::plain(), style::secondary_text(&p));
         g.agent(agent::Node { role: "Heading", name: Some(name.clone().into()), value: Some(n.to_string().into()), bounds: at, enabled: true, ..Default::default() });
     })
     .paint_key(key)
@@ -457,18 +546,21 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         );
         head = head.child(more);
     }
-    let foot = c.cards.last().map_or(0.0, |x| x.top + x.high + CARD_GAP);
+    let (rest, foot) = c.foot();
     let adding = matches!(&v.adding, Some(a) if a.at == Spot::End(heading.clone()));
     let may = !v.read_only() && list::takes_tasks(&v.place) && v.project().is_none_or(|p| v.may_change(&p)) && !matches!(heading, Heading::Overdue | Heading::Unread(..));
     let last = if adding {
-        20.0 + LINE + 2.0
+        sized().card_room() + sized().card_line() + 2.0
     } else if may {
-        NEW
+        sized().short_row()
     } else {
         0.0
     };
-    let mut body =
-        div().relative().w_full().h(px(foot + last + m::SPACING)).child(olo_kit::view_canvas::<Main>(move |v, g, b| paint(v, g, b, k)).key_by::<Main>(move |v| card_key(v, k)).absolute().inset_0());
+    let mut body = div()
+        .relative()
+        .w_full()
+        .h(px(foot.max(rest) + last + m::SPACING))
+        .child(olo_kit::view_canvas::<Main>(move |v, g, b| paint(v, g, b, k)).key_by::<Main>(move |v| card_key(v, k)).absolute().inset_0());
     if adding {
         let p4 = v.typed.priority.map_or(4, |a| 5 - a);
         let face = canvas(move |g, b| {
@@ -481,21 +573,21 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         .paint_key(p4 as u64)
         .absolute()
         .inset_0();
-        let hint = v.entry.read(cx).text().is_empty().then(|| div().absolute().inset_0().flex().flex_row().items_center().child(StringView::new(w("New Task")).dim(true)));
+        let hint = v.entry.read(cx).text().is_empty().then(|| div().absolute().inset_0().flex().flex_row().items_center().child(StringView::new(w("New Task")).size(sized().plain()).dim(true)));
         body = body.child(
             div()
                 .absolute()
                 .left(px(0.0))
                 .right(px(0.0))
                 .top(px(foot))
-                .h(px(20.0 + LINE))
+                .h(px(sized().card_room() + sized().card_line()))
                 .child(face)
                 .child(
                     div()
                         .absolute()
                         .left(px(TEXT))
                         .right(px(6.0))
-                        .top(px((20.0 + LINE - m::CONTROL_HEIGHT) / 2.0))
+                        .top(px((sized().card_room() + sized().card_line() - m::CONTROL_HEIGHT) / 2.0))
                         .h(px(m::CONTROL_HEIGHT))
                         .children(hint)
                         .child(div().absolute().inset_0().child(&v.entry)),
@@ -504,11 +596,11 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         );
     } else if may {
         let word = format!("end:{}", crate::win::heading_word(&heading));
-        let line = olo_kit::widgets::control(format!("new-in-{k}"), wide, NEW, |g, b, s| {
+        let line = olo_kit::widgets::control(format!("new-in-{k}"), wide, sized().short_row(), |g, b, s| {
             let p = theme::palette();
             let ink = if s.hovered || s.focused { style::c(p.panel_text) } else { style::secondary_text(&p) };
             marks::mark(g, Mark::Plus, b.left() + px(PAD + 4.0), b.center().y, ink);
-            style::label(g, b.left() + px(TEXT), b.center().y, style::Align::Left, w("New Task"), style::PLAIN_SIZE, marks::plain(), ink);
+            style::label(g, b.left() + px(TEXT), b.center().y, style::Align::Left, w("New Task"), sized().plain(), marks::plain(), ink);
         })
         .focusable()
         .agent("Button", w("New Task"), None)
@@ -519,7 +611,7 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         && to == k
     {
         let open: Vec<&Card> = v.board.columns[k].cards.iter().filter(|c| !c.row.task.checked).collect();
-        let y = open.get(slot).map_or_else(|| open.last().map_or(2.0, |c| c.top + c.high + CARD_GAP / 2.0), |c| (c.top - CARD_GAP / 2.0).max(1.0));
+        let y = open.get(slot).map_or_else(|| open.last().map_or(2.0, |c| c.top + c.high + sized().card_gap() / 2.0), |c| (c.top - sized().card_gap() / 2.0).max(1.0));
         body = body.child(
             canvas(|g, b| {
                 let p = theme::palette();
@@ -545,23 +637,51 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         .into_element()
 }
 
-/// The dragged card under the pointer.
+/// The pointer, from a dragged card's top left.
+fn ghost_from() -> Point<Pixels> {
+    point(px(20.0), px(14.0))
+}
+
+/// Where a card is in the window once nothing moves: None when that can't
+/// be seen.
+pub fn place_of(v: &Main, id: &Id) -> Option<Point<Pixels>> {
+    let (k, i) = find(v, id)?;
+    let (area, c) = (v.board.area.get(), &v.board.columns[k]);
+    let x = area.left() + v.board.scroll.offset().x + px(m::WINDOW_INSET + (column_width(v.board.wide, sized()) + GAP) * k as f32);
+    let y = area.top() + px(HEAD + c.cards[i].top) + c.scroll.offset().y;
+    (area.top() < y && y < area.bottom() && area.left() <= x && x < area.right()).then_some(point(x, y))
+}
+
+/// The dragged card under the pointer, or on its way from there to its
+/// place.
 fn ghost(v: &Main, wide: f32) -> Option<Element> {
-    let d = v.board.drag.as_ref()?;
-    let at = d.at?;
-    let (k, i) = find(v, v.on.as_ref()?)?;
-    let c = v.board.columns.get(k)?.cards.get(i)?.clone();
     let area = v.board.area.get();
+    let (c, at, strong) = match (&v.board.drag, &v.dropped) {
+        (Some(d), _) => {
+            let (k, i) = find(v, v.on.as_ref()?)?;
+            (v.board.columns.get(k)?.cards.get(i)?.clone(), d.at? - ghost_from(), 1.0)
+        }
+        (None, Some(d)) => {
+            let c = d.card.clone()?;
+            if d.lands {
+                let to = place_of(v, &v.book.now(&d.ids[0]))?;
+                (c, d.from + (to - d.from) * d.far(), 1.0)
+            } else {
+                (c, d.from, 1.0 - d.far())
+            }
+        }
+        _ => return None,
+    };
     let high = c.high;
     Some(
         olo_kit::view_canvas::<Main>(move |v, g, b| {
             let p = theme::palette();
             let b = style::snap(g, b);
-            paint_card(v, g, b, &c, None, &p);
+            g.with_element_opacity(Some(strong), |g| paint_card(v, g, b, &c, None, false, &p));
         })
         .absolute()
-        .left(at.x - area.left() - px(20.0))
-        .top(at.y - area.top() - px(14.0))
+        .left(at.x - area.left())
+        .top(at.y - area.top())
         .w(px(wide))
         .h(px(high))
         .into_element(),

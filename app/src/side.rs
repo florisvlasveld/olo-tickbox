@@ -23,12 +23,11 @@ use crate::{
     forms::In,
     marks::{self, Mark},
     say,
+    sizes::sized,
     win::{After, Main, place_name},
     words::{count, w},
 };
 
-const ROW: f32 = 24.0;
-const HEADING: f32 = 22.0;
 const OVER: f32 = 6.0;
 const PAD: f32 = 6.0;
 const ICON_X: f32 = 14.0;
@@ -166,10 +165,20 @@ pub fn lay(v: &mut Main) {
     let whole = |p: f32| (p * v.scale).round() / v.scale;
     for r in &rows {
         tops.push(y);
-        y += whole(if matches!(r, Row::Heading(..) | Row::Team(..)) { HEADING + OVER } else { ROW });
+        y += whole(if matches!(r, Row::Heading(..) | Row::Team(..)) { sized().side_heading() + OVER } else { sized().side_row() });
     }
     tops.push(y);
     (v.side.rows, v.side.tops) = (rows, tops);
+}
+
+/// Lays the rows out in other sizes than they were in: the first one in
+/// view stays the first.
+pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
+    let was = std::mem::take(&mut v.side.tops);
+    lay(v);
+    let s = v.side.scroll.clone();
+    let y = crate::sizes::stays(&was, &v.side.tops, f32::from(s.offset().y), f32::from(s.bounds().size.height), None);
+    s.set_offset_once_laid_out(cx, point(px(0.0), px(y)));
 }
 
 /// A team's projects, those in its folders last.
@@ -245,9 +254,9 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             _ => None,
         };
         if let Some((name, folded, adds)) = heading {
-            let cy = r.bottom() - px(HEADING / 2.0);
+            let cy = r.bottom() - px(sized().side_heading() / 2.0);
             let room = r.size.width - px(2.0 * ICON_X + 30.0);
-            let at = style::label_fit(g, r.left() + px(ICON_X), cy, style::Align::Left, name.to_uppercase(), style::SMALL_SIZE, marks::bold(), quiet, room);
+            let at = style::label_fit(g, r.left() + px(ICON_X), cy, style::Align::Left, name.to_uppercase(), sized().small(), marks::bold(), quiet, room);
             if hover || folded {
                 marks::mark(g, if folded { Mark::Fold } else { Mark::Unfold }, at.right() + px(5.0), cy, quiet);
             }
@@ -268,36 +277,36 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
         let quiet = if selected { ink } else { quiet };
         let ground = sidebar::row_behind(&p, selected, v.side.focused);
         let cy = r.center().y;
-        let (mut x, mut lock) = (0.0, false);
-        let icon = |x: f32| Bounds { origin: point(r.left() + px(ICON_X + x), cy - px(8.0)), size: size(px(16.0), px(16.0)) };
+        let mut lock = false;
+        let x = if let Row::Project { depth, .. } = row { LEVEL * (*depth).min(5) as f32 } else { 0.0 };
+        let icon = style::snap_centred(g, point(r.left() + px(ICON_X + x + 8.0), marks::level(g, cy, sized().plain())), 16.0, 16.0);
         let name: olo_kit::SharedString = match row {
             Row::Place(pl, i) => {
-                olo_kit::icons::paint(g, icon(0.0), i);
+                olo_kit::icons::paint(g, icon, i);
                 place_name(v, pl)
             }
-            Row::Project { id, depth, folds, folded, .. } => {
-                x = LEVEL * (*depth).min(5) as f32;
+            Row::Project { id, folds, folded, .. } => {
                 let Some(pr) = v.book.shown.projects.get(id) else { continue };
                 if *folds && (hover || *folded) {
                     marks::mark(g, if *folded { Mark::Fold } else { Mark::Unfold }, r.left() + px(ICON_X + x - 11.0), cy, quiet);
                 }
-                marks::project(g, icon(x), pr.icon.as_deref(), &pr.color, ground, &p);
+                marks::project(g, icon, pr.icon.as_deref(), &pr.color, ground, &p);
                 lock = pr.frozen;
                 pr.name.clone().into()
             }
             Row::Label(n, c) => {
-                marks::tag(g, icon(0.0).left() + px(1.0), cy, 14.0, marks::colour(c, ground), ground);
+                marks::tag(g, icon.left() + px(1.0), cy, 14.0, marks::colour(c, ground), ground);
                 n.clone().into()
             }
             Row::Filter(_, n, c) => {
-                crate::signs::funnel(g, icon(0.0), style::c(marks::colour(c, ground)));
+                crate::signs::funnel(g, icon, style::c(marks::colour(c, ground)));
                 n.clone().into()
             }
             Row::Folder(_, n, folded) => {
                 if hover || *folded {
                     marks::mark(g, if *folded { Mark::Fold } else { Mark::Unfold }, r.left() + px(ICON_X - 11.0), cy, quiet);
                 }
-                crate::signs::paint(g, icon(0.0), "folder", quiet, ground);
+                crate::signs::paint(g, icon, "folder", quiet, ground);
                 n.clone().into()
             }
             Row::Heading(..) | Row::Team(..) => continue,
@@ -309,14 +318,14 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             // for that.)
             let news = matches!(row, Row::Place(Place::Notices, _)) && !selected;
             let (ink, font) = if news { (style::c(p.unread), marks::bold()) } else { (quiet, marks::plain()) };
-            end = style::label(g, end, cy, style::Align::Right, n.to_string(), style::PLAIN_SIZE, font, ink).left() - px(m::TIGHT + 2.0);
+            end = style::label(g, end, cy, style::Align::Right, n.to_string(), sized().plain(), font, ink).left() - px(m::TIGHT + 2.0);
         }
         if lock {
             marks::mark(g, Mark::Lock, end - px(10.0), cy, quiet);
             end -= px(16.0);
         }
         let from = r.left() + px(NAME_X + x);
-        let at = style::label_fit(g, from, cy, style::Align::Left, name.clone(), style::PLAIN_SIZE, marks::plain(), ink, end - from);
+        let at = style::label_fit(g, from, cy, style::Align::Left, name.clone(), sized().plain(), marks::plain(), ink, end - from);
         olo_kit::cut::note(g, name.clone(), at);
         g.agent(agent::Node {
             role: "ListItem",
@@ -948,7 +957,7 @@ pub fn ghost(v: &Main, origin: Point<Pixels>) -> Option<Element> {
     let d = v.side.drag.as_ref()?;
     let at = d.at?;
     let name: Rc<str> = v.shown().projects.get(&d.id)?.name.as_str().into();
-    let wide = (style::text_width_app(&name, style::PLAIN_SIZE, &marks::plain()) + 24.0).min(240.0);
+    let wide = (style::text_width_app(&name, sized().plain(), &marks::plain()) + 24.0).min(240.0);
     let key = style::key(&*name);
     Some(
         canvas(move |g, b| {
@@ -956,14 +965,14 @@ pub fn ghost(v: &Main, origin: Point<Pixels>) -> Option<Element> {
             let b = style::snap(g, b);
             style::fill_rect(g, b, style::c(p.document_background));
             style::frame_rect(g, b, style::c(p.control_highlight));
-            style::label_fit(g, b.left() + px(12.0), b.center().y, style::Align::Left, name.to_string(), style::PLAIN_SIZE, marks::plain(), style::c(p.document_text), b.size.width - px(20.0));
+            style::label_fit(g, b.left() + px(12.0), b.center().y, style::Align::Left, name.to_string(), sized().plain(), marks::plain(), style::c(p.document_text), b.size.width - px(20.0));
         })
         .paint_key(key)
         .absolute()
         .left(at.x - origin.x + px(10.0))
         .top(at.y - origin.y + px(8.0))
         .w(px(wide))
-        .h(px(26.0))
+        .h(px(sized().grown(26.0, 1.5)))
         .into_element(),
     )
 }

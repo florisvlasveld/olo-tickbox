@@ -165,7 +165,33 @@ pub struct Stats {
     pub best_week_streak: Streak,
 }
 
+/// A goal for the tasks completed in a day or a week.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Goal {
+    Day,
+    Week,
+}
+
 impl Stats {
+    /// Each goal there is, how many were completed for it, and how many
+    /// are asked for. The week's says more than the day's.
+    fn goals(&self, today: Date) -> impl Iterator<Item = (Goal, i64, i64)> {
+        let day = self.days.iter().find(|d| d.from == today).map_or(0, |d| d.done);
+        let week = self.weeks.iter().find(|w| w.from <= today && today <= w.to).map_or(0, |w| w.done);
+        let on = !self.vacation && !self.karma_off;
+        [(Goal::Week, week, self.weekly_goal), (Goal::Day, day, self.daily_goal)].into_iter().filter(move |g| on && g.2 > 0)
+    }
+
+    /// The goal that the last `n` completed tasks reached.
+    pub fn reached(&self, today: Date, n: i64) -> Option<Goal> {
+        self.goals(today).find(|(_, done, goal)| done >= goal && done - n < *goal).map(|g| g.0)
+    }
+
+    /// `n` more would reach one: they may not be counted yet.
+    pub fn nearly(&self, today: Date, n: i64) -> bool {
+        self.goals(today).any(|(_, done, goal)| done < goal && done + n >= goal)
+    }
+
     pub fn read(v: &Value) -> Stats {
         let day = |v: &Value, k: &str| text(v, k).get(..10).and_then(|d| d.parse::<Date>().ok());
         let spans = |list: &str, from: &str, to: &str| {

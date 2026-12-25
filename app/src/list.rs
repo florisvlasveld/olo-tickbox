@@ -3,7 +3,11 @@
 //! projects, changes that wait). Rows are made as they come into view and
 //! drawn again when what they show changes.
 
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use jiff::{Timestamp, ToSpan, civil::Date};
 use olo_kit::{
@@ -28,19 +32,15 @@ use crate::{
     hub::hub,
     markdown::Rich,
     marks::{self, CHECK, CHECK_X, Fact, INDENT, Mark, TEXT_X},
+    motion::{self, Slide, Tick},
     panel::Sign,
     say,
+    sizes::sized,
     win::{After, Main, Msg, Spot},
     words::{self, count, w},
 };
 
-pub const ROW: f32 = 32.0;
-pub const ROW_TWO: f32 = 44.0;
-const HEAD_FIRST: f32 = 30.0;
-const HEAD: f32 = 40.0;
 const PAD: f32 = 4.0;
-/// The week over Upcoming.
-pub const WEEK: f32 = 50.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
@@ -52,6 +52,9 @@ pub struct Item {
     pub who: Option<String>,
     /// What a row in Completed says at its right.
     pub at: Option<String>,
+    /// Whether it was completed when it was last laid out: on its way out
+    /// it is drawn as it stood.
+    done: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -281,13 +284,42 @@ pub fn takes_tasks(p: &Place) -> bool {
     matches!(p, Place::Inbox | Place::Today | Place::Upcoming | Place::Project(_) | Place::Label(_) | Place::Filter(_))
 }
 
-/// The lines of the place, and how tall each is.
-pub fn lay(v: &mut Main) {
+/// What names each line, whatever else about it changes. A task that is
+/// there twice, under two labels, is two lines.
+fn keys(v: &Main, lines: &[Line]) -> Vec<u64> {
+    let mut seen: HashMap<u64, usize> = HashMap::new();
+    let one = |l: &Line| match l {
+        Line::Heading { of, .. } => motion::key(("heading", crate::win::heading_word(of))),
+        Line::Task(it) => motion::key(("task", v.book.now(&it.row.task.id))),
+        Line::New(h) => motion::key(("new", crate::win::heading_word(h))),
+        Line::Entry(_) => motion::key("entry"),
+        Line::Label { name, .. } => motion::key(("label", name)),
+        Line::Filter { id, .. } => motion::key(("filter", id)),
+        Line::Mine(_) => motion::key("mine"),
+        Line::Archived { id, .. } => motion::key(("archived", id)),
+        Line::Change { seq, .. } => motion::key(("change", seq)),
+        Line::Lost { kind, id, .. } => motion::key(("lost", kind, id)),
+        Line::Notice(n) => motion::key(("notice", &n.id)),
+        l => motion::key(format!("{l:?}")),
+    };
+    (lines.iter())
+        .map(|l| {
+            let k = one(l);
+            let n = seen.entry(k).or_default();
+            *n += 1;
+            motion::key((k, *n))
+        })
+        .collect()
+}
+
+/// The lines of the place, and how tall each is. With `moves`, those that
+/// change because of an edit made here make room for each other.
+pub fn lay(v: &mut Main, moves: bool) {
     let mut lines: Vec<Line> = Vec::new();
     let world = v.world.clone();
     let may = !v.read_only() && v.account.is_some() && takes_tasks(&v.place) && v.project().is_none_or(|p| v.may_change(&p));
     let (refused, stuck, bells) = (v.refused(), v.stuck(), marks::with_reminders(&world));
-    let mut comments: std::collections::HashMap<&Id, usize> = Default::default();
+    let mut comments: HashMap<&Id, usize> = Default::default();
     for t in world.notes.values().filter_map(|n| n.task.as_ref()) {
         *comments.entry(t).or_default() += 1;
     }
@@ -297,6 +329,7 @@ pub fn lay(v: &mut Main) {
         let shown = marks::facts(&world, t, &v.now, row.kids, refused.contains(&t.id), day, comments.get(&t.id).copied().unwrap_or(0), bells.contains(&t.id));
         Box::new(Item {
             row: row.clone(),
+            done: t.checked || v.lingering.contains_key(&t.id),
             facts: shown,
             project: elsewhere.then(|| marks::project_of(&world, &t.project)).flatten(),
             waiting: stuck.contains(&t.id),
@@ -455,20 +488,37 @@ pub fn lay(v: &mut Main) {
     let whole = |p: f32| (p * scale).round().max(1.0) / scale;
     let entry = entry_height(v);
     let table = v.is_table();
-    v.tops = olo_kit::row_tops(lines.iter().map(|l| {
+    let z = sized();
+    let tops = olo_kit::row_tops(lines.iter().map(|l| {
         whole(match l {
-            _ if table => crate::table::ROW,
-            Line::Heading { first: true, .. } => HEAD_FIRST,
-            Line::Heading { .. } => HEAD,
-            Line::Task(i) if !i.facts.is_empty() => ROW_TWO,
+            _ if table => z.table_row(),
+            Line::Heading { first, .. } => z.head(*first),
+            Line::Task(i) if !i.facts.is_empty() => z.row_two(),
             Line::Entry(_) => entry,
-            Line::Change { .. } | Line::Event(_) | Line::Notice(_) => ROW_TWO,
-            Line::Found(Named::Comment(..), _) => ROW_TWO,
-            _ => ROW,
+            Line::Change { .. } | Line::Event(_) | Line::Notice(_) => z.row_two(),
+            Line::Found(Named::Comment(..), _) => z.row_two(),
+            _ => z.row(),
         })
     }));
     v.lines_have_people = lines.iter().any(|l| matches!(l, Line::Task(i) if i.who.is_some()));
-    v.lines = lines;
+    let (old, was) = (std::mem::replace(&mut v.lines, lines), std::mem::replace(&mut v.tops, tops));
+    let way = v.slide.take();
+    if moves && (v.here.is() || way.is_some()) {
+        let (mut names, new) = (keys(v, &old), keys(v, &v.lines));
+        // (What was typed stays where it is and is a task now: the line for
+        // the next one opens under it. Once, not again when Todoist gives the
+        // task its real ID.)
+        let typed = v.typed_in.as_ref().map(|id| v.book.now(id));
+        if let Some(n) = old.iter().position(|l| matches!(l, Line::Entry(_)))
+            && let Some(k) = v.lines.windows(2).position(|l| matches!(l[1], Line::Entry(_)) && l[0].id().is_some() && l[0].id() == typed.as_ref())
+            && !names.contains(&new[k])
+        {
+            names[n] = new[k];
+        }
+        let stood = names.into_iter().zip(old).zip(was.windows(2)).map(|((key, what), t)| motion::Row { key, high: t[1] - t[0], what }).collect();
+        let now = new.into_iter().zip(&v.lines).zip(v.tops.windows(2)).map(|((key, l), t)| motion::To { key, high: t[1] - t[0], still: matches!(l, Line::Entry(_)) }).collect();
+        v.slide = Slide::on(way, stood, now, f32::from(scroller(v).bounds().size.height), scale);
+    }
 }
 
 impl Main {
@@ -486,7 +536,7 @@ pub fn changed(world: &tickbox_core::World, q: &tickbox_core::Queued) -> String 
 
 /// The line for a new task is taller once it has read something.
 pub fn entry_height(v: &Main) -> f32 {
-    if typed_facts(v).is_empty() { ROW } else { ROW_TWO }
+    if typed_facts(v).is_empty() { sized().row() } else { sized().row_two() }
 }
 
 fn typed_facts(v: &Main) -> Vec<Fact> {
@@ -553,12 +603,32 @@ fn scroller(v: &Main) -> olo_kit::ScrollHandle {
     if v.is_table() { v.table.model.scroll() } else { v.scroll.clone() }
 }
 
+/// Lays the rows out in other sizes than they were in: what is looked at
+/// stays where it is.
+pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
+    let was = v.tops.clone();
+    lay(v, false);
+    let s = scroller(v);
+    let at = v.on.as_ref().and_then(|id| v.lines.iter().position(|l| l.id() == Some(id)));
+    let y = crate::sizes::stays(&was, &v.tops, f32::from(s.offset().y), f32::from(s.bounds().size.height), at);
+    s.set_offset_once_laid_out(cx, point(s.offset().x, px(y)));
+}
+
 /// The room over the first line.
 fn pad(v: &Main) -> f32 {
     if v.is_table() { 0.0 } else { PAD }
 }
 
+/// Where a line's top and foot are now.
 pub fn span(v: &Main, i: usize) -> (f32, f32) {
+    match &v.slide {
+        Some(s) if i < s.at.own.len() => (pad(v) + s.at.tops[i], pad(v) + s.at.tops[i] + s.at.own[i]),
+        _ => rest(v, i),
+    }
+}
+
+/// Where they are once nothing moves.
+fn rest(v: &Main, i: usize) -> (f32, f32) {
     let at = |n: usize| pad(v) + v.tops.get(n).copied().unwrap_or(0.0);
     (at(i), at(i + 1))
 }
@@ -566,20 +636,20 @@ pub fn span(v: &Main, i: usize) -> (f32, f32) {
 pub fn reveal(v: &Main, id: &Id) {
     if let Some(i) = v.lines.iter().position(|l| l.id() == Some(id)) {
         let from = if i > 0 && matches!(v.lines[i - 1], Line::Heading { .. }) { i - 1 } else { i };
-        scroller(v).reveal_span(px(span(v, from).0), px(span(v, i).1));
+        scroller(v).reveal_span(px(rest(v, from).0), px(rest(v, i).1));
     }
 }
 
 pub fn reveal_entry(v: &Main) {
     if let Some(i) = v.lines.iter().position(|l| matches!(l, Line::Entry(_))) {
-        let s = span(v, i);
+        let s = rest(v, i);
         scroller(v).reveal_span(px(s.0), px(s.1 + PAD));
     }
 }
 
 fn reveal_heading(v: &Main, h: &Heading, cx: &mut Cx<Main>) {
     if let Some(i) = v.lines.iter().position(|l| matches!(l, Line::Heading { of, .. } if of == h)) {
-        let y = if i == 0 { 0.0 } else { span(v, i).0 };
+        let y = if i == 0 { 0.0 } else { rest(v, i).0 };
         scroller(v).set_offset(cx, point(px(0.0), px(-y)));
     }
 }
@@ -592,6 +662,25 @@ pub fn place_of(v: &Main, id: &Id) -> Option<Point<Pixels>> {
     Some(point(x, s.bounds().top() + s.offset().y + px(span(v, i).1)))
 }
 
+/// Where a row's title begins, and its middle, in the window, once nothing
+/// moves, and how wide it can be. None when it can't be seen.
+fn title_at(v: &Main, id: &Id) -> Option<(Point<Pixels>, f32)> {
+    let i = v.lines.iter().position(|l| l.id() == Some(id)).filter(|_| !v.is_board() && !v.is_calendar())?;
+    let s = scroller(v);
+    let (b, (top, foot), depth) = (s.bounds(), rest(v, i), v.lines[i].depth().min(5) as f32);
+    let two = !v.is_table() && matches!(&v.lines[i], Line::Task(it) if !it.facts.is_empty());
+    let y = b.top() + s.offset().y + px(if two { top + sized().first() } else { (top + foot) / 2.0 });
+    let (left, right, step) = match v.is_table() {
+        true => crate::table::titles(v),
+        false => (b.left() + px(TEXT_X), b.right() - px(CHECK_X), INDENT),
+    };
+    let x = left + px(step * depth);
+    // (Less what a project's name takes at most.)
+    let project = if matches!(&v.lines[i], Line::Task(it) if it.project.is_some()) && !v.is_table() { marks::PROJECT } else { 0.0 };
+    let room = f32::from(right - x) - project;
+    (b.top() < y && y < b.bottom()).then_some((point(x, y), room))
+}
+
 /// The line a point is on, and how far it is from its left and top.
 pub fn line_at(v: &Main, at: Point<Pixels>) -> Option<(usize, f32, f32)> {
     let s = scroller(v);
@@ -600,8 +689,12 @@ pub fn line_at(v: &Main, at: Point<Pixels>) -> Option<(usize, f32, f32)> {
         return None;
     }
     let y = f32::from(at.y - b.top() - s.offset().y) - pad(v);
-    let i = v.tops.get(1..).unwrap_or_default().partition_point(|end| *end <= y);
-    (y >= 0.0 && i < v.lines.len()).then(|| (i, f32::from(at.x - b.left() - s.offset().x), y - v.tops[i]))
+    // (Rows that make room are found where they are at the moment, and one
+    // that goes isn't found any more.)
+    let tops = v.slide.as_ref().map_or(&v.tops, |s| &s.at.tops);
+    let i = tops.get(1..).unwrap_or_default().partition_point(|end| *end <= y);
+    let on = i < v.lines.len() && y >= tops[i] && v.slide.as_ref().is_none_or(|s| y < tops[i] + s.at.own[i]);
+    on.then(|| (i, f32::from(at.x - b.left() - s.offset().x), y - tops[i]))
 }
 
 /// The ground of a row, and its one ink when it is selected.
@@ -621,7 +714,9 @@ pub fn selected(v: &Main, id: &Id) -> bool {
 }
 
 pub fn line_key(v: &Main, i: usize) -> u64 {
-    style::key((line_shows(v, i), crate::faces::turn()))
+    let way = v.slide.as_ref().filter(|s| i < s.at.own.len()).and_then(|s| s.stands(i)).map(|(own, strong)| (own.to_bits(), strong.to_bits()));
+    let lit = v.lines.get(i).and_then(Line::id).map(|id| v.light(id).to_bits());
+    style::key((line_shows(v, i), crate::faces::turn(), way, lit))
 }
 
 fn line_shows(v: &Main, i: usize) -> u64 {
@@ -631,11 +726,11 @@ fn line_shows(v: &Main, i: usize) -> u64 {
         Some(Line::Task(it)) => {
             let t = &it.row.task;
             style::key((
-                (&t.title, t.checked || v.lingering.contains_key(&t.id), t.priority, t.uncompletable()),
+                (&t.title, v.done(t).key(), t.priority, t.uncompletable()),
                 (&it.facts, &it.project, it.waiting, &it.at, &it.who),
                 (it.row.depth, it.row.folds, it.row.folded),
                 (selected(v, &t.id), v.on.as_ref() == Some(&t.id), v.focused, hover, hover && v.on_circle),
-                v.drag.as_ref().is_some_and(|d| d.at.is_some() && d.ids.contains(&t.id)),
+                (held(v, &t.id), lands(v, &t.id)),
                 v.renaming.as_ref().is_some_and(|r| r.0 == t.id),
                 v.now.date(),
             ))
@@ -644,22 +739,85 @@ fn line_shows(v: &Main, i: usize) -> u64 {
     }
 }
 
-pub fn title(g: &mut Painter, t: &Task, x: Pixels, right: Pixels, cy: Pixels, ink: Hsla, done: bool) -> Pixels {
+/// A task's title in its ink, and in the quiet one with a line through it
+/// as far as it is completed.
+#[allow(clippy::too_many_arguments)]
+pub fn title(g: &mut Painter, t: &Task, x: Pixels, right: Pixels, cy: Pixels, (ink, quiet): (Hsla, Hsla), done: Tick) {
     let room = f32::from(right - x).max(0.0);
-    let para = Rich::line(t.name()).para(style::PLAIN_SIZE, marks::plain(), ink, room, Some(1), done);
-    para.paint(g, point(x, style::snap_coord(g, cy - px(para.h / 2.0))));
-    x + px(para.w)
+    let rich = Rich::line(t.name());
+    let para = |done: bool| rich.para(sized().plain(), marks::plain(), if done { quiet } else { ink }, room, Some(1), done);
+    let one = para(done.line >= 1.0);
+    let at = point(x, style::snap_coord(g, cy - px(one.h / 2.0)));
+    motion::swept(g, Bounds { origin: at, size: size(px(one.w), px(one.h)) }, done.line, |g, done| para(done).paint(g, at));
 }
 
 fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
-    let p = theme::palette();
     let b = style::snap(g, b);
-    let hover = v.hover == Some(i);
+    let Some(line) = v.lines.get(i) else { return };
+    let (hover, next) = (v.hover == Some(i), v.lines.get(i + 1));
+    let way = v.slide.as_ref().filter(|s| i < s.at.own.len()).and_then(|s| s.stands(i));
+    match way {
+        None => {
+            paint_line(v, g, b, line, hover, false);
+            between(g, b, line, next);
+        }
+        // (It is as tall as it will be, and as much of that shows as there
+        // is room for.)
+        Some((own, strong)) => motion::partly(g, b, own, strong, theme::palette().document_background, |g| {
+            paint_line(v, g, Bounds { origin: b.origin, size: size(b.size.width, px(v.tops[i + 1] - v.tops[i])) }, line, hover, false);
+            between(g, Bounds { origin: b.origin, size: size(b.size.width, px(own)) }, line, next);
+        }),
+    }
+    let lit = line.id().map_or(0.0, |id| v.light(id));
+    if lit > 0.0 {
+        let high = way.map_or(b.size.height, |w| px(w.0)) - px(2.0);
+        motion::light(g, Bounds { origin: point(b.left() + px(4.0), b.top() + px(1.0)), size: size(b.size.width - px(8.0), high.max(px(0.0))) }, lit);
+    }
+}
+
+/// The rows of a run that goes, in the room it still has.
+fn paint_gone(v: &Main, g: &mut Painter, b: Bounds<Pixels>, n: usize) {
+    let Some((s, gone)) = v.slide.as_ref().and_then(|s| Some((s, s.gone.get(n)?))) else { return };
+    let b = style::snap(g, b);
+    motion::partly(g, b, f32::from(b.size.height), 1.0 - s.far, theme::palette().document_background, |g| {
+        let mut y = b.top();
+        for (k, r) in gone.rows.iter().enumerate() {
+            let row = Bounds { origin: point(b.left(), y), size: size(b.size.width, px(r.high)) };
+            paint_line(v, g, row, &r.what, false, true);
+            y += px(r.high);
+            if y >= b.bottom() {
+                // (Its foot is where the next one begins.)
+                between(g, b, &r.what, Some(&r.what));
+                break;
+            }
+            between(g, row, &r.what, gone.rows.get(k + 1).map(|r| &r.what));
+        }
+    });
+}
+
+/// A light line from a task to the next line, under the titles.
+fn between(g: &mut Painter, b: Bounds<Pixels>, line: &Line, next: Option<&Line>) {
+    let Line::Task(it) = line else { return };
+    if let Some(next) = next.filter(|l| matches!(l, Line::Task(_) | Line::New(_) | Line::Entry(_))) {
+        let depth = if let Line::Task(n) = next { n.row.depth.min(it.row.depth) } else { 0 };
+        style::hline_above(g, b.left() + px(TEXT_X + INDENT * depth.min(5) as f32), b.right() - px(CHECK_X), b.bottom(), marks::between(&theme::palette()));
+    }
+}
+
+/// Agents aren't told of what is on its way out: nobody can use it.
+fn tell(g: &mut Painter, gone: bool, node: agent::Node) {
+    if !gone {
+        g.agent(node);
+    }
+}
+
+/// `gone`: the line isn't in the list any more, so nobody is told of it.
+fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: bool, gone: bool) {
+    let p = theme::palette();
     let (left, right) = (b.left() + px(CHECK_X), b.right() - px(CHECK_X));
     let quiet = style::secondary_text(&p);
     let plain = style::c(p.document_text);
     let link = style::c(p.hue_text(Hue::Blue));
-    let Some(line) = v.lines.get(i) else { return };
     match line {
         Line::Heading { of, said, n, folded, .. } => {
             olo_kit::review::own_grid(g, b);
@@ -669,13 +827,13 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
             let mut end = right;
             if *of == Heading::Overdue && !v.read_only() {
                 let word = w("Reschedule");
-                let r = style::label_on_baseline(g, right, base, style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), link);
-                g.agent(agent::Node::button(word, r));
+                let r = style::label_on_baseline(g, right, base, style::Align::Right, word.clone(), sized().plain(), marks::plain(), link);
+                tell(g, gone, agent::Node::button(word, r));
                 end = r.left() - px(m::SPACING);
             } else if *of == Heading::News && !v.read_only() {
                 let word = w("Mark All as Read");
-                let r = style::label_on_baseline(g, right, base, style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), link);
-                g.agent(agent::Node::button(word, r));
+                let r = style::label_on_baseline(g, right, base, style::Align::Right, word.clone(), sized().plain(), marks::plain(), link);
+                tell(g, gone, agent::Node::button(word, r));
                 end = r.left() - px(m::SPACING);
             } else if matches!(of, Heading::Section(_)) && hover {
                 marks::mark(g, Mark::More, right - px(11.0), base - px(4.0), quiet);
@@ -684,29 +842,26 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
             if matches!(of, Heading::Section(_)) && (*folded || hover) {
                 marks::mark(g, if *folded { Mark::Fold } else { Mark::Unfold }, b.left() + px(3.0), base - px(4.0), quiet);
             }
-            let at = style::label_on_baseline_fit(g, left, base, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::bold(), ink, end - left - px(28.0));
+            let at = style::label_on_baseline_fit(g, left, base, style::Align::Left, said.clone(), sized().plain(), marks::bold(), ink, end - left - px(28.0));
             if *n > 0 {
-                style::label_on_baseline(g, at.right() + px(8.0), base, style::Align::Left, n.to_string(), style::PLAIN_SIZE, marks::plain(), quiet);
+                style::label_on_baseline(g, at.right() + px(8.0), base, style::Align::Left, n.to_string(), sized().plain(), marks::plain(), quiet);
             }
             style::hline_above(g, left, right, b.bottom(), marks::rule(&p));
-            g.agent(agent::Node {
-                role: "Heading",
-                name: Some(said.clone().into()),
-                value: Some(n.to_string().into()),
-                bounds: at,
-                enabled: true,
-                clickable: matches!(of, Heading::Section(_)),
-                ..Default::default()
-            });
+            tell(
+                g,
+                gone,
+                agent::Node {
+                    role: "Heading",
+                    name: Some(said.clone().into()),
+                    value: Some(n.to_string().into()),
+                    bounds: at,
+                    enabled: true,
+                    clickable: matches!(of, Heading::Section(_)),
+                    ..Default::default()
+                },
+            );
         }
-        Line::Task(it) => {
-            task(v, g, b, it, hover, &p);
-            // (A light line to the next one, under the titles.)
-            if let Some(next) = v.lines.get(i + 1).filter(|l| matches!(l, Line::Task(_) | Line::New(_) | Line::Entry(_))) {
-                let depth = if let Line::Task(n) = next { n.row.depth.min(it.row.depth) } else { 0 };
-                style::hline_above(g, b.left() + px(TEXT_X + INDENT * depth.min(5) as f32), right, b.bottom(), marks::between(&p));
-            }
-        }
+        Line::Task(it) => task(v, g, b, it, hover, gone, &p),
         Line::New(h) => {
             let ink = if hover { plain } else { quiet };
             marks::mark(g, Mark::Plus, left + px((CHECK - 10.0) / 2.0), b.center().y, ink);
@@ -716,12 +871,12 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
                 _ => w("New Task"),
             };
             let makes = matches!(h, Heading::Labels | Heading::Filters | Heading::TeamFilters(_));
-            let at = style::label(g, b.left() + px(TEXT_X), b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), ink);
+            let at = style::label(g, b.left() + px(TEXT_X), b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::plain(), ink);
             let name = match heading_words(v, h) {
                 s if s.is_empty() || makes => said,
                 s => say!("New Task in {}", s).into(),
             };
-            g.agent(agent::Node::button(name, Bounds::from_corners(point(left, b.top()), point(at.right(), b.bottom()))));
+            tell(g, gone, agent::Node::button(name, Bounds::from_corners(point(left, b.top()), point(at.right(), b.bottom()))));
         }
         Line::Entry(_) => {}
         Line::Found(..) | Line::Label { .. } | Line::Archived { .. } | Line::Filter { .. } | Line::Mine(_) => {
@@ -750,8 +905,8 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
             let mut end = right;
             if matches!(line, Line::Archived { .. }) && !v.read_only() {
                 let word = w("Unarchive");
-                let r = style::label(g, right, b.center().y, style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), link);
-                g.agent(agent::Node::button(word, r));
+                let r = style::label(g, right, b.center().y, style::Align::Right, word.clone(), sized().plain(), marks::plain(), link);
+                tell(g, gone, agent::Node::button(word, r));
                 end = r.left() - px(m::SPACING);
             }
             // (A filter's query stands at the right, in a column of its own.)
@@ -762,7 +917,7 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
                 }
                 let room = px((f32::from(b.size.width) * 0.45).min(360.0));
                 if b.size.width >= px(420.0) {
-                    let at = style::label_fit(g, end, b.center().y, style::Align::Right, query.clone(), style::DETAIL_SIZE, marks::plain(), quiet, room);
+                    let at = style::label_fit(g, end, b.center().y, style::Align::Right, query.clone(), sized().detail(), marks::plain(), quiet, room);
                     olo_kit::cut::note(g, query.clone().into(), at);
                     end = end - room - px(m::SPACING);
                 }
@@ -770,21 +925,22 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
             let first = crate::markdown::plain(name.lines().next().unwrap_or_default());
             let x = b.left() + px(TEXT_X);
             if two {
-                marks::mark(g, Mark::Comments, left + px(4.0), b.top() + px(15.0), quiet);
-                style::label_fit(g, x, b.top() + px(15.0), style::Align::Left, first.clone(), style::PLAIN_SIZE, marks::plain(), plain, end - x);
-                style::label_fit(g, x, b.top() + px(32.0), style::Align::Left, more, style::DETAIL_SIZE, marks::plain(), quiet, end - x);
+                marks::mark(g, Mark::Comments, left + px(4.0), b.top() + px(sized().first()), quiet);
+                style::label_fit(g, x, b.top() + px(sized().first()), style::Align::Left, first.clone(), sized().plain(), marks::plain(), plain, end - x);
+                style::label_fit(g, x, b.top() + px(sized().second()), style::Align::Left, more, sized().detail(), marks::plain(), quiet, end - x);
             } else {
                 match &sign {
                     Sign::Project(None, c) => marks::big_dot(g, Bounds { origin: point(left + px(1.0), b.center().y - px(8.0)), size: size(px(16.0), px(16.0)) }, marks::colour(c, ground), &p),
+                    Sign::Icon(_) => sign.paint(g, left + px(1.0), marks::level(g, b.center().y, sized().plain()), ground),
                     s => s.paint(g, left + px(1.0), b.center().y, ground),
                 }
-                let at = style::label_fit(g, x, b.center().y, style::Align::Left, first.clone(), style::PLAIN_SIZE, marks::plain(), plain, end - x);
+                let at = style::label_fit(g, x, b.center().y, style::Align::Left, first.clone(), sized().plain(), marks::plain(), plain, end - x);
                 if !more.is_empty() {
                     let from = at.right() + px(8.0);
-                    style::label_fit(g, from, b.center().y, style::Align::Left, more, style::PLAIN_SIZE, marks::plain(), quiet, end - from);
+                    style::label_fit(g, from, b.center().y, style::Align::Left, more, sized().plain(), marks::plain(), quiet, end - from);
                 }
             }
-            g.agent(agent::Node { role: "ListItem", name: Some(first.into()), bounds: b, enabled: true, clickable: true, ..Default::default() });
+            tell(g, gone, agent::Node { role: "ListItem", name: Some(first.into()), bounds: b, enabled: true, clickable: true, ..Default::default() });
         }
         Line::Change { what, name, why, waits, .. } => {
             let mut end = right;
@@ -794,14 +950,14 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
             }
             for d in does {
                 let word = if d == "Retry" { w("Retry") } else { w("Discard Change") };
-                let r = style::label(g, end, b.top() + px(15.0), style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), link);
-                g.agent(agent::Node::button(word, r));
+                let r = style::label(g, end, b.top() + px(sized().first()), style::Align::Right, word.clone(), sized().plain(), marks::plain(), link);
+                tell(g, gone, agent::Node::button(word, r));
                 end = r.left() - px(m::SPACING + 4.0);
             }
-            style::label_fit(g, left, b.top() + px(15.0), style::Align::Left, if name.is_empty() { what.clone() } else { name.clone() }, style::PLAIN_SIZE, marks::plain(), plain, end - left);
+            style::label_fit(g, left, b.top() + px(sized().first()), style::Align::Left, if name.is_empty() { what.clone() } else { name.clone() }, sized().plain(), marks::plain(), plain, end - left);
             let mut x = left;
             if why.is_some() {
-                olo_kit::widgets::error_mark(g, x, style::baseline_at(g, b.top() + px(32.0), style::DETAIL_SIZE));
+                olo_kit::widgets::error_mark(g, x, style::baseline_at(g, b.top() + px(sized().second()), sized().detail()));
                 x += px(16.0);
             }
             let below = match why {
@@ -810,37 +966,37 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
                 None => say!("{}. It isn't known whether Todoist got it.", what),
             };
             let ink = if why.is_some() { style::c(p.hue_text(Hue::Red)) } else { quiet };
-            style::label_fit(g, x, b.top() + px(32.0), style::Align::Left, below.clone(), style::DETAIL_SIZE, marks::plain(), ink, right - x);
-            g.agent(agent::Node { role: "ListItem", name: Some(name.clone().into()), value: Some(below.into()), bounds: b, enabled: true, ..Default::default() });
+            style::label_fit(g, x, b.top() + px(sized().second()), style::Align::Left, below.clone(), sized().detail(), marks::plain(), ink, right - x);
+            tell(g, gone, agent::Node { role: "ListItem", name: Some(name.clone().into()), value: Some(below.into()), bounds: b, enabled: true, ..Default::default() });
         }
         Line::Event(e) => crate::log::paint_event(v, g, b, e, hover, &p),
         Line::Notice(n) => crate::log::paint_notice(v, g, b, n, hover, &p),
         Line::Lost { name, .. } => {
             let mut end = right;
             for word in [w("Remove"), w("Copy as Text")] {
-                let r = style::label(g, end, b.center().y, style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), link);
-                g.agent(agent::Node::button(word, r));
+                let r = style::label(g, end, b.center().y, style::Align::Right, word.clone(), sized().plain(), marks::plain(), link);
+                tell(g, gone, agent::Node::button(word, r));
                 end = r.left() - px(m::SPACING + 4.0);
             }
-            style::label_fit(g, left, b.center().y, style::Align::Left, name.clone(), style::PLAIN_SIZE, marks::plain(), plain, end - left);
-            g.agent(agent::Node { role: "ListItem", name: Some(name.clone().into()), bounds: b, enabled: true, ..Default::default() });
+            style::label_fit(g, left, b.center().y, style::Align::Left, name.clone(), sized().plain(), marks::plain(), plain, end - left);
+            tell(g, gone, agent::Node { role: "ListItem", name: Some(name.clone().into()), bounds: b, enabled: true, ..Default::default() });
         }
         Line::Say { text, does } => {
             let mut end = right;
             if let Some((word, _)) = does {
-                let r = style::label(g, right, b.center().y, style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), link);
-                g.agent(agent::Node::button(word.clone(), r));
+                let r = style::label(g, right, b.center().y, style::Align::Right, word.clone(), sized().plain(), marks::plain(), link);
+                tell(g, gone, agent::Node::button(word.clone(), r));
                 end = r.left() - px(m::SPACING);
             }
-            let at = style::label_fit(g, left, b.center().y, style::Align::Left, text.clone(), style::PLAIN_SIZE, marks::plain(), quiet, end - left);
-            g.agent(agent::Node::label(text.clone(), at));
+            let at = style::label_fit(g, left, b.center().y, style::Align::Left, text.clone(), sized().plain(), marks::plain(), quiet, end - left);
+            tell(g, gone, agent::Node::label(text.clone(), at));
         }
     }
 }
 
-fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, p: &Palette) {
+fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, gone: bool, p: &Palette) {
     let t = &it.row.task;
-    let on = selected(v, &t.id);
+    let on = !gone && selected(v, &t.id);
     let (ground, one) = ground(v, on, hover, p);
     if on || hover {
         style::fill_rect(g, b, style::c(ground));
@@ -849,12 +1005,12 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, p:
         // (Where the keyboard is, among those that are chosen.)
         style::frame_rect(g, b, style::c(p.control_highlight));
     }
-    let done = t.checked || v.lingering.contains_key(&t.id);
-    let held = v.drag.as_ref().is_some_and(|d| d.at.is_some() && d.ids.contains(&t.id));
+    let done = if gone { it.done } else { t.checked || v.lingering.contains_key(&t.id) };
+    let tick = if gone { done.into() } else { v.done(t) };
     let quiet = one.unwrap_or_else(|| style::secondary_text(p));
-    let ink = if done || held { quiet } else { one.unwrap_or_else(|| style::c(p.document_text)) };
+    let ink = if held(v, &t.id) { quiet } else { one.unwrap_or_else(|| style::c(p.document_text)) };
     let two = !it.facts.is_empty();
-    let cy = if two { b.top() + px(15.0) } else { b.center().y };
+    let cy = if two { b.top() + px(sized().first()) } else { b.center().y };
     let shift = px(INDENT * it.row.depth.min(5) as f32);
     let x = b.left() + px(TEXT_X) + shift;
     let circle = point(b.left() + px(CHECK_X + CHECK / 2.0) + shift, cy);
@@ -862,19 +1018,22 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, p:
         marks::mark(g, if it.row.folded { Mark::Fold } else { Mark::Unfold }, circle.x - px(CHECK / 2.0 + 13.0), cy, quiet);
     }
     if !t.uncompletable() {
-        marks::check(g, circle, CHECK, t.p(), done, ground, p);
+        marks::check(g, circle, CHECK, t.p(), tick, ground, p);
+        v.cheer.drawn(&t.id, circle, || vec![scroller(v)]);
         if hover && v.on_circle && !done && v.may_change(&t.project) {
             marks::check_over(g, circle, CHECK, t.p(), ground, p);
         }
-        g.agent(agent::Node {
-            role: "CheckBox",
-            name: Some(crate::markdown::plain(t.name()).into()),
-            bounds: Bounds { origin: point(circle.x - px(CHECK / 2.0), circle.y - px(CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) },
-            enabled: v.may_change(&t.project),
-            clickable: true,
-            checked: Some(done),
-            ..Default::default()
-        });
+        if !gone {
+            g.agent(agent::Node {
+                role: "CheckBox",
+                name: Some(crate::markdown::plain(t.name()).into()),
+                bounds: Bounds { origin: point(circle.x - px(CHECK / 2.0), circle.y - px(CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) },
+                enabled: v.may_change(&t.project),
+                clickable: true,
+                checked: Some(done),
+                ..Default::default()
+            });
+        }
     }
     let mut end = b.right() - px(CHECK_X);
     if it.waiting {
@@ -882,7 +1041,7 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, p:
         end -= px(10.0 + 8.0);
     }
     if let Some(at) = &it.at {
-        end = style::label(g, end, cy, style::Align::Right, at.clone(), style::DETAIL_SIZE, marks::plain(), quiet).left() - px(10.0);
+        end = style::label(g, end, cy, style::Align::Right, at.clone(), sized().detail(), marks::plain(), quiet).left() - px(10.0);
     }
     if let Some(name) = &it.who {
         marks::person(g, point(end - px(marks::PERSON / 2.0), cy), marks::PERSON, name, &say!("Assigned to {}", name), ground);
@@ -894,11 +1053,14 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, p:
     if let Some((name, color)) = &it.project {
         end = marks::project_at(g, end, cy, b.size.width, name, color, ground, quiet);
     }
-    if v.renaming.as_ref().is_none_or(|r| r.0 != t.id) {
-        title(g, t, x, end, cy, ink, done);
+    if v.renaming.as_ref().is_none_or(|r| r.0 != t.id) && (gone || !lands(v, &t.id)) {
+        title(g, t, x, end, cy, (ink, quiet), tick);
     }
     if two {
-        marks::second_line(g, &it.facts, x, b.right() - px(CHECK_X), b.top() + px(32.0), ground, p, one);
+        marks::second_line(g, &it.facts, x, b.right() - px(CHECK_X), b.top() + px(sized().second()), ground, p, one);
+    }
+    if gone {
+        return;
     }
     let mut value = marks::said(&it.facts);
     if t.p() < 4 {
@@ -980,10 +1142,11 @@ fn icon(p: &Place) -> &'static str {
 pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     if v.scale != cx.scale_factor() {
         v.scale = cx.scale_factor();
-        lay(v);
+        lay(v, false);
     }
     let week = (v.place == Place::Upcoming).then(|| week(v, cx));
-    let body = match empty(v) {
+    // (The last row goes before the place says that it is empty.)
+    let body = match empty(v).filter(|_| v.slide.is_none()) {
         Some((text, new)) => {
             let may = v.may_add();
             let mut e = EmptyState::new(text).icon(icon(&v.place));
@@ -1017,8 +1180,9 @@ impl Main {
 }
 
 fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
+    let tops = v.slide.as_ref().map_or(&v.tops, |s| &s.at.tops).clone();
     let rows =
-        olo_kit::sized_rows(v.tops.clone(), move |near| near.map(|i| olo_kit::view_canvas::<Main>(move |v, g, b| paint(v, g, b, i)).key_by::<Main>(move |v| line_key(v, i)).id(i).w_full()).collect())
+        olo_kit::sized_rows(tops.clone(), move |near| near.map(|i| olo_kit::view_canvas::<Main>(move |v, g, b| paint(v, g, b, i)).key_by::<Main>(move |v| line_key(v, i)).id(i).w_full()).collect())
             .row_key_by::<Main>(line_key)
             .absolute()
             .left(px(0.0))
@@ -1027,13 +1191,26 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
     let entry_at = v.lines.iter().enumerate().find_map(|(i, l)| if let Line::Entry(d) = l { Some((i, *d)) } else { None });
     // (The names offered under the new-task line need room to stand in.)
     let names = entry_at.zip(v.names.as_ref()).map(|((i, _), n)| span(v, i).1 + n.high() + PAD).unwrap_or_default();
-    let high = (v.tops.last().copied().unwrap_or(0.0) + 2.0 * PAD).max(names);
+    // (While rows make room, there is enough for how they stand and for how
+    // they will: what is brought into view can be scrolled to at once.)
+    let foot = |tops: &[f32]| tops.last().copied().unwrap_or(0.0);
+    let high = (foot(&tops).max(foot(&v.tops)) + 2.0 * PAD).max(names);
+    let gone = v.slide.as_ref().map(|s| s.at.gone.clone()).unwrap_or_default().into_iter().enumerate().filter(|(_, (_, high))| *high > 0.0).map(|(n, (top, high))| {
+        olo_kit::view_canvas::<Main>(move |v, g, b| paint_gone(v, g, b, n))
+            .key_by::<Main>(move |v| style::key((n, v.slide.as_ref().map(|s| s.far.to_bits()))))
+            .absolute()
+            .left(px(0.0))
+            .right(px(0.0))
+            .top(px(PAD + top))
+            .h(px(high))
+    });
     let mut inner = div()
         .relative()
         .w_full()
         .h(px(high))
         .min_h_full()
         .child(canvas(olo_kit::review::own_grid).absolute().inset_0())
+        .children(gone)
         .child(rows)
         .on_mouse_down(MouseButton::Left, cx.listener(|v: &mut Main, e: &MouseDownEvent, cx| press(v, e, cx)))
         .on_mouse_down(MouseButton::Right, cx.listener(|v: &mut Main, e: &MouseDownEvent, cx| menu(v, e, cx)))
@@ -1053,7 +1230,10 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         }));
     if let Some((i, depth)) = entry_at {
         let (top, foot) = span(v, i);
-        inner = inner.child(entry(v, depth, cx).absolute().left(px(0.0)).right(px(0.0)).top(px(top)).h(px(foot - top)));
+        // (While it opens, as much of it shows as there is room for.)
+        let line = entry(v, depth, cx).absolute().left(px(0.0)).right(px(0.0)).top(px(0.0)).h(px(v.tops[i + 1] - v.tops[i]));
+        let room = div().absolute().left(px(0.0)).right(px(0.0)).top(px(top)).h(px(foot - top)).child(line);
+        inner = inner.child(if v.slide.is_some() { room.overflow_hidden() } else { room });
         if let Some(n) = &v.names {
             let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
             inner = inner.child(div().absolute().left(px(TEXT_X + INDENT * depth as f32)).top(px(foot - 2.0)).child(n.view(260.0, pick)));
@@ -1063,7 +1243,7 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         && let Some(i) = v.lines.iter().position(|l| l.id() == Some(id))
     {
         let two = matches!(&v.lines[i], Line::Task(t) if !t.facts.is_empty());
-        let top = span(v, i).0 + if two { 3.0 } else { 4.0 };
+        let top = span(v, i).0 + if two { sized().first() } else { sized().row() / 2.0 } - m::CONTROL_HEIGHT / 2.0;
         inner = inner.child(div().absolute().left(px(TEXT_X + INDENT * v.lines[i].depth() as f32)).right(px(CHECK_X)).top(px(top)).h(px(m::CONTROL_HEIGHT)).child(field));
     }
     // Where a drag would drop.
@@ -1115,14 +1295,14 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
                 style::fill_rect(g, b, style::c(if on { p.list_selected_background } else { p.panel_background }));
                 style::hline(g, b.left(), b.right(), b.top(), marks::line(&p));
                 let ink = style::c(if on { p.list_selected_item_text } else { p.panel_text });
-                style::label(g, b.left() + px(TEXT_X), b.center().y, style::Align::Left, w("Tomorrow"), style::PLAIN_SIZE, marks::plain(), ink);
+                style::label(g, b.left() + px(TEXT_X), b.center().y, style::Align::Left, w("Tomorrow"), sized().plain(), marks::plain(), ink);
             })
             .paint_key(on as u64)
             .absolute()
             .left(px(0.0))
             .right(px(0.0))
             .bottom(px(0.0))
-            .h(px(ROW)),
+            .h(px(sized().row())),
         );
     }
     out.into_element()
@@ -1153,17 +1333,21 @@ fn entry(v: &Main, depth: usize, cx: &mut Cx<Main>) -> olo_kit::Element {
     let face = canvas(move |g, b| {
         let p = theme::palette();
         let b = style::snap(g, b);
-        let cy = if two { b.top() + px(15.0) } else { b.center().y };
+        let cy = if two { b.top() + px(sized().first()) } else { b.center().y };
         marks::check(g, point(b.left() + px(CHECK_X + CHECK / 2.0 + x), cy), CHECK, p4, false, p.document_background, &p);
-        marks::second_line(g, &facts, b.left() + px(TEXT_X + x), b.right() - px(CHECK_X), b.top() + px(32.0), p.document_background, &p, None);
+        marks::second_line(g, &facts, b.left() + px(TEXT_X + x), b.right() - px(CHECK_X), b.top() + px(sized().second()), p.document_background, &p, None);
         style::hline_above(g, b.left() + px(CHECK_X), b.right() - px(CHECK_X), b.bottom(), marks::rule(&p));
     })
     .paint_key(key)
     .absolute()
     .inset_0();
-    let hint =
-        v.entry.read(cx).text().is_empty().then(|| div().absolute().inset_0().flex().flex_row().items_center().child(StringView::new(w("Task, “fri 9:00”, #project, @label, p1")).dim(true).cut(true)));
-    let top = if two { 3.0 } else { (ROW - m::CONTROL_HEIGHT) / 2.0 };
+    let hint = v
+        .entry
+        .read(cx)
+        .text()
+        .is_empty()
+        .then(|| div().absolute().inset_0().flex().flex_row().items_center().child(StringView::new(w("Task, “fri 9:00”, #project, @label, p1")).size(sized().plain()).dim(true).cut(true)));
+    let top = if two { sized().first() } else { sized().row() / 2.0 } - m::CONTROL_HEIGHT / 2.0;
     div().child(face).child(
         div()
             .absolute()
@@ -1204,20 +1388,20 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
     let paint = canvas(move |g, b| {
         let p = theme::palette();
         olo_kit::review::own_grid(g, b);
-        let b = style::snap(g, b);
+        let (b, z) = (style::snap(g, b), sized());
         let step = (f32::from(b.size.width) - 2.0 * CHECK_X) / 7.0;
         for (n, (d, has)) in days.iter().enumerate() {
             let x = b.left() + px(CHECK_X + step * (n as f32 + 0.5));
             let weekday = olo_kit::clock::weekday_name(tickbox_core::when::weekday(*d) as u8 - 1, true);
             let here = *d == today;
-            style::label(g, x, b.top() + px(12.0), style::Align::Center, weekday, style::SMALL_SIZE, marks::plain(), style::secondary_text(&p));
+            style::label(g, x, b.top() + px(z.grown(12.0, 0.75)), style::Align::Center, weekday, z.small(), marks::plain(), style::secondary_text(&p));
             if here {
-                marks::today(g, point(x, b.top() + px(27.0)), &d.day().to_string(), &p);
+                marks::today(g, point(x, b.top() + px(z.grown(27.0, 2.0))), &d.day().to_string(), &p);
             } else {
-                style::label(g, x, b.top() + px(27.0), style::Align::Center, d.day().to_string(), style::PLAIN_SIZE, marks::plain(), style::c(p.document_text));
+                style::label(g, x, b.top() + px(z.grown(27.0, 2.0)), style::Align::Center, d.day().to_string(), sized().plain(), marks::plain(), style::c(p.document_text));
             }
             if *has {
-                marks::disc(g, point(x, b.top() + px(41.0)), 4.0, style::secondary_text(&p));
+                marks::disc(g, point(x, b.top() + px(z.grown(41.0, 3.0))), 4.0, style::secondary_text(&p));
             }
             let cell = Bounds { origin: point(b.left() + px(CHECK_X + step * n as f32), b.top()), size: size(px(step), b.size.height) };
             g.agent(agent::Node::button(words::day_in_full(*d, today), cell));
@@ -1230,7 +1414,7 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
     let seen = area.clone();
     div()
         .w_full()
-        .h(px(WEEK))
+        .h(px(sized().week()))
         .flex_shrink_0()
         .relative()
         .child(paint)
@@ -1255,7 +1439,7 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
 pub fn at_right(v: &Main, x: f32, words: &[olo_kit::SharedString]) -> Option<usize> {
     let mut end = f32::from(v.scroll.bounds().size.width) - CHECK_X;
     for (i, w) in words.iter().enumerate() {
-        let wide = style::text_width_app(w, style::PLAIN_SIZE, &marks::plain());
+        let wide = style::text_width_app(w, sized().plain(), &marks::plain());
         if x <= end + 6.0 && x >= end - wide - 6.0 {
             return Some(i);
         }
@@ -1527,6 +1711,8 @@ pub fn moved(v: &mut Main, e: &MouseMoveEvent, cx: &mut Cx<Main>) {
             v.drag = None;
             return;
         }
+        // (Whatever still moved is there now.)
+        v.slide = None;
     }
     let to = aim(v, e.position);
     let over_list = scroller(v).bounds().contains(&e.position);
@@ -1551,7 +1737,7 @@ fn edge(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(d) = &mut v.drag else { return };
     let Some(at) = d.at.filter(|at| b.contains(at)) else { return };
     let (up, down) = (f32::from(at.y - b.top()), f32::from(b.bottom() - at.y));
-    let foot = if v.place == Place::Today { ROW } else { 0.0 };
+    let foot = if v.place == Place::Today { sized().row() } else { 0.0 };
     let by = if up < 24.0 {
         8.0
     } else if (foot..24.0 + foot).contains(&down) {
@@ -1596,7 +1782,7 @@ fn aim(v: &Main, at: Point<Pixels>) -> Option<Drop> {
     if !b.contains(&at) || v.is_board() {
         return None;
     }
-    if v.place == Place::Today && !v.is_table() && at.y > b.bottom() - px(ROW) {
+    if v.place == Place::Today && !v.is_table() && at.y > b.bottom() - px(sized().row()) {
         return Some(Drop::Tomorrow);
     }
     let (i, _, y) = line_at(v, at).unwrap_or((v.lines.len().checked_sub(1)?, 0.0, f32::MAX));
@@ -1667,8 +1853,71 @@ pub fn release(v: &mut Main, cx: &mut Cx<Main>) {
         }
         return;
     }
-    let Some(to) = d.to else { return };
-    drop_on(v, &d.ids, to, cx);
+    let ghost = d.at.map(|at| at + ghost_from()).unwrap_or(d.from);
+    let_go(v, &d.ids, d.to, ghost, None, cx);
+}
+
+/// A dragged label's top left, from the pointer.
+fn ghost_from() -> Point<Pixels> {
+    point(px(10.0), px(8.0))
+}
+
+/// Tasks that were let go, on their way from under the pointer to where
+/// they stand now.
+pub struct Dropped {
+    pub ids: Vec<Id>,
+    /// Where the label's or the card's top left was, in the window.
+    pub from: Point<Pixels>,
+    /// What was dragged on a board.
+    pub card: Option<crate::board::Card>,
+    /// The edit is being written: it isn't known yet where they go.
+    pub waits: bool,
+    /// Since when they are on their way.
+    pub since: Option<Instant>,
+    /// It is one task, and its place can be seen: it goes there. What else
+    /// was dropped fades where it is.
+    pub lands: bool,
+}
+
+impl Dropped {
+    /// How far it is on its way.
+    pub fn far(&self) -> f32 {
+        motion::eased(self.since.map_or(0.0, |s| motion::progress(s, motion::SLIDE)))
+    }
+}
+
+/// Drops what was dragged. What goes nowhere returns to where it was.
+pub fn let_go(v: &mut Main, ids: &[Id], to: Option<Drop>, from: Point<Pixels>, card: Option<crate::board::Card>, cx: &mut Cx<Main>) {
+    v.dropped = motion::moves().then(|| Dropped { ids: ids.to_vec(), from, card, waits: false, since: None, lands: false });
+    // (What the pointer was on may be another row now.)
+    (v.hover, v.board.hover) = (None, None);
+    if let Some(to) = to {
+        drop_on(v, ids, to, cx);
+    }
+    if v.dropped.as_ref().is_some_and(|d| !d.waits) {
+        land(v);
+    }
+}
+
+/// The list is as the drop made it: what was dropped goes to its place.
+pub fn land(v: &mut Main) {
+    let Some(d) = v.dropped.as_ref().filter(|d| d.since.is_none()) else { return };
+    let seen = |id: &Id| if d.card.is_some() { crate::board::place_of(v, id).is_some() } else { title_at(v, id).is_some() };
+    let lands = d.ids.len() == 1 && seen(&v.book.now(&d.ids[0]));
+    if let Some(d) = &mut v.dropped {
+        (d.since, d.lands) = (Some(Instant::now()), lands);
+    }
+}
+
+/// Whether a task is on its way to its row, which is without its title (a
+/// board without its card) until it is there: nobody sees it twice.
+pub fn lands(v: &Main, id: &Id) -> bool {
+    v.dropped.as_ref().is_some_and(|d| d.lands && v.book.now(&d.ids[0]) == *id)
+}
+
+/// Whether a task is in the person's hand, or was a moment ago.
+pub fn held(v: &Main, id: &Id) -> bool {
+    v.drag.as_ref().is_some_and(|d| d.at.is_some() && d.ids.contains(id)) || v.dropped.as_ref().is_some_and(|d| d.since.is_none() && d.ids.contains(id))
 }
 
 /// Puts tasks where they were dropped, in the order they stand.
@@ -1763,28 +2012,48 @@ pub fn into(v: &mut Main, ids: &[Id], h: &Heading, cx: &mut Cx<Main>) {
     v.act(ids, &act, cx);
 }
 
-/// The dragged row under the pointer.
+/// The dragged row under the pointer, or on its way from there to its
+/// place: its words arrive on the row's, and its frame is gone by then.
 pub fn ghost(v: &Main, origin: Point<Pixels>) -> Option<Element> {
-    let d = v.drag.as_ref()?;
-    let at = d.at?;
-    let first = v.world.tasks.get(d.ids.first()?)?;
-    let said = if d.ids.len() == 1 { crate::markdown::plain(first.name()) } else { count(d.ids.len(), "1 task", "{n} tasks") };
-    let wide = (style::text_width_app(&said, style::PLAIN_SIZE, &marks::plain()) + 24.0).min(280.0);
-    let (key, pr) = (style::key((&said, first.priority)), first.p());
+    let high = sized().grown(26.0, 1.5);
+    let dropped = v.dropped.as_ref().filter(|d| d.card.is_none());
+    let (mut most, mut lands) = (260.0, false);
+    let (ids, at, far) = match (&v.drag, dropped) {
+        (Some(d), _) => (&d.ids, d.at? + ghost_from(), 0.0),
+        (None, Some(d)) => {
+            let far = d.far();
+            let mut at = d.from;
+            if d.lands {
+                let (to, room) = title_at(v, &v.book.now(&d.ids[0]))?;
+                at = d.from + (to - point(px(12.0), px(high / 2.0)) - d.from) * far;
+                (most, lands) = (most + (room - most) * far, true);
+            }
+            (&d.ids, at, far)
+        }
+        _ => return None,
+    };
+    let first = v.task(&v.book.now(ids.first()?))?;
+    let said = if ids.len() == 1 { crate::markdown::plain(first.name()) } else { count(ids.len(), "1 task", "{n} tasks") };
+    let wide = (style::text_width_app(&said, sized().plain(), &marks::plain()) + 4.0).min(most) + 20.0;
+    let (key, pr) = (style::key((&said, first.priority, far.to_bits(), lands)), first.p());
     Some(
         canvas(move |g, b| {
             let p = theme::palette();
             let b = style::snap(g, b);
-            style::fill_rect(g, b, style::c(p.document_background));
-            style::frame_rect(g, b, style::c(if pr < 4 { marks::priority(pr, p.document_background, &p) } else { p.control_highlight }));
-            style::label_fit(g, b.left() + px(12.0), b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), style::c(p.document_text), b.size.width - px(20.0));
+            g.with_element_opacity(Some(1.0 - far), |g| {
+                style::fill_rect(g, b, style::c(p.document_background));
+                style::frame_rect(g, b, style::c(if pr < 4 { marks::priority(pr, p.document_background, &p) } else { p.control_highlight }));
+            });
+            g.with_element_opacity(Some(if lands { 1.0 } else { 1.0 - far }), |g| {
+                style::label_fit(g, b.left() + px(12.0), b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::plain(), style::c(p.document_text), b.size.width - px(20.0));
+            });
         })
         .paint_key(key)
         .absolute()
-        .left(at.x - origin.x + px(10.0))
-        .top(at.y - origin.y + px(8.0))
+        .left(at.x - origin.x)
+        .top(at.y - origin.y)
         .w(px(wide))
-        .h(px(26.0))
+        .h(px(high))
         .into_element(),
     )
 }

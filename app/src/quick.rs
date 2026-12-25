@@ -28,6 +28,7 @@ use crate::{
     marks::{self, Fact},
     panel::{self, Item, List, Pick, Sign},
     say,
+    sizes::USUAL,
     words::{self, count, w},
 };
 
@@ -500,25 +501,25 @@ impl Add {
         // (Date, project, priority and labels are always there: the window
         // stays as it is while the line is typed, and shows what can be
         // said. The others come when they are named.)
-        out.push(field(w("Date"), n.due.as_ref().map(|d| Value::due(d, &z, &p)).unwrap_or_default(), wide, true, None, does!("date", cx)));
+        out.push(field(USUAL, w("Date"), n.due.as_ref().map(|d| Value::due(d, &z, &p)).unwrap_or_default(), wide, true, None, does!("date", cx)));
         if let Some(d) = n.deadline {
-            out.push(field(w("Deadline"), vec![Value::new(Before::Mark(marks::Mark::Deadline), words::day(d, z.date()))], wide, true, None, does!("deadline", cx)));
+            out.push(field(USUAL, w("Deadline"), vec![Value::new(Before::Mark(marks::Mark::Deadline), words::day(d, z.date()))], wide, true, None, does!("deadline", cx)));
         }
         if let Some(d) = n.minutes {
-            out.push(field(w("Duration"), vec![Value::new(Before::Mark(marks::Mark::Clock), words::minutes(d))], wide, true, None, does!("durations", cx)));
+            out.push(field(USUAL, w("Duration"), vec![Value::new(Before::Mark(marks::Mark::Clock), words::minutes(d))], wide, true, None, does!("durations", cx)));
         }
         let project = n.project.as_ref().or(world.inbox()).and_then(|id| Value::project(&world, id));
         let section = n.section.as_ref().and_then(|s| world.sections.get(s)).map(|s| Value::under(s.name.clone(), &p));
-        out.push(field(w("Project"), project.into_iter().chain(section).collect(), wide, true, None, does!("move", cx)));
+        out.push(field(USUAL, w("Project"), project.into_iter().chain(section).collect(), wide, true, None, does!("move", cx)));
         if let Some(who) = n.who.as_ref().and_then(|w| world.person(w)) {
-            out.push(field(w("Assignee"), vec![Value::new(Before::Person(who.name.clone()), who.name)], wide, true, None, does!("assign", cx)));
+            out.push(field(USUAL, w("Assignee"), vec![Value::new(Before::Person(who.name.clone()), who.name)], wide, true, None, does!("assign", cx)));
         }
         let priority = (n.priority > 1).then(|| Value::priority(5 - n.priority, &p));
-        out.push(field(w("Priority"), priority.into_iter().collect(), wide, true, None, does!("priorities", cx)));
-        out.push(field(w("Labels"), Value::labels(&world, &n.labels), wide, true, None, does!("labels", cx)));
+        out.push(field(USUAL, w("Priority"), priority.into_iter().collect(), wide, true, None, does!("priorities", cx)));
+        out.push(field(USUAL, w("Labels"), Value::labels(&world, &n.labels), wide, true, None, does!("labels", cx)));
         if !n.reminders.is_empty() {
             let rows = n.reminders.iter().map(|r| Value::new(Before::Mark(marks::Mark::Bell), words::remind(r, &z))).collect();
-            out.push(field(w("Reminders"), rows, wide, true, None, does!("reminders", cx)));
+            out.push(field(USUAL, w("Reminders"), rows, wide, true, None, does!("reminders", cx)));
         }
         out
     }
@@ -534,7 +535,7 @@ impl View for Add {
                 self.reread(cx);
             }
             Msg::Told(Told::Account(a)) => self.signed_in = a.is_some(),
-            Msg::Told(Told::Face) => {}
+            Msg::Told(Told::Face | Told::Settings) => {}
             Msg::Told(Told::Sync(..)) => {}
             Msg::Changed => self.reread(cx),
             Msg::Entered => self.enter(false, cx),

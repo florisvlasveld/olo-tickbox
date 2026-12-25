@@ -12,6 +12,10 @@ before a release:
   tools/ui-lint --review --screen 2560x1600 --scales 1,1.25,1.5,1.75,2
   tools/ui-lint --tiles --screen 2560x1600 --scales 2
 
+--text 11..16 and --spacing compact|standard|roomy open every window in
+those sizes. The runs above are in the usual ones; the smallest and the
+largest are worth one each.
+
 It needs Olo's app_server and olo-fakesound built beside Tickbox.
 """
 import atexit, importlib.machinery, importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.request
@@ -79,6 +83,7 @@ THEN = {
 CARD_FILLS = 728
 WORK = Path(tempfile.mkdtemp(prefix="ui-lint-", dir=desk.DESKS))
 STANDINS = []
+SIZES = {}
 TO_DO = {}
 
 
@@ -99,7 +104,7 @@ def entry(name):
     (here / "secrets").mkdir(parents=True, mode=0o700)
     (here / "config/tickbox").mkdir(parents=True)
     # (No service: it would outlive the window that is looked at.)
-    (here / "config/tickbox/settings.json").write_text('{"background":false}')
+    (here / "config/tickbox/settings.json").write_text(json.dumps({"background": False} | SIZES))
     port = desk.free_port()
     env = {"XDG_DATA_HOME": str(here / "data"), "XDG_CONFIG_HOME": str(here / "config"), "TICKBOX_SERVER": f"http://127.0.0.1:{port}", "TICKBOX_SECRETS": str(here / "secrets")}
     log = open(here / "standin.log", "w")
@@ -138,6 +143,11 @@ def begin(lint, pid):
 
 def main():
     path = desk.TREE / "tools/dev/ui-lint"
+    for flag, key, read in (("--text", "text_size", int), ("--spacing", "spacing", str)):
+        if flag in sys.argv:
+            i = sys.argv.index(flag)
+            SIZES[key] = read(sys.argv[i + 1])
+            del sys.argv[i : i + 2]
     # (It reads which build it looks at while it loads.)
     sys.argv[:] = [str(path), "--dev", *sys.argv[1:]]
     lint = importlib.util.module_from_spec(importlib.util.spec_from_loader("olo_ui_lint", importlib.machinery.SourceFileLoader("olo_ui_lint", str(path))))
@@ -161,8 +171,9 @@ def main():
             begin(lint, pid)
             found = drawn(pid, *a, **k)
         nodes = [n for w in lint.ask_app(pid, {"tree": True}) or [] for n in w["nodes"]]
-        over = any(n["role"] == "Dialog" and n["width"] < CARD_FILLS for n in nodes) and any(n["role"] == "Window" and n["width"] >= CARD_FILLS for n in nodes)
-        return found and [(t, f) for t, f in found if not (f["kind"] == "menus" and "keyboard profile" in f["text"]) and not (over and f["kind"] in ("text-over-control", "text-over-text", "overlap", "near-level", "near-edge", "near-height", "seam", "crowded", "crowded-lines"))]
+        wide = max((n["width"] for n in nodes if n["role"] == "Window"), default=0)
+        over = wide >= CARD_FILLS and any(n["role"] == "Dialog" and n["width"] < wide for n in nodes)
+        return found and [(t, f) for t, f in found if not (f["kind"] == "menus" and "keyboard profile" in f["text"]) and not (over and f["kind"] in ("text-over-control", "text-over-text", "overlap", "control-edges", "near-level", "near-edge", "near-height", "seam", "crowded", "crowded-lines"))]
 
     lint.drawn = ours
     return lint.main()

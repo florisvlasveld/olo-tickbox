@@ -9,11 +9,11 @@ use std::{
         Arc,
         atomic::{AtomicBool, AtomicU32, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use olo_kit::{
-    Bounds, Child, ClickEvent, Cx, Element, ExternalPaths, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, Menu, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
+    Bounds, Child, ClickEvent, Cx, Element, ExternalPaths, FocusHandle, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Menu, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
     ScrollHandle, SharedString, Styled as _, View as _, agent, canvas, div, metrics as m, point, px, size, style, theme,
     widgets::{Button, ScrollView, StringView, TextField, TextFieldEvent, control, text_field},
 };
@@ -32,11 +32,13 @@ use crate::{
     hub::hub,
     markdown::Rich,
     marks::{self, CHECK, Mark},
+    motion,
     panel::{self, Item, List, Pick, Sign},
     quick::Suggest,
     say,
+    sizes::{Sizes, sized},
     view::{does, tool},
-    win::{After, Main, Msg as Say},
+    win::{After, Main, Msg as Say, again},
     words::{self, count, w},
 };
 
@@ -46,6 +48,12 @@ const NAMES: f32 = 82.0;
 const WIDE: f32 = 696.0;
 const HIGH: f32 = 440.0;
 const EDGE: f32 = 24.0;
+/// A card comes from this far below its place. (Half of the smallest thing in
+/// it to press: a click on where that was at first still finds it.)
+const RISE: f32 = 8.0;
+/// The list is dimmed so much under it, and light again this soon after it.
+const DIM: f32 = 64.0;
+const FADE: Duration = Duration::from_millis(140);
 /// Under this the card fills the window, and under that its fields go
 /// below the description.
 const FILLS: f32 = 744.0;
@@ -100,6 +108,9 @@ pub struct Card {
     writing: ScrollHandle,
     pub focus: FocusHandle,
     kept: String,
+    /// It was opened from outside the list (a reminder, a link): its row is
+    /// shown once the card is put away.
+    pub from_outside: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -129,13 +140,7 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
     }
     keep(v, cx);
     let draft = v.book.setting(&format!("draft:{id}")).unwrap_or_default().to_owned();
-    let comment = text_field(cx, |f| f.name(w("Comment")).hint(w("Comment")).multiline(false).no_controls().window_handles_paste().with_text(draft.clone()));
-    cx.subscribe(&comment, |v: &mut Main, e: &TextFieldEvent, cx| {
-        if matches!(e, TextFieldEvent::Changed) {
-            offer_names(v, cx);
-            cx.invalidate();
-        }
-    });
+    let comment = comment_field(&draft, cx);
     let card = Card {
         task: id.clone(),
         title: None,
@@ -152,9 +157,14 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
         writing: ScrollHandle::new(),
         focus: FocusHandle::new(),
         kept: draft,
+        from_outside: false,
     };
     if !v.alone {
         v.on = Some(id.clone());
+        // (From one task to the next the card stays where it is.)
+        if v.card.is_none() {
+            (v.rose, v.went) = (Some(Instant::now()), None);
+        }
     }
     v.chosen.clear();
     card.focus.focus(cx);
@@ -166,6 +176,60 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
         cx.set_window_title(crate::markdown::plain(t.name()));
     }
     cx.invalidate();
+}
+
+// The card's fields, in the person's text size.
+
+fn comment_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(w("Comment")).hint(w("Comment")).multiline(false).no_controls().font_size(sized().plain()).window_handles_paste().with_text(text));
+    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
+        if matches!(e, TextFieldEvent::Changed) {
+            offer_names(v, cx);
+            cx.invalidate();
+        }
+    });
+    f
+}
+
+fn title_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(w("Title")).multiline(true).no_controls().font_size(sized().lead()).font(marks::bold()).with_text(text));
+    cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| match e {
+        TextFieldEvent::Entered => cx.send(Say::Card(Msg::Commit)),
+        TextFieldEvent::Changed => cx.invalidate(),
+        _ => {}
+    });
+    f
+}
+
+/// A description, or a comment that is changed.
+fn long_field(name: SharedString, text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(name.clone()).hint(name).multiline(false).no_controls().font_size(sized().plain()).with_text(text));
+    cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| {
+        if matches!(e, TextFieldEvent::Changed) {
+            cx.invalidate();
+        }
+    });
+    f
+}
+
+fn subtask_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(w("New Subtask")).hint(w("New Subtask")).no_controls().font_size(sized().plain()).with_text(text));
+    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
+        if matches!(e, TextFieldEvent::Entered) {
+            add_subtask(v, cx);
+        }
+    });
+    f
+}
+
+/// The text size was changed: what is being typed goes on in it.
+pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
+    let Some(c) = &mut v.card else { return };
+    c.comment = again(&c.comment, comment_field, cx);
+    c.title = c.title.as_ref().map(|f| again(f, title_field, cx));
+    c.description = c.description.as_ref().map(|f| again(f, |t, cx| long_field(w("Description"), t, cx), cx));
+    c.subtask = c.subtask.as_ref().map(|f| again(f, subtask_field, cx));
+    c.changing = c.changing.as_ref().map(|(id, f)| (id.clone(), again(f, |t, cx| long_field(w("Comment"), t, cx), cx)));
 }
 
 /// Completed subtasks come when the task is opened: a sync's answer only
@@ -180,6 +244,8 @@ fn fetch_done(v: &Main, id: &Id) {
 
 pub fn open_saved(v: &mut Main, s: Saved, cx: &mut Cx<Main>) {
     open(v, &s.task.as_str().into(), cx);
+    // (It was open.)
+    v.rose = None;
     if let Some(t) = s.title {
         edit_title(v, cx);
         put(v.card.as_ref().and_then(|c| c.title.as_ref()), t, cx);
@@ -286,7 +352,8 @@ pub fn close(v: &mut Main, cx: &mut Cx<Main>) {
 
 fn put_away(v: &mut Main, cx: &mut Cx<Main>) {
     keep_last(v, cx);
-    if let Some(c) = v.card.take() {
+    let card = v.card.take();
+    if let Some(c) = &card {
         for f in c.coming.values() {
             f.stop.store(true, Ordering::Relaxed);
         }
@@ -294,6 +361,10 @@ fn put_away(v: &mut Main, cx: &mut Cx<Main>) {
     if v.alone {
         cx.close_window();
         return;
+    }
+    (v.rose, v.went) = (None, card.is_some().then(Instant::now));
+    if let Some(c) = card.filter(|c| c.from_outside) {
+        v.point_out(&c.task, cx);
     }
     v.focus.focus(cx);
     cx.invalidate();
@@ -356,12 +427,7 @@ pub fn edit_title(v: &mut Main, cx: &mut Cx<Main>) {
         return;
     }
     commit(v, cx);
-    let f = text_field(cx, |f| f.name(w("Title")).multiline(true).no_controls().font_size(style::LEAD_SIZE).font(marks::bold()).with_text(t.title.clone()));
-    cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| match e {
-        TextFieldEvent::Entered => cx.send(Say::Card(Msg::Commit)),
-        TextFieldEvent::Changed => cx.invalidate(),
-        _ => {}
-    });
+    let f = title_field(&t.title, cx);
     f.focus(cx);
     f.update(cx, |f, cx| f.caret_to_end(cx));
     if let Some(c) = &mut v.card {
@@ -377,12 +443,7 @@ fn edit_description(v: &mut Main, cx: &mut Cx<Main>) {
         return;
     }
     commit(v, cx);
-    let f = text_field(cx, |f| f.name(w("Description")).hint(w("Description")).multiline(false).no_controls().with_text(t.description.clone()));
-    cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| {
-        if matches!(e, TextFieldEvent::Changed) {
-            cx.invalidate();
-        }
-    });
+    let f = long_field(w("Description"), &t.description, cx);
     f.focus(cx);
     f.update(cx, |f, cx| f.caret_to_end(cx));
     if let Some(c) = &mut v.card {
@@ -399,12 +460,7 @@ pub fn new_subtask(v: &mut Main, cx: &mut Cx<Main>) {
         return;
     }
     commit(v, cx);
-    let f = text_field(cx, |f| f.name(w("New Subtask")).hint(w("New Subtask")).no_controls());
-    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
-        if matches!(e, TextFieldEvent::Entered) {
-            add_subtask(v, cx);
-        }
-    });
+    let f = subtask_field("", cx);
     f.focus(cx);
     if let Some(c) = &mut v.card {
         c.subtask = Some(f);
@@ -763,12 +819,7 @@ pub fn command(v: &mut Main, name: &str, rest: &str, cx: &mut Cx<Main>) -> bool 
         "edit-comment" => {
             let id = v.book.now(rest);
             let Some(n) = v.shown().notes.get(&id).cloned() else { return false };
-            let f = text_field(cx, |f| f.name(w("Comment")).multiline(false).no_controls().with_text(n.text.clone()));
-            cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| {
-                if matches!(e, TextFieldEvent::Changed) {
-                    cx.invalidate();
-                }
-            });
+            let f = long_field(w("Comment"), &n.text, cx);
             f.focus(cx);
             if let Some(c) = &mut v.card {
                 c.changing = Some((id, f));
@@ -858,10 +909,26 @@ pub fn cover(nodes: &mut Vec<olo_kit::commands::UiNode>) {
     });
 }
 
+/// Whether a card still rises, or the list still gets light again.
+pub fn moves(v: &Main) -> bool {
+    let on = |since: Option<Instant>, long| since.is_some_and(|s| motion::progress(s, long) < 1.0);
+    on(v.rose, motion::SLIDE) || on(v.went, FADE)
+}
+
+fn dim(strong: f32) -> Hsla {
+    style::c([0, 0, 0, (DIM * strong).round() as u8])
+}
+
+/// The list gets light again after a card. It takes clicks meanwhile.
+pub fn after(v: &Main) -> Option<Element> {
+    let far = motion::progress(v.went?, FADE);
+    (far < 1.0).then(|| div().absolute().inset_0().bg(dim(1.0 - far)).into_element())
+}
+
 /// The card over the dimmed window.
 pub fn over(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     let fills = fills(wide);
-    let (cw, ch) = if fills { (wide, high) } else { (WIDE.min(wide - 2.0 * EDGE), HIGH.max(high * 0.78).min(high - 2.0 * EDGE).min(620.0)) };
+    let (cw, ch) = if fills { (wide, high) } else { (sized().wide(WIDE).min(wide - 2.0 * EDGE), HIGH.max(high * 0.78).min(high - 2.0 * EDGE).min(sized().wide(620.0))) };
     let ch = if fills { ch } else { ch.max(240.0).min(high) };
     let name = v.card.as_ref().and_then(|c| v.task(&c.task)).map(|t| crate::markdown::plain(t.name())).unwrap_or_default();
     let face = face(v, cw, ch, cx);
@@ -874,10 +941,15 @@ pub fn over(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     .inset_0();
     // (A press on the card is the card's: one beside it closes it.)
     let shadow = canvas(|g, b| style::soft_shadow(g, style::snap(g, b), &theme::palette())).paint_key(style::key("card-shadow")).absolute().inset_0();
+    // (It is there at once, and can be used while it rises. Seen through it
+    // the list's words would lie over its own.)
+    let far = v.rose.map_or(1.0, |s| motion::progress(s, motion::SLIDE));
+    let below = ((1.0 - motion::eased(far)) * RISE * v.scale).round() / v.scale;
     let card = div()
         .agent("Dialog", name)
         .agent_clickable(false)
         .relative()
+        .top(px(below))
         .w(px(cw))
         .h(px(ch))
         .occlude()
@@ -889,7 +961,7 @@ pub fn over(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
         .absolute()
         .inset_0()
         .occlude()
-        .bg(style::c([0, 0, 0, 64]))
+        .bg(dim(motion::part(far, 0.0, 0.7)))
         .flex()
         .items_center()
         .justify_center()
@@ -910,7 +982,7 @@ fn face(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     let p = theme::palette();
     let Some(id) = v.card.as_ref().map(|c| c.task.clone()) else { return div().into_element() };
     let Some(t) = v.task(&id).cloned() else { return div().size_full().bg(style::c(p.panel_background)).into_element() };
-    let one = wide < ONE;
+    let one = wide < sized().wide(ONE);
     let left_w = if one { wide } else { wide - fields_wide() };
     let focus = v.card.as_ref().map(|c| c.focus.clone()).unwrap_or_default();
     let mut left = left(v, &t, left_w, cx);
@@ -1015,7 +1087,7 @@ fn top(v: &Main, t: &Task, wide: f32, cx: &mut Cx<Main>) -> Element {
             None => marks::dot(g, point(b.left() + px(4.0), b.center().y), marks::colour(&color, p.panel_background)),
         }
         let ink = if s.hovered && goes { style::c(p.panel_text) } else { style::secondary_text(&p) };
-        let at = style::label_fit(g, b.left() + px(15.0), b.center().y, style::Align::Left, label.clone(), style::PLAIN_SIZE, marks::plain(), ink, b.size.width - px(15.0));
+        let at = style::label_fit(g, b.left() + px(15.0), b.center().y, style::Align::Left, label.clone(), sized().plain(), marks::plain(), ink, b.size.width - px(15.0));
         if s.focused {
             style::hline(g, at.left(), at.right(), at.bottom(), style::c(p.control_highlight));
         }
@@ -1062,11 +1134,11 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
         let name = crate::markdown::plain(up.name());
         let said = name.clone();
         col = col.child(
-            control("parent", wide - 2.0 * INSET, 20.0, move |g, b, s| {
+            control("parent", wide - 2.0 * INSET, sized().grown(20.0, 1.5), move |g, b, s| {
                 let p = theme::palette();
                 let ink = if s.hovered { style::c(p.panel_text) } else { style::secondary_text(&p) };
                 marks::mark(g, Mark::Back, b.left() + px(3.0), b.center().y, ink);
-                style::label_fit(g, b.left() + px(TEXT), b.center().y, style::Align::Left, name.clone(), style::DETAIL_SIZE, marks::plain(), ink, b.size.width - px(TEXT));
+                style::label_fit(g, b.left() + px(TEXT), b.center().y, style::Align::Left, name.clone(), sized().detail(), marks::plain(), ink, b.size.width - px(TEXT));
             })
             .look(&said)
             .focusable()
@@ -1079,7 +1151,7 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
     for (seq, why) in refused {
         let said = if why.is_empty() { w("It isn't known whether Todoist got the last change.").to_string() } else { say!("Todoist refused the last change: {}", why) };
         col = col.child(
-            div().mb(px(m::STACK)).flex().flex_col().gap(px(m::TIGHT)).child(StringView::new(said).wrap(true).color(style::c(p.hue_text(olo_theme::Hue::Red)))).child(
+            div().mb(px(m::STACK)).flex().flex_col().gap(px(m::TIGHT)).child(StringView::new(said).size(sized().plain()).wrap(true).color(style::c(p.hue_text(olo_theme::Hue::Red)))).child(
                 div()
                     .flex()
                     .flex_row()
@@ -1117,7 +1189,7 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
         Some(f) => {
             let n = f.read(cx).text().chars().count();
             let rows = f.read(cx).rows_at(px(room)) as f32;
-            let high = rows * f32::from(TextField::line_height_for(scale, style::LEAD_SIZE));
+            let high = rows * f32::from(TextField::line_height_for(scale, sized().lead()));
             let mut d = div().flex_1().min_w_0().flex().flex_col().child(div().h(px(high)).on_focus_changed(left_field(cx)).child(f));
             if let Some(said) = count_of(n, edit::TITLE, &p).0 {
                 d = d.child(said);
@@ -1127,13 +1199,17 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
         None => {
             let ink = if done { style::secondary_text(&p) } else { style::c(p.document_text) };
             let rich = Rich::line(t.name());
-            let para = rich.para(style::LEAD_SIZE, marks::bold(), ink, room, Some(12), done);
+            let para = rich.para(sized().lead(), marks::bold(), ink, room, Some(12), done);
             words_block(rich, para, "Heading", if may { Some("edit-title") } else { None }, cx).flex_1().min_w_0().into_element()
         }
     };
     let mut row = div().flex().flex_row().items_start();
     match circle {
-        Some(c) => row = row.child(div().w(px(TEXT)).flex_shrink_0().ml(px(-2.0)).mr(px(2.0)).mt(px(-1.0)).child(c)),
+        Some(c) => {
+            // (Beside the middle of the title's first line, whatever its size.)
+            let down = (sized().lead() - style::LEAD_SIZE) * style::LINE_HEIGHT / 2.0 - 1.0;
+            row = row.child(div().w(px(TEXT)).flex_shrink_0().ml(px(-2.0)).mr(px(2.0)).mt(px((down * scale).round() / scale)).child(c));
+        }
         None => row = row.child(div().w(px(TEXT)).flex_shrink_0()),
     }
     col = col.child(row.child(title));
@@ -1141,20 +1217,20 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
     let about = match &c.description {
         Some(f) => {
             let rows = f.read(cx).rows_at(px(room)).clamp(2, 14) as f32;
-            let high = rows * f32::from(TextField::line_height_for(scale, style::PLAIN_SIZE));
+            let high = rows * f32::from(TextField::line_height_for(scale, sized().plain()));
             let said = count_of(f.read(cx).text().chars().count(), edit::DESCRIPTION, &p).0;
             Some(div().flex().flex_col().child(div().h(px(high)).on_focus_changed(left_field(cx)).child(f)).children(said).into_element())
         }
         None if !t.description.trim().is_empty() => {
             let rich = Rich::text(&t.description);
-            let para = rich.para(style::PLAIN_SIZE, marks::plain(), if done { style::secondary_text(&p) } else { style::c(p.document_text) }, room, None, false);
+            let para = rich.para(sized().plain(), marks::plain(), if done { style::secondary_text(&p) } else { style::c(p.document_text) }, room, None, false);
             Some(words_block(rich, para, "Text", if may { Some("edit-description") } else { None }, cx).into_element())
         }
         None if may => Some(
-            control("add-description", room, 20.0, |g, b, s| {
+            control("add-description", room, sized().grown(20.0, 1.5), |g, b, s| {
                 let p = theme::palette();
                 let ink = if s.hovered || s.focused { style::c(p.document_text) } else { style::secondary_text(&p) };
-                style::label(g, b.left(), b.center().y, style::Align::Left, w("Description"), style::PLAIN_SIZE, marks::plain(), ink);
+                style::label(g, b.left(), b.center().y, style::Align::Left, w("Description"), sized().plain(), marks::plain(), ink);
             })
             .focusable()
             .agent("Button", w("Description"), None)
@@ -1211,9 +1287,9 @@ fn words_block(rich: Rich, para: olo_kit::para::Para, role: &'static str, edits:
 }
 
 fn heading(said: SharedString, count: String) -> Element {
-    let mut row = div().mt(px(m::WINDOW_INSET)).mb(px(m::TIGHT)).flex().flex_row().gap(px(8.0)).child(StringView::new(said).bold(true));
+    let mut row = div().mt(px(m::WINDOW_INSET)).mb(px(m::TIGHT)).flex().flex_row().gap(px(8.0)).child(StringView::new(said).size(sized().plain()).bold(true));
     if !count.is_empty() {
-        row = row.child(StringView::new(count).dim(true));
+        row = row.child(StringView::new(count).size(sized().plain()).dim(true));
     }
     row.into_element()
 }
@@ -1246,13 +1322,13 @@ fn below(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
                 .w(px(TEXT))
                 .h_full()
                 .flex_shrink_0();
-                div().w_full().h(px(28.0)).flex().flex_row().items_center().child(plus).child(div().flex_1().min_w_0().h(px(m::CONTROL_HEIGHT)).child(f)).into_element()
+                div().w_full().h(px(sized().short_row())).flex().flex_row().items_center().child(plus).child(div().flex_1().min_w_0().h(px(m::CONTROL_HEIGHT)).child(f)).into_element()
             }
-            None => control("new-subtask", room, 28.0, |g, b, s| {
+            None => control("new-subtask", room, sized().short_row(), |g, b, s| {
                 let p = theme::palette();
                 let ink = if s.hovered || s.focused { style::c(p.document_text) } else { style::secondary_text(&p) };
                 marks::mark(g, Mark::Plus, b.left() + px((CHECK - 10.0) / 2.0), b.center().y, ink);
-                style::label(g, b.left() + px(TEXT), b.center().y, style::Align::Left, w("New Subtask"), style::PLAIN_SIZE, marks::plain(), ink);
+                style::label(g, b.left() + px(TEXT), b.center().y, style::Align::Left, w("New Subtask"), sized().plain(), marks::plain(), ink);
             })
             .focusable()
             .agent("Button", w("New Subtask"), None)
@@ -1275,20 +1351,19 @@ fn subtask(v: &Main, k: &Arc<Task>, room: f32, cx: &mut Cx<Main>) -> Element {
     let kids = (closed, closed + v.shown().children(&k.id).len());
     let facts = marks::facts(v.shown(), k, &v.now, kids, v.refused().contains(&k.id), None, v.shown().notes_of(&k.id).len(), false);
     let two = !facts.is_empty();
-    let high = if two { 42.0 } else { 28.0 };
+    let high = if two { sized().short_two() } else { sized().short_row() };
     let done = k.checked;
-    let key = style::key((&facts, k.title.as_str(), k.priority, done));
+    let tick = v.done(k);
+    let key = style::key((&facts, k.title.as_str(), k.priority, tick.key()));
     let (shown, task) = (facts.clone(), k.clone());
     let paint = canvas(move |g, b| {
         let p = theme::palette();
-        let cy = if two { b.top() + px(14.0) } else { b.center().y };
+        let cy = if two { b.top() + px(sized().short_first()) } else { b.center().y };
         if !task.uncompletable() {
-            marks::check(g, point(b.left() + px(CHECK / 2.0), cy), CHECK, task.p(), done, p.document_background, &p);
+            marks::check(g, point(b.left() + px(CHECK / 2.0), cy), CHECK, task.p(), tick, p.document_background, &p);
         }
-        let ink = if done { style::secondary_text(&p) } else { style::c(p.document_text) };
-        let para = Rich::line(task.name()).para(style::PLAIN_SIZE, marks::plain(), ink, f32::from(b.size.width) - TEXT, Some(1), done);
-        para.paint(g, point(b.left() + px(TEXT), style::snap_coord(g, cy - px(para.h / 2.0))));
-        marks::second_line(g, &shown, b.left() + px(TEXT), b.right(), b.top() + px(30.0), p.document_background, &p, None);
+        crate::list::title(g, &task, b.left() + px(TEXT), b.right(), cy, (style::c(p.document_text), style::secondary_text(&p)), tick);
+        marks::second_line(g, &shown, b.left() + px(TEXT), b.right(), b.top() + px(sized().short_second()), p.document_background, &p, None);
         g.agent(agent::Node {
             role: "ListItem",
             name: Some(crate::markdown::plain(task.name()).into()),
@@ -1337,20 +1412,19 @@ fn note(v: &Main, n: &Arc<Note>, room: f32, cx: &mut Cx<Main>) -> Element {
     let head = canvas(move |g, b| {
         let p = theme::palette();
         marks::person(g, point(b.left() + px(9.0), b.center().y), marks::PERSON, &name, &name, p.document_background);
-        let at_ =
-            style::label_fit(g, b.left() + px(TEXT), b.center().y, style::Align::Left, name.clone(), style::PLAIN_SIZE, marks::bold(), style::c(p.document_text), b.size.width - px(TEXT + 100.0));
-        style::label_fit(g, at_.right() + px(8.0), b.center().y, style::Align::Left, at.clone(), style::DETAIL_SIZE, marks::plain(), style::secondary_text(&p), b.right() - at_.right() - px(8.0));
+        let at_ = style::label_fit(g, b.left() + px(TEXT), b.center().y, style::Align::Left, name.clone(), sized().plain(), marks::bold(), style::c(p.document_text), b.size.width - px(TEXT + 100.0));
+        style::label_fit(g, at_.right() + px(8.0), b.center().y, style::Align::Left, at.clone(), sized().detail(), marks::plain(), style::secondary_text(&p), b.right() - at_.right() - px(8.0));
         g.agent(agent::Node::label(format!("{name}, {at}"), b));
     })
     .paint_key(key)
     .w(px(room))
-    .h(px(22.0));
+    .h(px(sized().grown(22.0, 1.5)));
     let mut col = div().w_full().mb(px(m::STACK)).flex().flex_col().child(head);
     let inner = room - TEXT;
     if let Some(f) = changing {
         let (said, over) = count_of(f.read(cx).text().trim().chars().count(), edit::COMMENT, &p);
         let rows = f.read(cx).rows_at(px(inner)).clamp(2, 10) as f32;
-        let high = rows * f32::from(TextField::line_height_for(cx.scale_factor(), style::PLAIN_SIZE)) + 8.0;
+        let high = rows * f32::from(TextField::line_height_for(cx.scale_factor(), sized().plain())) + 8.0;
         col = col.child(div().ml(px(TEXT)).h(px(high)).child(f)).child(
             div()
                 .ml(px(TEXT))
@@ -1364,7 +1438,7 @@ fn note(v: &Main, n: &Arc<Note>, room: f32, cx: &mut Cx<Main>) -> Element {
         );
     } else if !n.text.is_empty() {
         let rich = Rich::text(&n.text);
-        let para = rich.para(style::PLAIN_SIZE, marks::plain(), style::c(p.document_text), inner, None, false);
+        let para = rich.para(sized().plain(), marks::plain(), style::c(p.document_text), inner, None, false);
         col = col.child(div().ml(px(TEXT)).child(words_block(rich, para, "Text", None, cx)));
     }
     if let Some(f) = &n.file {
@@ -1421,8 +1495,8 @@ fn reaction(v: &Main, n: &Note, sign: &str, who: &[Id], cx: &mut Cx<Main>) -> El
     let mine = who.contains(&world.user.id);
     let said = format!("{sign} {}", who.len());
     let (label, command) = (said.clone(), format!("react:{sign}:{}", n.id));
-    let wide = style::text_width_app(&said, style::DETAIL_SIZE, &marks::plain()).ceil() + 16.0;
-    control(format!("react-{sign}-{}", n.id), wide, 22.0, move |g, b, s| {
+    let wide = style::text_width_app(&said, sized().detail(), &marks::plain()).ceil() + 16.0;
+    control(format!("react-{sign}-{}", n.id), wide, sized().grown(22.0, 1.0), move |g, b, s| {
         let p = theme::palette();
         let b = style::snap(g, b);
         let mut ground = olo_theme::mix(p.document_background, p.panel_text, if s.hovered && s.enabled { 0.1 } else { 0.05 });
@@ -1433,7 +1507,7 @@ fn reaction(v: &Main, n: &Note, sign: &str, who: &[Id], cx: &mut Cx<Main>) -> El
         if s.focused {
             style::frame_rect(g, b, style::c(p.control_highlight));
         }
-        style::label(g, b.center().x, b.center().y, style::Align::Center, label.clone(), style::DETAIL_SIZE, marks::plain(), style::c(p.document_text));
+        style::label(g, b.center().x, b.center().y, style::Align::Center, label.clone(), sized().detail(), marks::plain(), style::c(p.document_text));
     })
     .look((&said, mine))
     .focusable()
@@ -1483,16 +1557,16 @@ fn file_row(v: &Main, n: &Note, f: &Attachment, room: f32, cx: &mut Cx<Main>) ->
             style::frame_rect(g, b, style::c(p.control_highlight));
         }
         olo_kit::icons::paint(g, Bounds { origin: point(b.left() + px(8.0), b.center().y - px(8.0)), size: size(px(16.0), px(16.0)) }, icon);
-        let said_w = style::text_width_app(&said, style::DETAIL_SIZE, &marks::plain()).min(f32::from(b.size.width) * 0.6);
+        let said_w = style::text_width_app(&said, sized().detail(), &marks::plain()).min(f32::from(b.size.width) * 0.6);
         let end = b.right() - px(8.0);
-        style::label_fit(g, end - px(said_w), b.center().y, style::Align::Left, said.clone(), style::DETAIL_SIZE, marks::plain(), style::secondary_text(&p), px(said_w));
+        style::label_fit(g, end - px(said_w), b.center().y, style::Align::Left, said.clone(), sized().detail(), marks::plain(), style::secondary_text(&p), px(said_w));
         style::label_fit(
             g,
             b.left() + px(30.0),
             b.center().y,
             style::Align::Left,
             name.clone(),
-            style::PLAIN_SIZE,
+            sized().plain(),
             marks::plain(),
             style::c(p.document_text),
             end - px(said_w + 10.0) - b.left() - px(30.0),
@@ -1514,11 +1588,21 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
     let c = v.card.as_ref().expect("a card is open");
     let room = wide - 2.0 * INSET - TEXT;
     let text = c.comment.read(cx).text().to_owned();
-    let line = f32::from(TextField::line_height_for(cx.scale_factor(), style::PLAIN_SIZE));
+    let line = f32::from(TextField::line_height_for(cx.scale_factor(), sized().plain()));
     let rows = (c.comment.read(cx).rows_at(px(room)) as f32).clamp(1.0, if high < 320.0 { 2.0 } else { 5.0 });
     let field_h = (rows * line + 8.0).max(m::CONTROL_HEIGHT);
     let clip = tool("attach", w("Attach a File…"), Mark::Clip, does(cx, "attach")).enabled(limits.uploads);
     let mut col = div().relative().w_full().flex_shrink_0().px(px(INSET)).py(px(12.0)).flex().flex_col().gap(px(m::TIGHT));
+    // (Beside the field too: letters that are typed next would be commands.)
+    col = col.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(|v: &mut Main, _: &MouseDownEvent, cx| {
+            if let Some(c) = &v.card {
+                c.comment.focus(cx);
+                cx.stop_propagation();
+            }
+        }),
+    );
     // (Names are taken before the field hears of the keys.)
     col = col.capture_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| {
         let Some(c) = v.card.as_mut().filter(|c| c.comment.is_focused(cx)) else { return };
@@ -1546,7 +1630,7 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
     );
     if let Some(a) = &c.along {
         let said = format!("{}, {}", a.name, words::size(a.size));
-        col = col.child(div().flex().flex_row().items_center().gap(px(m::TIGHT)).child(div().flex_1().min_w_0().child(StringView::new(said).cut(true))).child(tool(
+        col = col.child(div().flex().flex_row().items_center().gap(px(m::TIGHT)).child(div().flex_1().min_w_0().child(StringView::new(said).size(sized().plain()).cut(true))).child(tool(
             "detach",
             w("Leave the File Out"),
             Mark::Cross,
@@ -1556,7 +1640,9 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
     // (What is longer than five lines scrolls.)
     let around = (field_h - rows * line) / 2.0;
     let writing = ScrollView::new(&c.writing).border(false).auto_hide(true).margin(around, around).child(&c.comment);
-    let clip = div().ml(px(-2.0)).flex_shrink_0().child(clip);
+    // (Beside the last line, whatever its size.)
+    let up = (((line + 8.0).max(m::CONTROL_HEIGHT) - 24.0) / 2.0).floor();
+    let clip = div().ml(px(-2.0)).mb(px(up)).flex_shrink_0().child(clip);
     col = col.child(div().flex().flex_row().items_end().gap(px(m::TIGHT)).child(clip).child(div().flex_1().min_w_0().h(px(field_h)).child(writing)));
     if let Some(n) = &c.names {
         col = col.child(div().ml(px(TEXT)).child(n.view(room, cx.listener(|v: &mut Main, i: &usize, cx| name(v, *i, cx)))));
@@ -1581,12 +1667,13 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
 }
 
 /// The column of the fields' names, as wide as the widest in this language.
-fn names() -> f32 {
-    crate::panel::labels(NAMES, &[w("Assignee"), w("Location"), w("Project"), w("Date"), w("Deadline"), w("Duration"), w("Priority"), w("Labels"), w("Reminders")])
+fn names(z: Sizes) -> f32 {
+    z.wide(crate::panel::labels(NAMES, &[w("Assignee"), w("Location"), w("Project"), w("Date"), w("Deadline"), w("Duration"), w("Priority"), w("Labels"), w("Reminders")]))
 }
 
 fn fields_wide() -> f32 {
-    FIELDS + names() - NAMES
+    let z = sized();
+    z.wide(FIELDS) + names(z) - z.wide(NAMES)
 }
 
 /// What stands before a field's value: all the values begin in one column.
@@ -1653,13 +1740,15 @@ impl Value {
 const SIGN: f32 = 19.0;
 
 /// A field: its name, and its value, which opens what changes it. An empty
-/// one shows a plus, or why it can't be filled.
-pub fn field(name: SharedString, value: Vec<Value>, wide: f32, enabled: bool, why: Option<SharedString>, on_click: impl Fn(&ClickEvent, &mut olo_kit::WindowCx) + 'static) -> Element {
-    let names = names();
+/// one shows a plus, or why it can't be filled. It is as large as `z` says:
+/// Quick Add, a small window of its own, keeps the usual size.
+pub fn field(z: Sizes, name: SharedString, value: Vec<Value>, wide: f32, enabled: bool, why: Option<SharedString>, on_click: impl Fn(&ClickEvent, &mut olo_kit::WindowCx) + 'static) -> Element {
+    let names = names(z);
     let empty = value.is_empty();
     let said = if empty { why.clone().unwrap_or_else(|| if enabled { w("Add…") } else { w("None") }).to_string() } else { value.iter().map(|v| v.said.clone()).collect::<Vec<_>>().join(", ") };
     let rows = value.len().max(1);
-    let high = 26.0 + 20.0 * (rows as f32 - 1.0);
+    let (line, under) = (z.field(), z.grown(20.0, 1.5));
+    let high = line + under * (rows as f32 - 1.0);
     let (label, word) = (name.clone(), said.clone());
     let key = style::key((&name, &said, format!("{value:?}"), crate::faces::turn()));
     control(SharedString::from(format!("field-{name}")), wide, high, move |g, b, s| {
@@ -1671,9 +1760,9 @@ pub fn field(name: SharedString, value: Vec<Value>, wide: f32, enabled: bool, wh
             let r = Bounds { origin: point(b.left() - px(6.0), b.top()), size: size(b.size.width + px(12.0), b.size.height) };
             g.paint_quad(olo_kit::fill(style::snap(g, r), style::c(ground)).corner_radii(px(m::CARD_RADIUS)));
         }
-        let first = b.top() + px(13.0);
+        let first = b.top() + px(line / 2.0);
         let quiet = style::secondary_text(&p);
-        style::label_fit(g, b.left(), first, style::Align::Left, label.clone(), style::PLAIN_SIZE, marks::plain(), quiet, px(names - 8.0));
+        style::label_fit(g, b.left(), first, style::Align::Left, label.clone(), z.plain(), marks::plain(), quiet, px(names - 8.0));
         let from = b.left() + px(names);
         let x = from + px(SIGN);
         if empty {
@@ -1681,11 +1770,11 @@ pub fn field(name: SharedString, value: Vec<Value>, wide: f32, enabled: bool, wh
                 marks::mark(g, Mark::Plus, from, first, quiet);
             }
             if s.hovered || s.focused || !s.enabled {
-                style::label_fit(g, if s.enabled { x } else { from }, first, style::Align::Left, word.clone(), style::PLAIN_SIZE, marks::plain(), quiet, b.right() - x);
+                style::label_fit(g, if s.enabled { x } else { from }, first, style::Align::Left, word.clone(), z.plain(), marks::plain(), quiet, b.right() - x);
             }
         }
         for (n, v) in value.iter().enumerate() {
-            let cy = first + px(20.0 * n as f32);
+            let cy = first + px(under * n as f32);
             let ink = v.ink.unwrap_or(style::c(p.panel_text));
             match &v.before {
                 Before::Nothing => {}
@@ -1702,7 +1791,7 @@ pub fn field(name: SharedString, value: Vec<Value>, wide: f32, enabled: bool, wh
                 Before::Priority(n) => marks::mark(g, Mark::Flag, from, cy, style::c(marks::priority(*n, ground, &p))),
                 Before::Person(name) => marks::person(g, point(from + px(6.0), cy), 16.0, name, name, ground),
             }
-            style::label_fit(g, x, cy, style::Align::Left, v.said.clone(), style::PLAIN_SIZE, marks::plain(), ink, b.right() - x);
+            style::label_fit(g, x, cy, style::Align::Left, v.said.clone(), z.plain(), marks::plain(), ink, b.right() - x);
         }
         if s.focused {
             let y = b.bottom() - px(3.0);
@@ -1728,19 +1817,20 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
     let mut col = div().w_full().flex().flex_col();
     let section = t.section.as_ref().and_then(|s| w_.sections.get(s)).map(|s| Value::under(s.name.clone(), &p));
     let place = Value::project(w_, &t.project).into_iter().chain(section).collect();
-    col = col.child(field(w("Project"), place, wide, may, None, does(cx, "move")));
+    col = col.child(field(sized(), w("Project"), place, wide, may, None, does(cx, "move")));
     if w_.projects.get(&t.project).is_some_and(|p| p.assigns()) {
         let who = t.responsible.as_ref().map(|r| marks::whose(w_, t).or_else(|| w_.person(r).map(|p| p.name)).unwrap_or_else(|| w("Someone").into()));
-        col = col.child(field(w("Assignee"), who.map(|n| Value::new(Before::Person(n.clone()), n)).into_iter().collect(), wide, may, None, does(cx, "assign")));
+        col = col.child(field(sized(), w("Assignee"), who.map(|n| Value::new(Before::Person(n.clone()), n)).into_iter().collect(), wide, may, None, does(cx, "assign")));
     }
     let date = t.due.as_ref().map(|d| Value::due(d, &v.now, &p)).unwrap_or_default();
-    col = col.child(field(w("Date"), date, wide, may, None, does(cx, "date")));
+    col = col.child(field(sized(), w("Date"), date, wide, may, None, does(cx, "date")));
     let deadline = t.deadline.map(|d| Value::new(Before::Mark(Mark::Deadline), words::day(d, v.now.date())).ink((d < v.now.date()).then_some(red)));
-    col = col.child(field(w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), does(cx, "deadline")));
+    col = col.child(field(sized(), w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), does(cx, "deadline")));
     let lasts = t.duration.filter(|d| !d.days).map(|d| d.amount);
     if t.duration.is_some() || t.due.as_ref().and_then(|d| d.time(v.now.time_zone())).is_some() {
         let long = t.duration.map(|d| Value::new(Before::Mark(Mark::Clock), words::duration(d)));
         col = col.child(field(
+            sized(),
             w("Duration"),
             long.into_iter().collect(),
             wide,
@@ -1750,6 +1840,7 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
         ));
     }
     col = col.child(field(
+        sized(),
         w("Priority"),
         vec![Value::priority(t.p(), &p)],
         wide,
@@ -1760,12 +1851,12 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
             v.priorities(at, cx);
         }),
     ));
-    col = col.child(field(w("Labels"), Value::labels(w_, &t.labels), wide, may, None, does(cx, "labels")));
+    col = col.child(field(sized(), w("Labels"), Value::labels(w_, &t.labels), wide, may, None, does(cx, "labels")));
     let (spots, bells): (Vec<_>, Vec<_>) = w_.reminders_of(&t.id).into_iter().partition(|r| matches!(r.when, Remind::Place(_)));
     let rows = |all: &[Arc<Reminder>], k: Mark| all.iter().map(|r| Value::new(Before::Mark(k), words::remind(&r.when, &v.now))).collect::<Vec<_>>();
-    col = col.child(field(w("Reminders"), rows(&bells, Mark::Bell), wide, may, None, does(cx, "reminders")));
+    col = col.child(field(sized(), w("Reminders"), rows(&bells, Mark::Bell), wide, may, None, does(cx, "reminders")));
     if limits.places > 0 || !spots.is_empty() {
-        col = col.child(field(w("Location"), rows(&spots, Mark::Pin), wide, may, None, does(cx, "location")));
+        col = col.child(field(sized(), w("Location"), rows(&spots, Mark::Pin), wide, may, None, does(cx, "location")));
     }
     col.into_element()
 }

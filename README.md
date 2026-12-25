@@ -68,6 +68,14 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
 - View shows a project as a list, a board, a calendar or a table. Display…
   groups, sorts and narrows what is in it. Todoist keeps those choices, so its
   own apps show them too.
+- View ▸ Bigger Text (⌘+) and Smaller Text (⌘−) change the size of the text,
+  and View ▸ Row Spacing how much room each task has: Compact, Standard or
+  Roomy. ⌘0 goes back to the usual text size.
+- Rows slide when you add, complete or move a task, and an open task comes up
+  over the list. If you would rather have them stand still, turn off Animations
+  in Tasks ▸ Account….
+- When you reach your goal for the day or the week, Tickbox says so, with a few
+  sparks. It follows the setting for goal celebrations in Todoist.
 - In the calendar, drag a task to another time, or its lower edge to make it
   longer. Plan lists what is overdue or has no date, to drag onto a day.
 - New Filter… takes Todoist's filter queries, such as `(today | overdue) &

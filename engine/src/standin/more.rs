@@ -516,11 +516,12 @@ impl State {
         let tz = self.now().time_zone().clone();
         let done = |from: Date, to: Date| -> (i64, Vec<Value>) {
             let mut by: BTreeMap<String, i64> = BTreeMap::new();
-            for (v, _) in self.objects.iter().filter(|((k, _), (v, _))| k == "items" && yes(v, "checked")).map(|(_, o)| o) {
-                let Ok(at) = text(v, "completed_at").parse::<Timestamp>() else { continue };
+            let done = self.objects.iter().filter(|((k, _), (v, _))| k == "items" && yes(v, "checked")).map(|(_, (v, _))| v);
+            let once = done.filter_map(|v| Some((text(v, "project_id").to_owned(), text(v, "completed_at").parse::<Timestamp>().ok()?)));
+            for (project, at) in once.chain(self.turns.iter().cloned()) {
                 let day = at.to_zoned(tz.clone()).date();
                 if day >= from && day <= to {
-                    *by.entry(text(v, "project_id").into()).or_default() += 1;
+                    *by.entry(project).or_default() += 1;
                 }
             }
             (by.values().sum(), by.into_iter().map(|(id, n)| json!({ "id": id, "completed": n })).collect())

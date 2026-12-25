@@ -597,7 +597,7 @@ impl Desk<'_> {
                 wrong.push(format!("{} is gone", was.title));
                 continue;
             };
-            let place = |t: &Task| format!("{:?} {:?} {}", t.section.as_ref().map(&now), t.parent.as_ref().map(&now), t.project);
+            let place = |t: &Task| format!("{:?} {:?} {}", t.section.as_ref().map(now), t.parent.as_ref().map(now), t.project);
             let day = |t: &Task| t.due.as_ref().and_then(|d| d.at.as_ref()).map(At::date);
             for (field, a, b) in [
                 ("title", was.title.clone(), is.title.clone()),
@@ -626,7 +626,7 @@ impl Desk<'_> {
         let order = |w: &World| {
             let mut all: Vec<(String, Vec<Id>)> = Vec::new();
             for t in w.tasks.values().filter(|t| t.title.contains(MARK)) {
-                let at = format!("{:?}{:?}", t.section.as_ref().map(&now), t.parent.as_ref().map(&now));
+                let at = format!("{:?}{:?}", t.section.as_ref().map(now), t.parent.as_ref().map(now));
                 if !all.iter().any(|(a, _)| *a == at) {
                     all.push((at, w.siblings(t).iter().map(|t| now(&t.id)).collect()));
                 }

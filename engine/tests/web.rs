@@ -165,6 +165,36 @@ fn what_was_done_and_the_goals_are_read() {
     assert!(s.weeks.len() == 4 && s.weeks.is_sorted_by(|a, b| a.to < b.from));
 }
 
+/// The tasks that were just completed reached a goal when it is met with
+/// them and wasn't without them.
+#[test]
+fn a_goal_is_reached_once() {
+    let today: jiff::civil::Date = "2026-12-23".parse().unwrap();
+    let stats = |day: i64, week: i64, vacation: i64, karma_disabled: i64| {
+        web::Stats::read(&serde_json::json!({
+            "days_items": [{ "date": "2026-12-22", "total_completed": 9 }, { "date": "2026-12-23", "total_completed": day }],
+            "week_items": [{ "from": "2026-12-21", "to": "2026-12-27", "total_completed": week }],
+            "goals": { "daily_goal": 5, "weekly_goal": 25, "vacation_mode": vacation, "karma_disabled": karma_disabled },
+        }))
+    };
+    for (day, week, n, reached, nearly) in [
+        (5, 12, 1, Some(web::Goal::Day), false),
+        (6, 12, 1, None, false),
+        (6, 12, 2, Some(web::Goal::Day), false),
+        (4, 12, 1, None, true),
+        (3, 12, 1, None, false),
+        (5, 25, 1, Some(web::Goal::Week), false),
+        (8, 25, 1, Some(web::Goal::Week), false),
+    ] {
+        let s = stats(day, week, 0, 0);
+        assert_eq!((s.reached(today, n), s.nearly(today, n)), (reached, nearly), "{day} today and {week} this week, {n} of them now");
+    }
+    // Todoist doesn't measure them on holiday, or without Karma.
+    for s in [stats(5, 25, 1, 0), stats(5, 25, 0, 1), stats(4, 24, 1, 0)] {
+        assert!(s.reached(today, 1).is_none() && !s.nearly(today, 1));
+    }
+}
+
 /// What the search over OpenStreetMap answers: a street without a name is
 /// called by its address, and one place isn't shown twice.
 #[test]

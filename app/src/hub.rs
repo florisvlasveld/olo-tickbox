@@ -70,6 +70,8 @@ pub enum Told {
     Account(Option<Account>),
     /// A person's picture came.
     Face,
+    /// A window saved the settings.
+    Settings,
 }
 
 /// Why an edit wasn't made.
@@ -419,6 +421,10 @@ impl Hub {
 
     pub fn faces(&self) {
         self.tell(Told::Face);
+    }
+
+    pub fn settings(&self) {
+        self.tell(Told::Settings);
     }
 
     fn tell(&self, told: Told) {

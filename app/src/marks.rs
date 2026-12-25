@@ -11,7 +11,9 @@ use tickbox_core::{
 };
 
 use crate::{
+    motion::{Tick, swept},
     signs::P,
+    sizes::sized,
     words::{self, w},
 };
 
@@ -74,20 +76,44 @@ pub fn disc(g: &mut Painter, middle: Point<Pixels>, across: f32, c: Hsla) {
 
 /// The circle that completes a task, `across` wide: a ring and a pale
 /// fill in its priority's colour. Without a priority the ring is thinner,
-/// so that it says so without its colour too.
-pub fn check(g: &mut Painter, middle: Point<Pixels>, across: f32, p: u8, done: bool, ground: Rgba, pal: &Palette) {
+/// so that it says so without its colour too. `done` says whether it is
+/// completed, or how far that is drawn.
+pub fn check(g: &mut Painter, middle: Point<Pixels>, across: f32, p: u8, done: impl Into<Tick>, ground: Rgba, pal: &Palette) {
     let hue = priority(p, ground, pal);
+    let done: Tick = done.into();
     disc(g, middle, across, style::c(hue));
-    if done {
+    // (It fills from the ring inwards, up to the last whole pixel.)
+    let ring = whole(g, if p < 4 { 2.0 } else { 1.5 });
+    let pale = (across - 2.0 * ring) * (1.0 - done.fill);
+    if pale * g.scale_factor() >= 2.0 {
+        disc(g, middle, pale, style::c(if p < 4 { olo_theme::mix(ground, hue, 0.12) } else { ground }));
+    }
+    if done.mark > 0.0 {
         let k = across / CHECK;
         let mark = Bounds { origin: point(middle.x - px(4.5 * k), middle.y - px(3.5 * k)), size: size(px(9.0 * k), px(7.0 * k)) };
         // (Cut out of the circle: the ground's own colour, which the circle
         // stands out from in every theme.)
-        style::check_mark(g, mark, style::c(ground));
-    } else {
-        let ring = whole(g, if p < 4 { 2.0 } else { 1.5 });
-        disc(g, middle, across - 2.0 * ring, style::c(if p < 4 { olo_theme::mix(ground, hue, 0.12) } else { ground }));
+        swept(g, mark, done.mark, |g, drawn| {
+            if drawn {
+                style::check_mark(g, mark, style::c(ground));
+            }
+        });
     }
+}
+
+/// One line of a task's title, with a line through it as far as the task is
+/// completed: in its ink, and in the quiet one from there on.
+#[allow(clippy::too_many_arguments)]
+pub fn struck(g: &mut Painter, x: Pixels, cy: Pixels, said: &str, points: f32, room: Pixels, (ink, quiet): (Hsla, Hsla), done: Tick) {
+    let wide = px(style::text_width_app(said, points, &plain())).min(room);
+    let line = Bounds { origin: point(x, cy - px(points / 2.0)), size: size(wide, px(points)) };
+    swept(g, line, done.line, |g, done| {
+        let ink = if done { quiet } else { ink };
+        let at = style::label_fit(g, x, cy, style::Align::Left, said.to_owned(), points, plain(), ink, room);
+        if done {
+            style::hline(g, at.left(), at.right(), at.center().y, ink);
+        }
+    });
 }
 
 /// A check mark in the circle the pointer is on: what a click does.
@@ -96,6 +122,9 @@ pub fn check_over(g: &mut Painter, middle: Point<Pixels>, across: f32, p: u8, gr
     let mark = Bounds { origin: point(middle.x - px(4.0 * k), middle.y - px(3.0 * k)), size: size(px(8.0 * k), px(6.0 * k)) };
     style::check_mark(g, mark, style::c(priority(p, ground, pal)));
 }
+
+/// The most a project's name takes at a row's end, with its dot.
+pub const PROJECT: f32 = 201.0;
 
 /// A project's name with its dot at its end, up against `end`: the dots
 /// stand under each other. In a narrow list the dot says it alone. Gives
@@ -108,7 +137,18 @@ pub fn project_at(g: &mut Painter, end: Pixels, cy: Pixels, wide: Pixels, name: 
         return end;
     }
     let room = px((f32::from(wide) * 0.28).clamp(84.0, 180.0));
-    style::label_fit(g, end, cy, style::Align::Right, name.to_owned(), style::DETAIL_SIZE, plain(), quiet, room).left() - px(olo_kit::metrics::SPACING)
+    // (On the line of the title beside it, which is larger. Each centred on
+    // its own, they stood a pixel apart.)
+    let z = sized();
+    let cy = style::baseline_at(g, cy, z.plain()) - px(z.detail() * style::CAP_HEIGHT / 2.0);
+    style::label_fit(g, end, cy, style::Align::Right, name.to_owned(), z.detail(), plain(), quiet, room).left() - px(olo_kit::metrics::SPACING)
+}
+
+/// The middle of the capitals of text of `points` that is drawn at `cy`.
+/// Text stands on a whole device pixel, so that is up to half of one away,
+/// and a sign that is put there doesn't stand a whole one off its name.
+pub fn level(g: &Painter, cy: Pixels, points: f32) -> Pixels {
+    style::baseline_at(g, cy, points) - px(points * style::CAP_HEIGHT / 2.0)
 }
 
 pub fn dot(g: &mut Painter, middle: Point<Pixels>, c: Rgba) {
@@ -245,13 +285,16 @@ pub fn tag(g: &mut Painter, left: Pixels, cy: Pixels, across: f32, c: Rgba, grou
     crate::signs::draw(g, o, k, TAG, style::c(c), style::c(ground));
 }
 
+pub fn today_wide(said: &str) -> f32 {
+    (style::text_width_app(said, sized().plain(), &bold()) + 10.0).max(sized().grown(18.0, 1.5))
+}
+
 /// Today's number, in a pill of ink round `middle`: in the calendar and
 /// over Upcoming alike.
 pub fn today(g: &mut Painter, middle: Point<Pixels>, said: &str, p: &Palette) {
-    let wide = (style::text_width_app(said, style::PLAIN_SIZE, &bold()) + 10.0).max(18.0);
-    let r = style::snap_centred(g, middle, wide, 18.0);
+    let r = style::snap_centred(g, middle, today_wide(said), sized().grown(18.0, 1.5));
     g.paint_quad(olo_kit::fill(r, style::c(p.document_text)).corner_radii(r.size.height / 2.0));
-    style::label(g, r.center().x, middle.y, style::Align::Center, said.to_owned(), style::PLAIN_SIZE, bold(), style::c(p.document_background));
+    style::label(g, r.center().x, middle.y, style::Align::Center, said.to_owned(), sized().plain(), bold(), style::c(p.document_background));
 }
 
 /// A person's picture, or their first letter in a circle of their own
@@ -282,7 +325,7 @@ pub enum Fact {
 impl Fact {
     /// How wide it is on the second line, all of it.
     fn wide(&self) -> f32 {
-        let text = |t: &str| style::text_width_app(t, style::DETAIL_SIZE, &plain()).ceil();
+        let text = |t: &str| style::text_width_app(t, sized().detail(), &plain()).ceil();
         match self {
             Fact::Refused => 16.0 + text(&w("Todoist refused the last change")),
             Fact::Date { said, .. } if said.is_empty() => MARK - 4.0,
@@ -402,8 +445,8 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
     let quiet = selected.unwrap_or_else(|| style::secondary_text(p));
     let gap = px(APART);
     let mut x = x;
-    let say = |g: &mut Painter, x: Pixels, text: SharedString, ink: Hsla| style::label_fit(g, x, cy, style::Align::Left, text, style::DETAIL_SIZE, plain(), ink, (right - x).max(px(0.0))).right();
-    let fits = |x: Pixels, text: &str| right - x >= px(style::text_width_app(text, style::DETAIL_SIZE, &plain()).ceil());
+    let say = |g: &mut Painter, x: Pixels, text: SharedString, ink: Hsla| style::label_fit(g, x, cy, style::Align::Left, text, sized().detail(), plain(), ink, (right - x).max(px(0.0))).right();
+    let fits = |x: Pixels, text: &str| right - x >= px(style::text_width_app(text, sized().detail(), &plain()).ceil());
     for f in facts {
         if x >= right - px(8.0) {
             break;
@@ -412,7 +455,7 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
         x = match f {
             Fact::Refused => {
                 let ink = selected.unwrap_or_else(|| style::c(p.hue_text(Hue::Red)));
-                olo_kit::widgets::error_mark(g, x, style::baseline_at(g, cy, style::DETAIL_SIZE));
+                olo_kit::widgets::error_mark(g, x, style::baseline_at(g, cy, sized().detail()));
                 say(g, x + px(16.0), w("Todoist refused the last change"), ink)
             }
             Fact::Date { said, repeats, at } => {
@@ -447,7 +490,7 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
             }
             Fact::Label(name, c) => {
                 // (A name cut to a letter or two says nothing.)
-                let wide = style::text_width_app(name, style::DETAIL_SIZE, &plain()).min(48.0);
+                let wide = style::text_width_app(name, sized().detail(), &plain()).min(48.0);
                 if right - x - px(MARK) < px(wide) {
                     continue;
                 }

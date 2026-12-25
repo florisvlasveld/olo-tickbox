@@ -19,11 +19,11 @@ use tickbox_core::{
 use crate::{
     list::{self, Item, Line},
     marks::{self, Mark},
+    sizes::sized,
     win::Main,
     words::{self, w},
 };
 
-pub const ROW: f32 = 24.0;
 const CIRCLE: f32 = 14.0;
 /// The circle's left, and the title's.
 const LEFT: f32 = 20.0;
@@ -232,6 +232,15 @@ pub fn cell_left(v: &Main) -> Pixels {
     t.model.rows_bounds().left() + t.model.scroll().offset().x + if c == 0 { px(TITLE) } else { t.model.cell_bounds(&t.columns, 0, c).left() }
 }
 
+/// Where the titles begin and end in the window, and how far a subtask's
+/// stands in.
+pub fn titles(v: &Main) -> (Pixels, Pixels, f32) {
+    let t = &v.table;
+    let left = t.model.rows_bounds().left() + t.model.scroll().offset().x;
+    let wide = if t.columns.is_empty() { px(0.0) } else { t.model.cell_bounds(&t.columns, 0, 0).size.width };
+    (left + px(TITLE), left + wide - px(m::CELL_INSET), INDENT)
+}
+
 /// A click that was let go on a cell: what it opens, if anything.
 pub fn pressed(v: &mut Main, cx: &mut Cx<Main>) -> bool {
     let Some(does) = v.table.fields.get(v.table.at).and_then(|f| f.does()) else { return false };
@@ -321,9 +330,16 @@ fn signs<'a>(g: &mut Painter, c: &mut Cell, all: impl Iterator<Item = (&'a str, 
             marks::dot(g, point(x + px(3.5), cy), ink);
             px(12.0)
         };
-        x = style::label_fit(g, x + sign, cy, style::Align::Left, name.to_owned(), style::PLAIN_SIZE, marks::plain(), c.text_color, right - x - sign).right() + px(10.0);
+        x = style::label_fit(g, x + sign, cy, style::Align::Left, name.to_owned(), sized().plain(), marks::plain(), c.text_color, right - x - sign).right() + px(10.0);
     }
     c.say(said.join(", "));
+}
+
+/// A cell's words, in the person's text size.
+fn say_in(g: &mut Painter, c: &mut Cell, said: impl Into<String>, ink: olo_kit::Hsla) {
+    let (said, b) = (said.into(), c.bounds);
+    style::label_fit(g, b.left() + px(m::CELL_INSET), b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::plain(), ink, b.size.width - px(2.0 * m::CELL_INSET));
+    c.say(said);
 }
 
 fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
@@ -339,16 +355,16 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
                 marks::mark(g, if *folded { Mark::Fold } else { Mark::Unfold }, b.left() + px(5.0), b.center().y, quiet);
             }
             let ink = if *of == Heading::Overdue { style::c(p.hue_text(Hue::Red)) } else { style::c(p.document_text) };
-            let end = style::label_fit(g, b.left() + px(LEFT), b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::bold(), ink, b.size.width - px(LEFT + 24.0)).right();
+            let end = style::label_fit(g, b.left() + px(LEFT), b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::bold(), ink, b.size.width - px(LEFT + 24.0)).right();
             if *n > 0 {
-                style::label(g, end + px(6.0), b.center().y, style::Align::Left, n.to_string(), style::PLAIN_SIZE, marks::plain(), quiet);
+                style::label(g, end + px(6.0), b.center().y, style::Align::Left, n.to_string(), sized().plain(), marks::plain(), quiet);
             }
             c.say(said.clone());
             return;
         }
         Line::New(_) => {
             marks::mark(g, Mark::Plus, b.left() + px(LEFT + 2.0), b.center().y, quiet);
-            style::label_fit(g, b.left() + px(TITLE), b.center().y, style::Align::Left, w("New Task"), style::PLAIN_SIZE, marks::plain(), quiet, b.size.width - px(TITLE));
+            style::label_fit(g, b.left() + px(TITLE), b.center().y, style::Align::Left, w("New Task"), sized().plain(), marks::plain(), quiet, b.size.width - px(TITLE));
             c.say(w("New Task"));
             return;
         }
@@ -368,7 +384,7 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
         c.text_color = ink(quiet);
     }
     match field {
-        Field::Task => name(v, c, g, it, done, ground, ink(quiet), &p),
+        Field::Task => name(v, c, g, it, done, ground, (one.unwrap_or_else(|| style::c(p.document_text)), ink(quiet)), &p),
         Field::Date => {
             let Some(due) = &t.due else { return };
             let near = due.at.as_ref().map(|a| marks::near_ink(nearness(a, &v.now), &p)).filter(|_| !done);
@@ -377,26 +393,26 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
             if due.recurring {
                 // (After it, so that the dates of a column begin together.)
                 let x = b.left() + px(m::CELL_INSET);
-                let at = style::label_fit(g, x, b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), color, b.right() - px(m::CELL_INSET + 16.0) - x);
+                let at = style::label_fit(g, x, b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::plain(), color, b.right() - px(m::CELL_INSET + 16.0) - x);
                 marks::mark(g, Mark::Repeat, at.right() + px(5.0), b.center().y, color);
                 c.say(said);
             } else {
-                c.text_with(g, said, marks::plain(), color);
+                say_in(g, c, said, color);
             }
         }
         Field::Deadline => {
             let Some(d) = t.deadline else { return };
             let late = d < v.now.date() && !done;
             let color = if late { ink(style::c(p.hue_text(Hue::Red))) } else { c.text_color };
-            c.text_with(g, words::day(d, v.now.date()), marks::plain(), color);
+            say_in(g, c, words::day(d, v.now.date()), color);
         }
-        Field::Priority if t.p() < 4 => c.text(g, words::priority(t.p())),
+        Field::Priority if t.p() < 4 => say_in(g, c, words::priority(t.p()), c.text_color),
         Field::Priority => {}
         Field::Labels => signs(g, c, t.labels.iter().map(|l| (l.as_str(), v.world.label(l).map_or("charcoal", |l| l.color.as_str()))), true, ground),
         Field::Assignee | Field::AddedBy => {
             let who = if field == Field::Assignee { &t.responsible } else { &t.added_by };
             if let Some(who) = who.as_ref().and_then(|r| v.world.person(r)) {
-                c.text(g, who.name.clone());
+                say_in(g, c, who.name.clone(), c.text_color);
             }
         }
         Field::Project => {
@@ -407,25 +423,26 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
         }
         Field::Added => {
             if let Some(a) = t.added {
-                c.text(g, words::day(a.to_zoned(v.now.time_zone().clone()).date(), v.now.date()));
+                say_in(g, c, words::day(a.to_zoned(v.now.time_zone().clone()).date(), v.now.date()), c.text_color);
             }
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn name(v: &Main, c: &mut Cell, g: &mut Painter, it: &Item, done: bool, ground: Rgba, quiet: olo_kit::Hsla, p: &Palette) {
+fn name(v: &Main, c: &mut Cell, g: &mut Painter, it: &Item, done: bool, ground: Rgba, (ink, quiet): (olo_kit::Hsla, olo_kit::Hsla), p: &Palette) {
     let (t, b): (&Task, _) = (&it.row.task, c.bounds);
     let shift = px(INDENT * it.row.depth.min(5) as f32);
     let cy = b.center().y;
-    let held = v.drag.as_ref().is_some_and(|d| d.at.is_some() && d.ids.contains(&t.id));
+    let tick = v.done(t);
     let circle = point(b.left() + px(LEFT + CIRCLE / 2.0) + shift, cy);
     if it.row.folds {
         marks::mark(g, if it.row.folded { Mark::Fold } else { Mark::Unfold }, b.left() + px(5.0) + shift, cy, quiet);
     }
     let said = crate::markdown::plain(t.name());
     if !t.uncompletable() {
-        marks::check(g, circle, CIRCLE, t.p(), done, ground, p);
+        marks::check(g, circle, CIRCLE, t.p(), tick, ground, p);
+        v.cheer.drawn(&t.id, circle, || vec![v.table.model.scroll()]);
         g.agent(agent::Node {
             role: "CheckBox",
             name: Some(said.clone().into()),
@@ -441,9 +458,9 @@ fn name(v: &Main, c: &mut Cell, g: &mut Painter, it: &Item, done: bool, ground: 
         marks::mark(g, Mark::Waiting, right - px(10.0), cy, quiet);
         right -= px(16.0);
     }
-    if v.renaming.as_ref().is_none_or(|r| r.0 != t.id) {
-        let ink = if held { quiet } else { c.text_color };
-        list::title(g, t, b.left() + px(TITLE) + shift, right, cy, ink, done);
+    if v.renaming.as_ref().is_none_or(|r| r.0 != t.id) && !list::lands(v, &t.id) {
+        let ink = if list::held(v, &t.id) { quiet } else { ink };
+        list::title(g, t, b.left() + px(TITLE) + shift, right, cy, (ink, quiet), tick);
     }
     c.say(said);
 }
@@ -455,7 +472,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     let given = |f: Field| set.widths.get(f.word()).map(|w| (*w as f32).clamp(40.0, 1200.0));
     let mut columns: Vec<Column> = (fields.iter())
         .map(|f| {
-            let c = Column::new(f.name(), given(*f).unwrap_or(f.width()));
+            let c = Column::new(f.name(), given(*f).unwrap_or(sized().wide(f.width())));
             let c = if f.sort().is_some() { c } else { c.no_sort() };
             if given(*f).is_some() { c } else { c.fits_title() }
         })
@@ -463,7 +480,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     // (The task has what the others leave.)
     if given(Field::Task).is_none() {
         let others: f32 = columns.iter().skip(1).map(|c| c.width).sum();
-        columns[0].width = (wide - SCROLL_BAR - 4.0 - others).max(Field::Task.width()).floor();
+        columns[0].width = (wide - SCROLL_BAR - 4.0 - others).max(sized().wide(Field::Task.width())).floor();
     }
     columns[0].min_width = 120.0;
     let columns: Rc<[Column]> = columns.into();
@@ -493,7 +510,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     }
     let id = format!("tasks-{}", crate::win::place_word(&v.place));
     let mut rows = ColumnListView::new(cx, id, &model, columns.clone(), v.lines.len(), cell)
-        .row_height(ROW)
+        .row_height(sized().table_row())
         .row_key(key)
         .border(false)
         .keyboard(false)
@@ -534,13 +551,18 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
             _ => 0,
         };
         let left = TITLE + INDENT * depth as f32;
-        let hint = v.entry.read(cx).text().is_empty().then(|| div().absolute().inset_0().flex().flex_row().items_center().child(olo_kit::widgets::StringView::new(w("New Task")).dim(true)));
+        let hint = v
+            .entry
+            .read(cx)
+            .text()
+            .is_empty()
+            .then(|| div().absolute().inset_0().flex().flex_row().items_center().child(olo_kit::widgets::StringView::new(w("New Task")).size(sized().plain()).dim(true)));
         let field = div()
             .absolute()
             .left(px(left))
             .right(px(2.0))
             .top(px(0.0))
-            .h(px(ROW))
+            .h(px(sized().table_row()))
             .children(hint)
             .child(div().absolute().inset_0().child(&v.entry))
             .capture_key_down(cx.listener(list::name_key))
@@ -552,7 +574,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
         && let Line::Task(it) = &v.lines[i]
     {
         let left = TITLE + INDENT * it.row.depth.min(5) as f32;
-        rows = rows.over_cell(i, 0, div().relative().size_full().child(div().absolute().left(px(left)).right(px(2.0)).top(px(0.0)).h(px(ROW)).child(field)));
+        rows = rows.over_cell(i, 0, div().relative().size_full().child(div().absolute().left(px(left)).right(px(2.0)).top(px(0.0)).h(px(sized().table_row())).child(field)));
     }
     let rows = rows.into_element();
 
@@ -569,7 +591,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     let line = match &drop {
         Some(list::Drop::Slot { line, depth, .. }) => Some((list::span(v, *line).0, LEFT + INDENT * *depth as f32, 2.0)),
         Some(list::Drop::Today { line, .. }) => Some((list::span(v, *line).0, LEFT, 2.0)),
-        Some(list::Drop::Into(_, k)) => Some((list::span(v, *k).0, 1.0, ROW)),
+        Some(list::Drop::Into(_, k)) => Some((list::span(v, *k).0, 1.0, sized().table_row())),
         _ => None,
     };
     if let Some((y, x, high)) = line {

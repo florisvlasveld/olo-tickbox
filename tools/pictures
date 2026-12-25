@@ -16,6 +16,8 @@ lists() {
     begin pic1 2560x1600 --light --scale 2
     trap 'tools/desk stop pic1 > /dev/null' EXIT
     go pic1 "show:#Kitchen"; shot pic1 list "${all[@]}"
+    go pic1 text-size:13; go pic1 spacing:roomy; shot pic1 roomy "${all[@]}"
+    go pic1 default-size; go pic1 spacing:standard
     go pic1 layout:board; shot pic1 board "${all[@]}"
     go pic1 layout:table; shot pic1 table "${all[@]}"
     go pic1 layout:list

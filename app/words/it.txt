@@ -1179,6 +1179,9 @@ Conta i punti Karma
 Keep notifications and sync running when no window is open
 Mantieni attive notifiche e sincronizzazione senza finestre aperte
 
+Animations
+Animazioni
+
 Labels:
 Etichette:
 
@@ -1859,3 +1862,18 @@ other: {n} non lette
 {n} weeks in a row
 one: {n} settimana di fila
 other: {n} settimane di fila
+
+Row Spacing
+Spaziatura delle righe
+
+Compact
+Compatta
+
+Roomy
+Ampia
+
+As Calendar
+Come calendario
+
+As Table
+Come tabella

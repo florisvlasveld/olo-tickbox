@@ -80,6 +80,8 @@ fi
 cd "$TREE"
 say "cargo build ${PACKAGES[*]} ${PROFILE[*]:-} in $TREE"
 cargo build "${PACKAGES[@]}" "${PROFILE[@]}"
+# (The test desktops use the stand-in, and an old one tests the past.)
+[ ${#PROFILE[@]} -gt 0 ] || cargo build -p tickbox-core --example standin
 if [ "$TEST" = 1 ]; then
     cargo test "${PACKAGES[@]}" "${PROFILE[@]}"
 fi

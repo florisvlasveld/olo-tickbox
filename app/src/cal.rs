@@ -27,38 +27,28 @@ use crate::{
     acts::Act,
     card, list,
     marks::{self, Mark},
-    say,
+    motion, say,
+    sizes::{Sizes, sized},
     win::{Main, Spot},
     words::{self, count, w},
 };
 
-const HOUR: f32 = 48.0;
 /// The least width of the column of hours, left of the days.
 const GUTTER: f32 = 54.0;
-/// The days' names, over the columns.
-const NAMES: f32 = 30.0;
-const ROW: f32 = 18.0;
-const STEP: f32 = 20.0;
-/// What has no time, on two lines where a name needs them.
-const TALL: f32 = 32.0;
 /// How many rows what has no time takes, before “3 more”.
 const MOST: usize = 4;
 const PLAN: f32 = 220.0;
-const PLAN_ROW: f32 = 28.0;
 /// How wide the place is for the list of what to plan to fit beside it.
 pub const ROOM_FOR_PLAN: f32 = 640.0;
 /// The least width of a day: fewer show in a narrow window.
 const LEAST: f32 = 66.0;
 /// Under this the header has no room for which days show.
 const SMALL: f32 = 532.0;
-/// The least height of a week in a month: its number and a task.
-const WEEK: f32 = 44.0;
 /// A block under this has no circle: its edge has the colour.
 const SLIM: f32 = 60.0;
 const CIRCLE: f32 = 12.0;
 /// A block's corners.
 const ROUND: f32 = 3.0;
-const LINE: f32 = 14.0;
 const SNAP: i32 = 15;
 const DAY: i32 = 24 * 60;
 
@@ -170,6 +160,21 @@ pub struct State {
     placed: bool,
 }
 
+/// The least height of a week in a month: its number and a task.
+fn week_least() -> f32 {
+    sized().number() + 1.0 + step_down()
+}
+
+/// From one task without a time to the next below it.
+fn step_down() -> f32 {
+    sized().block() + 2.0
+}
+
+/// A block with two lines.
+fn tall() -> f32 {
+    sized().block() + sized().block_line()
+}
+
 impl State {
     /// Another place opens.
     pub fn leave(&mut self) {
@@ -219,19 +224,19 @@ impl State {
 
     /// Whether a month's weeks need more height than there is.
     fn tight(&self) -> bool {
-        self.month && self.high - NAMES < WEEK * self.weeks as f32
+        self.month && self.high - sized().names() < week_least() * self.weeks as f32
     }
 
     /// How many days fit of those that Display asks for: all, three or
     /// one.
     fn fitting(&self, days: usize) -> usize {
         let room = self.main() - self.gutter - SCROLL_BAR;
-        [days, 3].into_iter().find(|n| self.wide == 0.0 || *n <= days && room >= LEAST * *n as f32).unwrap_or(1)
+        [days, 3].into_iter().find(|n| self.wide == 0.0 || *n <= days && room >= sized().wide(LEAST) * *n as f32).unwrap_or(1)
     }
 
     /// From one row of what has no time to the next.
     fn lane(&self) -> f32 {
-        if self.tall { TALL + 2.0 } else { STEP }
+        if self.tall { tall() + 2.0 } else { step_down() }
     }
 
     /// Two lines for what has no time, as long as three rows of it leave
@@ -243,7 +248,7 @@ impl State {
             && self.high >= 400.0
             && self.bars.iter().any(|b| {
                 let name = crate::markdown::plain(self.items[b.item].task.name());
-                style::text_width_app(&name, style::DETAIL_SIZE, &marks::plain()) > step * b.span as f32 - 12.0 - CIRCLE - 4.0
+                style::text_width_app(&name, sized().detail(), &marks::plain()) > step * b.span as f32 - 12.0 - CIRCLE - 4.0
             });
     }
 
@@ -253,7 +258,7 @@ impl State {
 
     /// The names and what has no time.
     fn head_high(&self) -> f32 {
-        NAMES + self.lane() * (self.shown_rows() + (self.rows > MOST) as usize).max(1) as f32 + 8.0
+        sized().names() + self.lane() * (self.shown_rows() + (self.rows > MOST) as usize).max(1) as f32 + 8.0
     }
 
     fn day(&self, col: usize) -> Date {
@@ -272,22 +277,22 @@ impl State {
 
     fn bar(&self, b: &Bar) -> Bounds<Pixels> {
         let step = self.step();
-        Bounds { origin: point(px(self.gutter + step * b.col as f32 + 2.0), px(NAMES + 2.0 + self.lane() * b.row as f32)), size: size(px(step * b.span as f32 - 5.0), px(self.lane() - 2.0)) }
+        Bounds { origin: point(px(self.gutter + step * b.col as f32 + 2.0), px(sized().names() + 2.0 + self.lane() * b.row as f32)), size: size(px(step * b.span as f32 - 5.0), px(self.lane() - 2.0)) }
     }
 
     /// Within the 24 hours.
     fn slab(&self, s: &Slab) -> Bounds<Pixels> {
         let step = self.step();
         let lane = (step - 5.0) / s.lanes as f32;
-        let y = s.from as f32 / 60.0 * HOUR;
-        let high = ((s.to - s.from) as f32 / 60.0 * HOUR).max(24.0) - 1.0;
+        let y = s.from as f32 / 60.0 * sized().hour();
+        let high = ((s.to - s.from) as f32 / 60.0 * sized().hour()).max(sized().hour() / 2.0) - 1.0;
         Bounds { origin: point(px(self.gutter + step * s.col as f32 + 2.0 + lane * s.lane as f32), px(y)), size: size(px(lane - 1.0), px(high)) }
     }
 
     /// A month's week is this high, and holds so many rows.
     fn cell(&self) -> (f32, usize) {
-        let high = ((self.high - NAMES) / self.weeks.max(1) as f32).max(WEEK);
-        (high, ((high - 24.0) / STEP).floor().max(1.0) as usize)
+        let high = ((self.high - sized().names()) / self.weeks.max(1) as f32).max(week_least());
+        (high, ((high - sized().number() - 1.0) / step_down()).floor().max(1.0) as usize)
     }
 
     /// What is in a cell of the month: the tasks that show, where, and
@@ -299,8 +304,8 @@ impl State {
         let shown = if all.len() > most { most - 1 } else { all.len() };
         let (step, x, y) = (self.step(), (n % 7) as f32, (n / 7) as f32);
         let rows = all.iter().take(shown).enumerate().map(|(k, i)| {
-            let o = point(px(step * x + 3.0), px(high * y + 23.0 + STEP * k as f32));
-            (*i, Bounds { origin: o, size: size(px(step - 6.0), px(ROW)) })
+            let o = point(px(step * x + 3.0), px(high * y + sized().number() + step_down() * k as f32));
+            (*i, Bounds { origin: o, size: size(px(step - 6.0), px(sized().block())) })
         });
         (rows.collect(), all.len() - shown)
     }
@@ -475,7 +480,7 @@ fn snap(minutes: f32) -> i32 {
 
 /// The minute a height of the hours is.
 fn minute_at(v: &Main, y: Pixels) -> f32 {
-    f32::from(y - v.cal.grid.get().top() - v.cal.scroll.offset().y) / HOUR * 60.0
+    f32::from(y - v.cal.grid.get().top() - v.cal.scroll.offset().y) / sized().hour() * 60.0
 }
 
 fn hit(v: &Main, p: Point<Pixels>) -> Option<Hit> {
@@ -484,7 +489,7 @@ fn hit(v: &Main, p: Point<Pixels>) -> Option<Hit> {
         let it = &c.items[i];
         if foot && p.y > r.bottom() - px(6.0) && it.why == Why::Due {
             Hit::Item(i, Part::Foot)
-        } else if r.size.width >= px(SLIM) && matches!(it.why, Why::Due | Why::Done) && p.x < r.left() + px(CIRCLE + 9.0) && p.y < r.top() + px(ROW) {
+        } else if r.size.width >= px(SLIM) && matches!(it.why, Why::Due | Why::Done) && p.x < r.left() + px(CIRCLE + 9.0) && p.y < r.top() + px(sized().block()) {
             Hit::Item(i, Part::Circle)
         } else {
             Hit::Item(i, Part::Body)
@@ -493,7 +498,7 @@ fn hit(v: &Main, p: Point<Pixels>) -> Option<Hit> {
     if c.shows_plan() && c.side.get().contains(&p) {
         let area = c.side.get();
         let y = f32::from(p.y - area.top() - c.beside.offset().y);
-        return Some(plan_rows(c).into_iter().find(|r| y >= r.1 && y < r.1 + PLAN_ROW).and_then(|r| r.0).map_or(Hit::Beside, Hit::Plan));
+        return Some(plan_rows(c).into_iter().find(|r| y >= r.1 && y < r.1 + sized().short_row()).and_then(|r| r.0).map_or(Hit::Beside, Hit::Plan));
     }
     let head = c.head.get();
     if head.contains(&p) {
@@ -510,7 +515,7 @@ fn hit(v: &Main, p: Point<Pixels>) -> Option<Hit> {
             if let Some((i, r)) = rows.iter().find(|(_, r)| r.contains(&at)) {
                 return Some(part(*i, *r, at, false));
             }
-            let below = high * y + 23.0 + STEP * rows.len() as f32;
+            let below = high * y + sized().number() + step_down() * rows.len() as f32;
             return Some(if more > 0 && f32::from(at.y) >= below { Hit::More(n) } else { Hit::Day(c.day(n)) });
         }
         if let Some((b, r)) = c.bars.iter().filter(|b| b.row < MOST).map(|b| (b, c.bar(b))).find(|(_, r)| r.contains(&at)) {
@@ -518,7 +523,7 @@ fn hit(v: &Main, p: Point<Pixels>) -> Option<Hit> {
         }
         let col = usize::try_from(((f32::from(at.x) - c.gutter) / c.step()).floor() as i32).ok().filter(|n| *n < c.cols)?;
         let hidden = c.bars.iter().any(|b| b.row >= MOST && b.col <= col && col < b.col + b.span);
-        return Some(if hidden && f32::from(at.y) >= NAMES + c.lane() * MOST as f32 { Hit::More(col) } else { Hit::Day(c.day(col)) });
+        return Some(if hidden && f32::from(at.y) >= sized().names() + c.lane() * MOST as f32 { Hit::More(col) } else { Hit::Day(c.day(col)) });
     }
     let grid = c.grid.get();
     if !grid.contains(&p) {
@@ -751,13 +756,16 @@ fn hue(v: &Main, t: &Task, ground: Rgba, p: &Palette) -> Rgba {
     }
 }
 
-/// A task's block. `lines` says whether it can have more than one line.
-fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, lines: bool, p: &Palette) {
+/// A task's block. `lines` says whether it can have more than one line, and
+/// `within` what it scrolls in.
+#[allow(clippy::too_many_arguments)]
+fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, lines: bool, within: Option<&ScrollHandle>, p: &Palette) {
     let t = &it.task;
     let r = style::snap(g, r);
     let done = t.checked || v.lingering.contains_key(&t.id);
     let on = v.chosen.contains(&t.id) || v.chosen.is_empty() && v.on.as_ref() == Some(&t.id);
     let held = v.cal.drag.as_ref().is_some_and(|d| d.at.is_some() && d.id.as_ref() == Some(&t.id));
+    let tick = v.done(t);
     let faint = done || held || it.why == Why::Later;
     let edge = hue(v, t, p.document_background, p);
     let strength = if faint { 0.08 } else { 0.2 } + if hover { 0.08 } else { 0.0 };
@@ -776,10 +784,10 @@ fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, 
         g.paint_quad(olo_kit::fill(r, style::c([0, 0, 0, 0])).corner_radii(px(ROUND)).border_widths(line).border_color(style::c(p.control_highlight)));
     }
     let quiet = style::c(olo_theme::readable(mix(p.document_background, p.document_text, 0.62), ground, 4.5));
-    let ink = if faint { quiet } else { style::c(p.document_text) };
+    let ink = if held || it.why == Why::Later { quiet } else { style::c(p.document_text) };
     // (Half an hour has room for one line, in its middle.)
-    let one = r.size.height < px(2.0 * LINE + 4.0);
-    let cy = if one { r.center().y } else { r.top() + px(ROW / 2.0) };
+    let one = r.size.height < px(2.0 * sized().block_line() + 4.0);
+    let cy = if one { r.center().y } else { r.top() + px(sized().block() / 2.0) };
     let mut x = r.left() + px(if slim { 6.0 } else { 4.0 });
     let title = crate::markdown::plain(t.name());
     if !slim {
@@ -789,7 +797,8 @@ fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, 
             _ if t.uncompletable() => x -= px(CIRCLE + 3.0),
             _ => {
                 let middle = point(x + px(CIRCLE / 2.0), cy);
-                marks::check(g, middle, CIRCLE, t.p(), done, ground, p);
+                marks::check(g, middle, CIRCLE, t.p(), tick, ground, p);
+                v.cheer.drawn(&t.id, middle, || within.into_iter().cloned().collect());
                 g.agent(agent::Node {
                     role: "CheckBox",
                     name: Some(title.clone().into()),
@@ -806,27 +815,24 @@ fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, 
     let mut room = r.right() - px(3.0) - x;
     // (In a month's wide cell the time stands at the right.)
     let when = it.time.map(words::time);
-    if let Some(t) = when.clone().filter(|_| !lines && r.size.width >= px(116.0)) {
-        room = style::label(g, r.right() - px(5.0), cy, style::Align::Right, t, style::DETAIL_SIZE, marks::plain(), quiet).left() - px(6.0) - x;
+    if let Some(t) = when.clone().filter(|_| !lines && r.size.width >= px(sized().wide(116.0))) {
+        room = style::label(g, r.right() - px(5.0), cy, style::Align::Right, t, sized().detail(), marks::plain(), quiet).left() - px(6.0) - x;
     }
-    let most = if lines { ((f32::from(r.size.height) - 4.0) / LINE).floor().max(1.0) as usize } else { 1 };
+    let most = if lines { ((f32::from(r.size.height) - 4.0) / sized().block_line()).floor().max(1.0) as usize } else { 1 };
     let font = marks::plain();
-    let all = marks::wrapped(&title, style::DETAIL_SIZE, &font, f32::from(room), most);
-    let cut = all.last().is_some_and(|l| style::text_width_app(l, style::DETAIL_SIZE, &font) > f32::from(room));
+    let all = marks::wrapped(&title, sized().detail(), &font, f32::from(room), most);
+    let cut = all.last().is_some_and(|l| style::text_width_app(l, sized().detail(), &font) > f32::from(room));
     let mut y = cy;
     let n = all.len();
     for l in all {
-        let at = style::label_fit(g, x, y, style::Align::Left, l, style::DETAIL_SIZE, font.clone(), ink, room);
-        if done {
-            style::hline(g, at.left(), at.right(), at.center().y, ink);
-        }
-        y += px(LINE);
+        marks::struck(g, x, y, &l, sized().detail(), room, (ink, quiet), tick);
+        y += px(sized().block_line());
     }
     if cut {
         olo_kit::cut::note(g, title.clone().into(), r);
     }
     if let Some(t) = when.clone().filter(|_| lines && n < most) {
-        style::label_fit(g, x, y, style::Align::Left, t, style::DETAIL_SIZE, font, quiet, room);
+        style::label_fit(g, x, y, style::Align::Left, t, sized().detail(), font, quiet, room);
     }
     let today = v.now.date();
     let mut said = vec![words::day_in_full(it.day, today)];
@@ -860,10 +866,10 @@ fn shape(g: &mut Painter, r: Bounds<Pixels>, said: &[String], p: &Palette) {
     g.paint_quad(olo_kit::fill(r, style::c(style::selection_ground(p, p.document_background, true))).corner_radii(px(ROUND)).border_widths(line).border_color(style::c(p.control_highlight)));
     let ink = style::c(style::selection_text(p, p.document_text, true));
     let room = r.size.width - px(10.0);
-    let most = ((f32::from(r.size.height) - 4.0) / LINE).floor().max(1.0) as usize;
-    let lines = said.iter().flat_map(|s| marks::wrapped(s, style::DETAIL_SIZE, &marks::plain(), f32::from(room), most));
+    let most = ((f32::from(r.size.height) - 4.0) / sized().block_line()).floor().max(1.0) as usize;
+    let lines = said.iter().flat_map(|s| marks::wrapped(s, sized().detail(), &marks::plain(), f32::from(room), most));
     for (n, l) in lines.take(most).enumerate() {
-        style::label_fit(g, r.left() + px(6.0), r.top() + px(ROW / 2.0 + LINE * n as f32), style::Align::Left, l, style::DETAIL_SIZE, marks::plain(), ink, room);
+        style::label_fit(g, r.left() + px(6.0), r.top() + px(sized().block() / 2.0 + sized().block_line() * n as f32), style::Align::Left, l, sized().detail(), marks::plain(), ink, room);
     }
 }
 
@@ -878,10 +884,13 @@ fn beside_line(g: &Painter, b: Bounds<Pixels>, r: Bounds<Pixels>) -> Bounds<Pixe
 fn columns(v: &Main, g: &mut Painter, b: Bounds<Pixels>, p: &Palette) {
     let c = &v.cal;
     let (step, today) = (c.step(), v.now.date());
+    // (A day ends where the next one's line is, worked out the same way:
+    // by its width it may be rounded to another pixel.)
+    let at = |n: usize| b.left() + px(c.gutter + step * n as f32);
     for n in 0..c.cols {
-        let x = b.left() + px(c.gutter + step * n as f32);
+        let x = at(n);
         if c.day(n) == today && c.cols > 1 {
-            let r = Bounds { origin: point(x, b.top()), size: size(px(step), b.size.height) };
+            let r = Bounds::from_corners(point(x, b.top()), point(at(n + 1), b.bottom()));
             style::fill_rect(g, style::snap(g, r), style::c(mix(p.document_background, p.control_highlight, 0.07)));
         }
         style::vline(g, x, b.top(), b.bottom(), marks::rule(p));
@@ -893,14 +902,13 @@ fn day_name(g: &mut Painter, (x, cy): (Pixels, Pixels), name: Option<String>, d:
     let quiet = style::secondary_text(p);
     let (mut x, alone) = (x, name.is_none());
     if let Some(name) = name {
-        x = style::label(g, x, cy, style::Align::Left, name, style::PLAIN_SIZE, marks::plain(), quiet).right() + px(if d == today { 9.0 } else { 6.0 });
+        x = style::label(g, x, cy, style::Align::Left, name, sized().plain(), marks::plain(), quiet).right() + px(if d == today { 9.0 } else { 6.0 });
     }
     let said = if d.day() == 1 && alone { words::day_month(d) } else { d.day().to_string() };
     if d == today {
-        let wide = (style::text_width_app(&said, style::PLAIN_SIZE, &marks::bold()) + 10.0).max(18.0);
-        marks::today(g, point(x + px(wide / 2.0 - 4.0), cy), &said, p);
+        marks::today(g, point(x + px(marks::today_wide(&said) / 2.0 - 4.0), cy), &said, p);
     } else {
-        style::label(g, x, cy, style::Align::Left, said, style::PLAIN_SIZE, if dim { marks::plain() } else { marks::bold() }, if dim { quiet } else { style::c(p.document_text) });
+        style::label(g, x, cy, style::Align::Left, said, sized().plain(), if dim { marks::plain() } else { marks::bold() }, if dim { quiet } else { style::c(p.document_text) });
     }
 }
 
@@ -918,13 +926,13 @@ fn paint_head(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     for n in 0..c.cols {
         let d = c.day(n);
         let x = b.left() + px(c.gutter + step * n as f32 + 8.0);
-        let name = (step >= 44.0).then(|| words::weekday_short(d)).map(|name| if step >= 62.0 { name } else { name.chars().take(1).collect() });
-        day_name(g, (x, b.top() + px(NAMES / 2.0)), name, d, today, false, &p);
+        let name = (step >= sized().wide(44.0)).then(|| words::weekday_short(d)).map(|name| if step >= sized().wide(62.0) { name } else { name.chars().take(1).collect() });
+        day_name(g, (x, b.top() + px(sized().names() / 2.0)), name, d, today, false, &p);
         if c.cols == 1 && c.wide < SMALL {
             // (A small window's header has no room for the month.)
-            style::label(g, b.right() - px(SCROLL_BAR + 8.0), b.top() + px(NAMES / 2.0), style::Align::Right, words::month(d), style::PLAIN_SIZE, marks::plain(), quiet);
+            style::label(g, b.right() - px(SCROLL_BAR + 8.0), b.top() + px(sized().names() / 2.0), style::Align::Right, words::month(d), sized().plain(), marks::plain(), quiet);
         }
-        let r = Bounds { origin: point(x, b.top()), size: size(px(step - 8.0), px(NAMES)) };
+        let r = Bounds { origin: point(x, b.top()), size: size(px(step - 8.0), px(sized().names())) };
         g.agent(agent::Node { role: "Heading", name: Some(words::day_in_full(d, today).into()), bounds: r, enabled: true, ..Default::default() });
         let hidden = c.bars.iter().filter(|b| b.row >= MOST && b.col <= n && n < b.col + b.span).count();
         if hidden > 0 {
@@ -932,10 +940,10 @@ fn paint_head(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             let at = style::label_fit(
                 g,
                 x - px(2.0),
-                b.top() + px(NAMES + 2.0 + c.lane() * MOST as f32 + ROW / 2.0),
+                b.top() + px(sized().names() + 2.0 + c.lane() * MOST as f32 + sized().block() / 2.0),
                 style::Align::Left,
                 said.clone(),
-                style::DETAIL_SIZE,
+                sized().detail(),
                 marks::plain(),
                 quiet,
                 px(step - 10.0),
@@ -943,10 +951,10 @@ fn paint_head(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             g.agent(agent::Node::button(said, at));
         }
     }
-    style::label(g, b.left() + px(c.gutter - 8.0), b.top() + px(NAMES + 2.0 + ROW / 2.0), style::Align::Right, w("all day"), style::DETAIL_SIZE, marks::plain(), quiet);
+    style::label(g, b.left() + px(c.gutter - 8.0), b.top() + px(sized().names() + 2.0 + sized().block() / 2.0), style::Align::Right, w("all day"), sized().detail(), marks::plain(), quiet);
     for bar in c.bars.iter().filter(|b| b.row < MOST) {
         let r = c.bar(bar);
-        block(v, g, beside_line(g, b, r), &c.items[bar.item], hovered(v, bar.item), c.tall, &p);
+        block(v, g, beside_line(g, b, r), &c.items[bar.item], hovered(v, bar.item), c.tall, None, &p);
     }
     if let Some(Target::Day(d)) = c.drag.as_ref().filter(|d| d.at.is_some()).and_then(|d| d.to)
         && let Some(n) = c.col(d)
@@ -962,6 +970,12 @@ fn dragged(v: &Main) -> String {
     v.cal.drag.as_ref().and_then(|d| d.id.as_ref()).and_then(|id| v.task(id)).map(|t| crate::markdown::plain(t.name())).unwrap_or_default()
 }
 
+/// “8 AM” on a clock of twelve hours: the minutes say nothing.
+fn hour_name(h: i8) -> String {
+    let said = words::time(Time::constant(h, 0, 0, 0));
+    if olo_kit::clock::twenty_four_hour() { said } else { said.replacen(":00", "", 1) }
+}
+
 /// The hours' names and lines, with the days' columns.
 fn paint_grid(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     olo_kit::review::own_grid(g, b);
@@ -969,12 +983,9 @@ fn paint_grid(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     columns(v, g, b, &p);
     let (gutter, quiet) = (v.cal.gutter, style::secondary_text(&p));
     for h in 1..24 {
-        let y = b.top() + px(HOUR * h as f32);
+        let y = b.top() + px(sized().hour() * h as f32);
         style::hline(g, b.left() + px(gutter), b.right(), y, marks::rule(&p));
-        let said = words::time(Time::constant(h as i8, 0, 0, 0));
-        // (“8 AM” on a clock of twelve hours: the minutes say nothing.)
-        let said = if olo_kit::clock::twenty_four_hour() { said } else { said.replacen(":00", "", 1) };
-        style::label(g, b.left() + px(gutter - 8.0), y, style::Align::Right, said, style::DETAIL_SIZE, marks::plain(), quiet);
+        style::label(g, b.left() + px(gutter - 8.0), y, style::Align::Right, hour_name(h as i8), sized().detail(), marks::plain(), quiet);
     }
 }
 
@@ -983,7 +994,7 @@ fn paint_slabs(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     let c = &v.cal;
     for s in &c.slabs {
         let r = c.slab(s);
-        block(v, g, beside_line(g, b, r), &c.items[s.item], hovered(v, s.item), true, &p);
+        block(v, g, beside_line(g, b, r), &c.items[s.item], hovered(v, s.item), true, Some(&c.scroll), &p);
     }
     let Some((what, to)) = c.drag.as_ref().filter(|d| d.at.is_some()).and_then(|d| Some((d.what, d.to?))) else { return };
     let Target::Minute(day, at) = to else { return };
@@ -997,7 +1008,7 @@ fn paint_slabs(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     // that has no room for both, what the drag changes.)
     let (first, last) = (words::time(time_of(from)), words::time(time_of(if to >= DAY { 0 } else { to })));
     let both = say!("{} to {}", first, last);
-    let fits = style::text_width_app(&both, style::DETAIL_SIZE, &marks::plain()) <= f32::from(r.size.width) - 10.0 || r.size.height >= px(2.0 * LINE + 4.0);
+    let fits = style::text_width_app(&both, sized().detail(), &marks::plain()) <= f32::from(r.size.width) - 10.0 || r.size.height >= px(2.0 * sized().block_line() + 4.0);
     let times = match what {
         _ if fits => both,
         Doing::Move { .. } => first,
@@ -1015,8 +1026,8 @@ fn paint_names(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     let (step, quiet) = (v.cal.step(), style::secondary_text(&theme::palette()));
     for n in 0..7 {
         let name = words::weekday_short(v.cal.day(n));
-        let name = if step >= 44.0 { name } else { name.chars().take(1).collect() };
-        style::label(g, b.left() + px(step * n as f32 + 8.0), b.top() + px(NAMES / 2.0), style::Align::Left, name, style::DETAIL_SIZE, marks::plain(), quiet);
+        let name = if step >= sized().wide(44.0) { name } else { name.chars().take(1).collect() };
+        style::label(g, b.left() + px(step * n as f32 + 8.0), b.top() + px(sized().names() / 2.0), style::Align::Left, name, sized().detail(), marks::plain(), quiet);
     }
 }
 
@@ -1030,8 +1041,9 @@ fn paint_month(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     let over = c.drag.as_ref().filter(|d| d.at.is_some()).and_then(|d| d.to);
     for n in 0..c.cols * c.weeks {
         let d = c.day(n);
-        let (x, y) = (b.left() + px(step * (n % 7) as f32), b.top() + px(high * (n / 7) as f32));
-        let cell = Bounds { origin: point(x, y), size: size(px(step), px(high)) };
+        let at = |col: usize, row: usize| point(b.left() + px(step * col as f32), b.top() + px(high * row as f32));
+        let cell = Bounds::from_corners(at(n % 7, n / 7), at(n % 7 + 1, n / 7 + 1));
+        let (x, y) = (cell.left(), cell.top());
         if d == today {
             style::fill_rect(g, style::snap(g, cell), style::c(mix(p.document_background, p.control_highlight, 0.07)));
         }
@@ -1045,16 +1057,16 @@ fn paint_month(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
         if n >= 7 {
             style::hline(g, x, x + px(step), y, marks::rule(&p));
         }
-        day_name(g, (x + px(8.0), y + px(12.0)), None, d, today, d.month() != month, &p);
+        day_name(g, (x + px(8.0), y + px(sized().grown(12.0, 0.75))), None, d, today, d.month() != month, &p);
         g.agent(agent::Node { role: "Cell", name: Some(words::day_in_full(d, today).into()), bounds: cell, enabled: true, clickable: true, ..Default::default() });
         let (rows, more) = c.cell_items(n);
         for (i, r) in &rows {
-            block(v, g, beside_line(g, b, *r), &c.items[*i], hovered(v, *i), false, &p);
+            block(v, g, beside_line(g, b, *r), &c.items[*i], hovered(v, *i), false, Some(&c.month_scroll), &p);
         }
         if more > 0 {
             let said = say!("{} more", more);
-            let cy = y + px(23.0 + STEP * rows.len() as f32 + ROW / 2.0);
-            let at = style::label_fit(g, x + px(8.0), cy, style::Align::Left, said.clone(), style::DETAIL_SIZE, marks::plain(), quiet, px(step - 12.0));
+            let cy = y + px(sized().number() + step_down() * rows.len() as f32 + sized().block() / 2.0);
+            let at = style::label_fit(g, x + px(8.0), cy, style::Align::Left, said.clone(), sized().detail(), marks::plain(), quiet, px(step - 12.0));
             g.agent(agent::Node::button(said, at));
         }
     }
@@ -1069,10 +1081,10 @@ fn plan_rows(c: &State) -> Vec<(Option<usize>, f32)> {
             continue;
         }
         out.push((None, y));
-        y += PLAN_ROW;
+        y += sized().short_row();
         for _ in group {
             out.push((Some(n), y));
-            y += PLAN_ROW;
+            y += sized().short_row();
             n += 1;
         }
         y += 8.0;
@@ -1088,12 +1100,12 @@ fn paint_plan(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
     let all: Vec<&Arc<Task>> = c.late.iter().chain(&c.bare).collect();
     let mut headings = [(&c.late, w("Overdue")), (&c.bare, w("No Date"))].into_iter().filter(|h| !h.0.is_empty());
     for (n, y) in plan_rows(c) {
-        let r = Bounds { origin: point(b.left(), b.top() + px(y)), size: size(b.size.width, px(PLAN_ROW)) };
+        let r = Bounds { origin: point(b.left(), b.top() + px(y)), size: size(b.size.width, px(sized().short_row())) };
         let cy = r.center().y;
         let Some(n) = n else {
             let Some((of, name)) = headings.next() else { continue };
-            let at = style::label(g, r.left() + px(m::STACK), cy, style::Align::Left, name.clone(), style::PLAIN_SIZE, marks::bold(), style::c(p.document_text));
-            style::label(g, at.right() + px(6.0), cy, style::Align::Left, of.len().to_string(), style::PLAIN_SIZE, marks::plain(), quiet);
+            let at = style::label(g, r.left() + px(m::STACK), cy, style::Align::Left, name.clone(), sized().plain(), marks::bold(), style::c(p.document_text));
+            style::label(g, at.right() + px(6.0), cy, style::Align::Left, of.len().to_string(), sized().plain(), marks::plain(), quiet);
             g.agent(agent::Node { role: "Heading", name: Some(name), bounds: at, enabled: true, ..Default::default() });
             continue;
         };
@@ -1106,13 +1118,15 @@ fn paint_plan(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
         }
         let ink = one.unwrap_or_else(|| style::c(p.document_text));
         let x = r.left() + px(m::STACK);
-        let done = v.lingering.contains_key(&t.id);
         if !t.uncompletable() {
-            marks::check(g, point(x + px(CIRCLE / 2.0), cy), CIRCLE, t.p(), done, ground, &p);
+            let tick = v.done(t);
+            let middle = point(x + px(CIRCLE / 2.0), cy);
+            marks::check(g, middle, CIRCLE, t.p(), tick, ground, &p);
+            v.cheer.drawn(&t.id, middle, || vec![c.beside.clone()]);
         }
         let from = x + px(CIRCLE + 6.0);
         let name = crate::markdown::plain(t.name());
-        style::label_fit(g, from, cy, style::Align::Left, name.clone(), style::PLAIN_SIZE, marks::plain(), ink, r.right() - px(m::STACK) - from);
+        style::label_fit(g, from, cy, style::Align::Left, name.clone(), sized().plain(), marks::plain(), ink, r.right() - px(m::STACK) - from);
         g.agent(agent::Node { role: "ListItem", name: Some(name.into()), bounds: r, enabled: true, clickable: true, selected: Some(on), ..Default::default() });
     }
 }
@@ -1126,14 +1140,28 @@ fn drawn(v: &Main) -> u64 {
         _ => -1,
     };
     let drag = c.drag.as_ref().filter(|d| d.at.is_some()).map(|d| (d.id.clone(), format!("{:?}", d.to)));
-    let lingering: Vec<&Id> = v.lingering.keys().collect();
-    style::key((c.digest, hover, &v.on, &v.chosen, v.focused, drag, lingering.len(), (c.wide.to_bits(), c.high.to_bits(), c.plan)))
+    let ticks: Vec<u32> = v.ticked.values().map(|s| motion::progress(*s, motion::TICK).to_bits()).collect();
+    style::key((c.digest, hover, &v.on, &v.chosen, v.focused, drag, (v.lingering.len(), ticks), (c.wide.to_bits(), c.high.to_bits(), c.plan)))
+}
+
+/// The hours have another height: those in the middle stay there.
+pub fn refit(v: &mut Main, was: Sizes, cx: &mut Cx<Main>) {
+    lay(v);
+    let c = &v.cal;
+    if c.month || !c.placed {
+        return;
+    }
+    let half = f32::from(c.grid.get().size.height) / 2.0;
+    let middle = (half - f32::from(c.scroll.offset().y)) / was.hour();
+    c.scroll.set_offset_once_laid_out(cx, point(px(0.0), px((half - middle * sized().hour()).min(0.0))));
 }
 
 /// The room there is, before anything is drawn: the header says which days
 /// show, and fewer do in a narrow window.
 pub fn fit(v: &mut Main, wide: f32, high: f32) {
-    let gutter = (style::text_width_app(&w("all day"), style::DETAIL_SIZE, &marks::plain()).ceil() + 16.0).max(GUTTER);
+    // (22:00 and 10 PM are the widest hours.)
+    let words = [w("all day"), hour_name(22).into()];
+    let gutter = words.iter().map(|w| style::text_width_app(w, sized().detail(), &marks::plain()).ceil() + 16.0).fold(GUTTER, f32::max);
     if (v.cal.wide, v.cal.high, v.cal.gutter) == (wide, high, gutter) {
         return;
     }
@@ -1154,14 +1182,14 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
     if !c.month && !c.placed {
         // (It begins an hour before now, or before eight on other days.)
         let hour = if c.col(v.now.date()).is_some() { (v.now.hour() as f32 - 1.0).min(16.0) } else { 7.0 };
-        c.scroll.set_offset_once_laid_out(cx, point(px(0.0), px((8.0 - HOUR * hour).min(0.0))));
+        c.scroll.set_offset_once_laid_out(cx, point(px(0.0), px((8.0 - sized().hour() * hour).min(0.0))));
         v.cal.placed = true;
     }
     let c = &v.cal;
     if c.tight() && !c.placed {
         // (The week of today is in view, with the one before it.)
         let row = c.col(v.now.date()).map_or(0, |n| n / 7).saturating_sub(1);
-        c.month_scroll.set_offset_once_laid_out(cx, point(px(0.0), px(-WEEK * row as f32)));
+        c.month_scroll.set_offset_once_laid_out(cx, point(px(0.0), px(-week_least() * row as f32)));
         v.cal.placed = true;
     }
     let (head, grid, side) = (v.cal.head.clone(), v.cal.grid.clone(), v.cal.side.clone());
@@ -1172,15 +1200,15 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         grid.set(Bounds::default());
         let (cell, most) = v.cal.cell();
         let days = olo_kit::view_canvas::<Main>(paint_month).key_by::<Main>(drawn).size_full();
-        let long = if v.cal.tight() { cell * v.cal.weeks as f32 } else { (high - NAMES).floor() };
+        let long = if v.cal.tight() { cell * v.cal.weeks as f32 } else { (high - sized().names()).floor() };
         let mut all = div().relative().w_full().h(px(long)).child(days);
         if let Some(Spot::Slot(d, None)) = v.adding.as_ref().map(|a| a.at.clone())
             && let Some(n) = v.cal.col(d)
         {
             let row = v.cal.cell_items(n).0.len().min(most.saturating_sub(1));
-            all = all.children(entry(v, step * (n % 7) as f32 + 2.0, cell * (n / 7) as f32 + 20.0 + STEP * row as f32, 28.0, main, cx));
+            all = all.children(entry(v, step * (n % 7) as f32 + 2.0, cell * (n / 7) as f32 + sized().number() - 3.0 + step_down() * row as f32, 28.0, main, cx));
         }
-        let names = olo_kit::view_canvas::<Main>(paint_names).key_by::<Main>(|v| style::key((v.cal.first.to_string(), v.cal.step().to_bits()))).w_full().h(px(NAMES)).flex_shrink_0();
+        let names = olo_kit::view_canvas::<Main>(paint_names).key_by::<Main>(|v| style::key((v.cal.first.to_string(), v.cal.step().to_bits()))).w_full().h(px(sized().names())).flex_shrink_0();
         let weeks = ScrollView::new(&v.cal.month_scroll).border(false).auto_hide(true).background(theme::palette().document_background).child(all);
         body = body.child(names).child(div().relative().w_full().flex_1().min_h_0().child(weeks).child(seen(head)));
     } else {
@@ -1197,7 +1225,7 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
                 let Some(col) = at else { return };
                 let ink = style::c(theme::palette().document_text);
                 let z = crate::hub::now();
-                let y = style::snap_coord(g, b.top() + px((z.hour() as f32 * 60.0 + z.minute() as f32) / 60.0 * HOUR));
+                let y = style::snap_coord(g, b.top() + px((z.hour() as f32 * 60.0 + z.minute() as f32) / 60.0 * sized().hour()));
                 let x = b.left() + px(gutter + step * col as f32);
                 if dot {
                     marks::disc(g, point(x, y), 7.0, ink);
@@ -1212,17 +1240,17 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             .absolute()
             .inset_0()
         };
-        let mut inner = div().relative().w_full().h(px(24.0 * HOUR)).child(grid_lines).child(now(false)).child(slabs).child(now(true));
+        let mut inner = div().relative().w_full().h(px(24.0 * sized().hour())).child(grid_lines).child(now(false)).child(slabs).child(now(true));
         match v.adding.as_ref().map(|a| a.at.clone()) {
             Some(Spot::Slot(d, Some((from, long)))) => {
                 if let Some(n) = v.cal.col(d) {
-                    let tall = (long as f32 / 60.0 * HOUR - 1.0).max(28.0);
-                    inner = inner.children(entry(v, gutter + step * n as f32 + 2.0, from as f32 / 60.0 * HOUR, tall, main - SCROLL_BAR, cx));
+                    let tall = (long as f32 / 60.0 * sized().hour() - 1.0).max(28.0);
+                    inner = inner.children(entry(v, gutter + step * n as f32 + 2.0, from as f32 / 60.0 * sized().hour(), tall, main - SCROLL_BAR, cx));
                 }
             }
             Some(Spot::Slot(d, None)) => {
                 if let Some(n) = v.cal.col(d) {
-                    top = top.children(entry(v, gutter + step * n as f32 + 2.0, NAMES - 2.0 + v.cal.lane() * v.cal.fresh as f32, 28.0, main - SCROLL_BAR, cx));
+                    top = top.children(entry(v, gutter + step * n as f32 + 2.0, sized().names() - 2.0 + v.cal.lane() * v.cal.fresh as f32, 28.0, main - SCROLL_BAR, cx));
                 }
             }
             _ => {}
@@ -1260,10 +1288,10 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         .child(body);
     if v.cal.shows_plan() {
         let p = theme::palette();
-        let long = plan_rows(&v.cal).last().map_or(0.0, |r| r.1 + PLAN_ROW + 8.0);
+        let long = plan_rows(&v.cal).last().map_or(0.0, |r| r.1 + sized().short_row() + 8.0);
         let edge = canvas(|g, b| style::vline(g, b.left(), b.top(), b.bottom(), marks::line(&theme::palette()))).paint_key(8).absolute().inset_0();
         let list: Element = if long == 0.0 {
-            div().p(px(m::WINDOW_INSET)).child(olo_kit::widgets::StringView::new(w("Every task has a date.")).dim(true).wrap(true)).into_element()
+            div().p(px(m::WINDOW_INSET)).child(olo_kit::widgets::StringView::new(w("Every task has a date.")).size(sized().plain()).dim(true).wrap(true)).into_element()
         } else {
             let rows = olo_kit::view_canvas::<Main>(paint_plan).key_by::<Main>(drawn).absolute().inset_0();
             let scroll = v.cal.beside.clone();
@@ -1298,7 +1326,8 @@ fn entry(v: &mut Main, x: f32, y: f32, high: f32, room: f32, cx: &mut Cx<Main>) 
     .paint_key(9)
     .absolute()
     .inset_0();
-    let hint = v.entry.read(cx).text().is_empty().then(|| div().absolute().inset_0().flex().flex_row().items_center().child(olo_kit::widgets::StringView::new(w("New Task")).dim(true)));
+    let hint =
+        v.entry.read(cx).text().is_empty().then(|| div().absolute().inset_0().flex().flex_row().items_center().child(olo_kit::widgets::StringView::new(w("New Task")).size(sized().plain()).dim(true)));
     let field = div()
         .absolute()
         .left(px(6.0))

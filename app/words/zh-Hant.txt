@@ -1179,6 +1179,9 @@ Keep Karma points
 Keep notifications and sync running when no window is open
 沒有開啟視窗時仍保持通知和同步
 
+Animations
+動畫
+
 Labels:
 標籤：
 
@@ -1829,3 +1832,18 @@ other: {n} 則未讀
 
 {n} weeks in a row
 other: 連續 {n} 週
+
+Row Spacing
+行距
+
+Compact
+緊湊
+
+Roomy
+寬鬆
+
+As Calendar
+以行事曆顯示
+
+As Table
+以表格顯示

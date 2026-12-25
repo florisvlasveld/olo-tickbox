@@ -71,6 +71,8 @@ struct State {
     files: HashMap<String, (String, Vec<u8>)>,
     /// The activity log, oldest first.
     events: Vec<Value>,
+    /// Turns of repeating tasks that were completed: the project, and when.
+    turns: Vec<(String, Timestamp)>,
     goals: serde_json::Map<String, Value>,
     templates: Vec<Value>,
     emails: BTreeMap<String, String>,
@@ -821,8 +823,17 @@ impl State {
             "item_complete" => self.complete(&id).map(|_| None),
             "item_close" | "item_update_date_complete" => {
                 let t = self.get("items", &id).cloned().ok_or_else(|| refusal("ITEM_NOT_FOUND", 22, 404, "Task not found"))?;
+                let turn = (text(&t, "project_id").to_owned(), self.now().timestamp());
                 if let Some(d) = given("due").filter(|d| !d.is_null()) {
                     let due = self.due(&d)?;
+                    // (An undo sends the date from before.)
+                    if number(args, "is_forward") == Some(0) {
+                        if let Some(n) = self.turns.iter().rposition(|t| t.0 == turn.0) {
+                            self.turns.remove(n);
+                        }
+                    } else {
+                        self.turns.push(turn);
+                    }
                     self.change("items", &id, |t| t["due"] = due)?;
                     return Ok(None);
                 }
@@ -841,6 +852,7 @@ impl State {
                     Some(n) => {
                         let time = text(&t["due"], "date").get(10..).unwrap_or("").to_owned();
                         self.change("items", &id, |t| t["due"]["date"] = json!(format!("{n}{time}")))?;
+                        self.turns.push(turn);
                     }
                     None => self.complete(&id)?,
                 }

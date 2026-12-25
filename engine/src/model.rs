@@ -1061,6 +1061,8 @@ pub struct User {
     pub start_page: String,
     pub image: Option<String>,
     pub status: Option<Status>,
+    /// Todoist celebrates a goal that is reached, and measures them.
+    pub celebrates: bool,
 }
 
 impl Default for User {
@@ -1079,6 +1081,7 @@ impl Default for User {
             start_page: "today".into(),
             image: None,
             status: None,
+            celebrates: false,
         }
     }
 }
@@ -1100,6 +1103,7 @@ impl User {
             start_page: owned(v, "start_page").unwrap_or_else(|| "today".into()),
             image: owned(v, "image_id"),
             status: v.get("status").and_then(Status::read),
+            celebrates: yes(v, "is_celebrations_enabled") && !yes(&v["features"], "karma_disabled"),
         })
     }
 }

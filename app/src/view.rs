@@ -4,7 +4,7 @@
 
 use olo_kit::{
     Bounds, ClickEvent, Cx, Element, InteractiveElement as _, IntoElement as _, KeyDownEvent, MenuBar, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, SharedString,
-    Styled as _, View as _, WindowCx, canvas, div, metrics as m, point, px, size, style, theme,
+    Styled as _, View as _, WindowCx, canvas, div, metrics as m, point, px, style, theme,
     widgets::{ArrowButton, Button, Control, ControlState, EmptyState, Panes, StringView, button_width, control, side_divider_within},
 };
 use tickbox_core::places::{Heading, Place};
@@ -16,6 +16,7 @@ use crate::{
     marks::{self, Mark},
     panel::Sign,
     say, side,
+    sizes::sized,
     win::{HEADER, Main, Msg, place_name},
     words::{self, count, w},
 };
@@ -135,6 +136,7 @@ pub fn body(v: &mut Main, cx: &mut Cx<Main>) -> Element {
     if had != v.focused {
         v.hover = None;
     }
+    v.go_on(cx);
     let foot = state_line(v);
     let low = high + olo_kit::menu::BAR_HEIGHT < LOW;
     let main = if !v.loaded {
@@ -193,10 +195,12 @@ pub fn body(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             .on_mouse_up(MouseButton::Left, cx.listener(let_go))
             .on_mouse_up_out(MouseButton::Left, cx.listener(let_go))
             .children(list::ghost(v, origin))
-            .children(side::ghost(v, origin));
+            .children(side::ghost(v, origin))
+            .children(crate::cheer::sparks(v, origin));
         if v.card.is_some() {
             all = all.child(card::over(v, wide, high, cx));
         }
+        all = all.children(card::after(v));
         all.into_element()
     };
     // (The menus last: they are checked as things show now.)
@@ -331,32 +335,44 @@ fn column(v: &mut Main, wide: f32, high: f32, low: bool, foot: &Option<Foot>, cx
 fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> Element {
     let place = v.place.clone();
     let name = place_name(v, &place);
-    let quiet = said.unwrap_or_else(|| quiet_words(v));
+    let cheer = v.cheer.says();
+    let glad = cheer.is_some();
+    let quiet = cheer.clone().map(String::from).or(said).unwrap_or_else(|| quiet_words(v));
     let sign = match &place {
         Place::Project(id) => v.shown().projects.get(id).map_or(Sign::None, |p| Sign::of(p)),
         Place::Label(n) => Sign::Label(v.shown().label(n).map_or_else(|| "charcoal".into(), |l| l.color.clone())),
         Place::Filter(id) => v.shown().filters.get(id).map_or(Sign::None, |f| Sign::Funnel(f.color.clone())),
         p => Sign::Icon(place_icon(p)),
     };
-    let key = style::key((&name, &quiet, format!("{sign:?}")));
+    let key = style::key((&name, &quiet, glad, format!("{sign:?}")));
     let title = canvas(move |g, b| {
         let p = theme::palette();
         olo_kit::review::own_grid(g, b);
-        let mark = Bounds { origin: point(b.left() + px(1.0), b.center().y - px(8.0)), size: size(px(16.0), px(16.0)) };
+        let mark = style::snap_centred(g, point(b.left() + px(9.0), marks::level(g, b.center().y, sized().lead() + 4.0)), 16.0, 16.0);
         match &sign {
             Sign::Project(None, c) => marks::big_dot(g, mark, marks::colour(c, p.panel_background), &p),
             s => s.paint(g, mark.left(), mark.center().y, p.panel_background),
         }
-        let base = style::baseline_at(g, b.center().y, style::LEAD_SIZE + 4.0);
+        let base = style::baseline_at(g, b.center().y, sized().lead() + 4.0);
         // (In line with the rows' titles below it.)
         let from = b.left() + px(marks::TEXT_X - m::WINDOW_INSET);
         let room = b.right() - from;
-        let at = style::label_on_baseline_fit(g, from, base, style::Align::Left, name.clone(), style::LEAD_SIZE + 4.0, marks::bold(), style::c(p.panel_text), room);
+        let at = style::label_on_baseline_fit(g, from, base, style::Align::Left, name.clone(), sized().lead() + 4.0, marks::bold(), style::c(p.panel_text), room);
         olo_kit::cut::note(g, name.clone(), at);
         g.agent(olo_kit::agent::Node { role: "Heading", name: Some(name.clone()), bounds: at, enabled: true, ..Default::default() });
         let x = at.right() + px(m::STACK);
         if !quiet.is_empty() && b.right() - x > px(40.0) {
-            let at = style::label_on_baseline_fit(g, x, base, style::Align::Left, quiet.clone(), style::PLAIN_SIZE, marks::plain(), style::secondary_text(&p), b.right() - x);
+            let at = style::label_on_baseline_fit(
+                g,
+                x,
+                base,
+                style::Align::Left,
+                quiet.clone(),
+                sized().plain(),
+                marks::plain(),
+                if glad { style::c(p.panel_text) } else { style::secondary_text(&p) },
+                b.right() - x,
+            );
             g.agent(olo_kit::agent::Node::label(quiet.clone(), at));
         }
     })
@@ -370,7 +386,7 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
     }
     if v.place_is_search() {
         let mark = canvas(|g, b| _ = olo_kit::icons::paint(g, b, "query")).paint_key(1).w(px(16.0)).h(px(16.0)).flex_shrink_0();
-        row = row.child(mark).child(div().flex_1().min_w_0().ml(px(m::TIGHT)).h(px(m::CONTROL_HEIGHT)).child(&v.search));
+        row = row.child(mark).child(div().flex_1().min_w_0().ml(px(m::TIGHT)).h(px(m::CONTROL_HEIGHT)).child(&v.search)).children(cheer.map(StringView::new));
     } else {
         row = row.child(title.flex_1().min_w_0().h_full());
     }

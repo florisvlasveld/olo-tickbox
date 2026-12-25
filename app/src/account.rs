@@ -42,6 +42,7 @@ pub enum Msg {
     Told(Told),
     ReadOnly(bool),
     Background(bool),
+    Animations(bool),
     Notify(usize),
     Page(usize),
     Week(usize),
@@ -160,7 +161,7 @@ impl View for Account {
         let u = self.book.shown.user.clone();
         match message {
             Msg::Told(Told::Book(b)) => self.book = b,
-            Msg::Told(Told::Face) => {}
+            Msg::Told(Told::Face | Told::Settings) => {}
             Msg::Told(Told::Sync(s, r)) => (self.sync, self.running) = (s, r),
             Msg::Told(Told::Account(a)) => {
                 if a.is_none() {
@@ -172,6 +173,10 @@ impl View for Account {
             Msg::Background(on) => {
                 self.settings.background = on;
                 self.to.send(Say::Command(format!("background:{}", if on { "on" } else { "off" })));
+            }
+            Msg::Animations(on) => {
+                self.settings.animations = on;
+                self.to.send(Say::Command(format!("animations:{}", if on { "on" } else { "off" })));
             }
             Msg::Notify(i) => {
                 if let Some((word, _, on)) = self.settings.told().get(i) {
@@ -257,7 +262,8 @@ impl View for Account {
                     .width(room)
                     .enabled(self.settings.background)
                     .on_change(cx.msg_with(|i: &usize| Msg::Notify(*i))),
-            );
+            )
+            .child(CheckBox::new(w("Animations"), self.settings.animations).on_toggle(cx.msg_with(|on: &bool| Msg::Animations(*on))));
         let pages = self.pages();
         let page = pages.iter().position(|p| p.0 == u.start_page).unwrap_or(1);
         let day = |d: i8| (d.clamp(1, 7) - 1) as usize;

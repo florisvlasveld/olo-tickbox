@@ -28,6 +28,11 @@ These hold for every window.
 9. **Quick Add has its own entry in the Applications menu**, so the palette
    finds it.
 10. **Deleting asks first**, every time.
+11. **Text size and row spacing are two choices**, in the View menu. They hold
+    for the tasks and the sidebar in every view, and what Tickbox comes with
+    is Olo's own text size.
+12. **What a person does moves, briefly**, and nothing else does. "What moves"
+    in section 2 says where, and one check box turns it all off.
 
 ## 2. The main window
 
@@ -51,7 +56,101 @@ over both. The size the window opens at is 900 × 560 points.
 
 Insets, gaps and buttons are `metrics::WINDOW_INSET`, `STACK`, `SPACING` and
 `CONTROL_HEIGHT`. Titles are `PLAIN_SIZE`, the second line `DETAIL_SIZE`, the
-place's name `LEAD_SIZE` and 4 more, as in To-Do.
+place's name `LEAD_SIZE` and 4 more, as in To-Do. The rows and the text are
+these sizes until the person chooses others.
+
+### Text size and row spacing
+
+![Text of 13 points with roomy rows](pictures/roomy.png)
+
+View ▸ Bigger Text, Smaller Text and Default Text Size (⌘+, ⌘− and ⌘0, as in
+Olo's other apps) set the titles from 11 to 16 points. The second line, the
+counts and an open task's title keep their distance from it. View ▸ Row
+Spacing is Compact, Standard or Roomy.
+
+They are two choices because they answer two wishes. Someone who reads better
+at 14 points may still want many tasks on the screen, and someone who wants
+air between the tasks may like the text as it is.
+
+| | 11, Compact | 12, Standard | 13, Roomy | 16, Roomy |
+| --- | --- | --- | --- | --- |
+| Row with one line | 26 | 32 | 42 | 46 |
+| Row with two lines | 36 | 44 | 56 | 65 |
+| Sidebar and table row | 20 | 24 | 30 | 34 |
+| An hour in the calendar | 42 | 48 | 58 | 64 |
+
+- A row grows with its text, so lines never touch, whatever the spacing.
+- The spacing changes the room around a task. The two lines of one task stay
+  close together, so they still read as one.
+- Circles, signs and icons keep their size. They stand level with the
+  capitals beside them.
+- What a person looks at stays where it is: the chosen row if it is in view,
+  else the row at the top. A line that is being typed goes on with its caret.
+- Both hold at once in every window of Tickbox on this computer. They aren't
+  sent to Todoist, which has nothing to keep them in.
+- Menus, buttons, dialogs, panels and Quick Add keep Olo's size. The kit sets
+  it, and a dialog that grew would no longer fit a small screen.
+
+### What moves
+
+A movement shows what just happened or where something went. It takes a fifth
+of a second and starts fast. Only the sparks of a goal take longer.
+
+- **A task that is completed.** Its colour fills the circle from the ring
+  inwards, the tick is drawn from left to right, and the line goes through the
+  title. The row stays for two seconds as before, and then folds away.
+- **Rows that make room.** A new task, a new date, Undo, a deleted task and a
+  folded section open or close the list at that place. Rows that come are
+  uncovered from their top, rows that go are covered from their foot and fade,
+  and the others move over by as much. So no row lies over another. A line that
+  was typed stays where it is and is the task.
+- **A task that is dropped** goes from the pointer to its place. The place is
+  empty until it is there, so nobody sees it twice. One that goes nowhere
+  returns to where it was. Several at once, or one whose place is out of view,
+  fade where they were let go.
+- **"Here it is."** A task made in Quick Add, one that is opened from a reminder
+  or a link and closed again, and one that is reached from its project's name
+  are chosen, brought into view and lit for a moment, as Olo lights a setting
+  that was found in its palette.
+- **A task that is opened.** Its card comes up 8 points to its place while the
+  list behind it gets dim. That is half of the smallest thing in it to press, so
+  a click on where that was at first still finds it. The card is solid from the
+  first moment: seen through it, the list's words would lie over its own. When
+  it is closed, the card is gone at once and the list gets light again. From one
+  task to the next the card stays where it is.
+- **A goal that is reached.** Sparks in six colours fly from the circle of the
+  task that did it, for less than a second, and the header says “You reached
+  today's goal” for six seconds in the place of its count. The week's goal has
+  more sparks and its own words.
+
+The goals:
+
+- Todoist counts, on every device, so Tickbox asks it for the count when a task
+  that was completed here has reached it. The answer is about that task if it
+  comes within 15 seconds. Later, offline for instance, nobody celebrates.
+- Todoist's own setting “Goal celebrations” says whether there is anything to
+  celebrate, and so do Karma and a holiday. When it is off, nothing is asked.
+- Each goal is celebrated once a day, also when a task comes back and is
+  completed again.
+- The words come without the sparks when nothing moves, when the circle is out of
+  view or when a task is open.
+
+The rules:
+
+- Nobody waits. A click, a key or an agent finds the rows as they are at that
+  moment, and Todoist gets the change at once. A row on its way out can't be
+  clicked, and agents aren't told of it.
+- Only what is done in that window moves there. What the sync brings and what
+  another window changes is there at once.
+- When a list changes in more than six places, as it does when it is sorted, it
+  is there at once.
+- Nothing moves when a place opens, under the pointer or in the counts of the
+  sidebar, and nothing is drawn once a movement is over.
+- In the table and the calendar the rows and blocks stay where they are. The
+  circle, the line through the title, an open task and the sparks move as
+  everywhere.
+- Tasks ▸ Account… ▸ Animations turns all of it off, in every window. The
+  setting stays on this computer.
 
 ### Sidebar
 
@@ -375,6 +474,7 @@ Template… and Export as CSV… are in the project's menu.
 - Keep reminders and sync running when no window is open.
 - Notifications for: reminders, comments, assignments, completed tasks,
   invitations.
+- Animations ("What moves" in section 2).
 - The last sync and its result, with Sync Now.
 - Sign Out….
 
@@ -485,7 +585,9 @@ no key show none.
   Labels ⌘4, Completed ⌘5, Go To… ⌘O, Archived Projects, Productivity,
   Activity, Notifications
 - **View**: As List ⌘L, As Board ⌘B, As Calendar, As Table, Display…,
-  Show Completed, Fold All, Edit Project…, Share…, Show Sidebar ⌘S
+  Show Completed, Fold All, Edit Project…, Share…, Bigger Text ⌘+, Smaller
+  Text ⌘−, Default Text Size ⌘0, Row Spacing ▸ (Compact, Standard, Roomy),
+  Show Sidebar ⌥⌘S
 
 There is no Zoom in View, because the window's tab has it.
 

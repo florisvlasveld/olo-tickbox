@@ -55,6 +55,9 @@ programs of Olo's release (`TSESSION_PROFILE=release` takes them from the
 checkout's `target/release`). Nothing is published when one fails. The layout is
 checked by hand before a release.
 
+The test desktops don't repeat a held key. On a busy computer a key is let go
+late, and "the" was typed as "tthe".
+
 Run `tools/app-test --jobs 8` a few times before a release. On a busy computer
 things happen in another order. Two faults of Tickbox showed only there: a
 snooze that was lost, and a token said to be refused that wasn't.
@@ -66,6 +69,11 @@ snooze that was lost, and a token said to be refused that wasn't.
   lines, under "menus".
 - What the card has in common with the list under it, while a card is open.
   The two are layers, and the lint reads them as one.
+
+`--text 11..16` and `--spacing compact|standard|roomy` open every window in
+those sizes. After a change to a row, run the lint for the two ends, 11 with
+Compact and 16 with Roomy, and compare a picture of the usual sizes with the
+release before.
 
 An entry in `THEN` gets commands after its window opened, such as
 `layout:calendar`. With `--language de --check-words` the lint runs in German
@@ -157,13 +165,92 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - A small window uses `panel::bare_form`, which has no ground of its own, and
   opens with `panel::small`, so that it fits its content.
 
+## Text size and spacing
+
+`app/src/sizes.rs` has the person's two choices and every measure that follows
+from them. Whoever draws a task, the sidebar or a day asks `sized()` for the
+text's size and a row's height, and never writes `PLAIN_SIZE` or a number.
+
+- A height goes through `line()` if a sign of 16 or 18 points stands in its
+  middle. `line()` gives even numbers. In an odd row the sign is half a point
+  off, which shows at 1×.
+- Text stands on a whole device pixel, and a sign centred on the row can be
+  one off its name at 1.25× or 1.75×. `marks::level` gives the middle of the
+  capitals as they are drawn.
+- Smaller text beside a title goes on the title's baseline. Centred on its
+  own it can be a pixel higher.
+- `TextField::font_size` works only when a field is made. `win.rs` makes the
+  open fields again (`again`) and gives them their text, selection and focus.
+- A list that is drawn again in another size goes through `sizes::stays`, which
+  keeps the row that is looked at in its place.
+
+All windows share one copy of the settings (`Settings::shared`), and
+`Told::Settings` tells them of a change. Each window had its own, and saving
+wrote the whole of it, so a window that had been open longer could put an old
+choice back.
+
+## What moves
+
+`app/src/motion.rs` has it, and `docs/UX.md` says what moves and what doesn't.
+
+- A list is laid out as it will stand, and `Slide` has where each row is on its
+  way there. What draws or finds a row asks the slide (`span`, `line_at`,
+  `Column::stands`). What scrolls to one asks where it will stand (`rest`).
+- How far a movement is follows from when it began. A frame that doesn't come
+  delays nothing, and a second edit goes on from where the rows are.
+- `Main::go_on` runs before a window is laid out. It asks for the next frame
+  only while something is on its way. How far a tick, a light or the sparks are
+  is part of the key of their drawing, so only what moves is drawn anew.
+- Don't use Olo's `paint_again_within` for a movement. A window has one clock
+  for it, which is set for the first that asks, and a later one that asks for
+  less waits for that. In the calendar the line of the present hour asks for the
+  next minute, and a circle stayed empty until then.
+- `Main::here` says that an edit was made in this window a moment ago. An edit
+  that should move sets it. Without it a list changes at once, which is what the
+  sync needs.
+- Rows are matched by `keys`, which ask `Book::now`: a new task gets its real ID
+  while its row is still moving.
+- `partly` fades a row by covering it with the ground. Fading its pieces shows
+  the ring through the pale middle of a circle.
+
+`TICKBOX_MOTION=300` makes everything 300 times slower, the two seconds of a
+completed row too, so that a test or a picture finds a movement under way. With
+0 nothing moves, and with `300,1` the two seconds stay two. In `tools/app-test`
+that is `T(name, motion=300)`. `t.frames()` counts what was drawn and `t.wakes()`
+how often the window woke up: Olo draws no frame that looks like the last one,
+so a movement that never ends shows in the second alone.
+
+A movement that stops halfway is harder to see. A sync or another movement draws
+the window once more, and then the end is there after all. So count the frames,
+or give the movement nothing beside it that lasts longer
+(`a-circle-fills-beside-the-line-of-the-hour`, `sparks-fly-to-their-end`).
+
+On a busy computer the first picture of a movement can stand for longer than two
+looks of `t.still`. The test then clicked 14 points below the comment field, and
+the letters it typed were commands. A card rises by 8 points since, and the whole
+bar of the comment takes a click.
+
+To try a deliberate fault, change the copy under `work/` and `touch` its files
+after you put them back. Cargo goes by their dates, and would keep the faulty
+program.
+
+`app/src/cheer.rs` has the goals. `Stats::reached` says whether the tasks that
+were just completed are the ones that reached a goal, so nothing has to be known
+of the count before. Todoist may count a task a moment after it took it: when
+the last ones are missing from the answer, it is asked once more after three
+seconds.
+
+Look at a movement at its real speed too. Slowed down, nobody saw that a
+completed row went as an open one.
+
 ## Words
 
 Each word a person reads is an English literal in `w("…")`, `say!("…")` or
 `count(n, "…", "…")`. To add one, write its translation in each of the twelve
 files in `app/words`. `app/src/words.rs` has the format. The app's tests
 name every word that a language lacks, and every translation that lost a
-`{}`.
+`{}`. They read the code, so they miss a word that comes from a list. The
+window test `every-menu-is-in-every-language` looks up what the menus show.
 
 Look at a new window in German, Russian and Japanese before it is done. German
 and Russian have the longest words. Japanese puts the month before the day, so
@@ -265,6 +352,9 @@ Read from a real account in Dutch, on the Pro plan, on 2026-12-24:
 - A sync token that Todoist never gave gets a full answer with `full_sync`
   true, and no error.
 - When nothing changed, the answer is empty. `completed_info` isn't in it.
+- A full answer has `stats`, with today's and this week's count. Whether a later
+  one brings them when they change isn't known, so the app doesn't rely on it
+  and asks `tasks/completed/stats`.
 - An ID that Todoist can't read gets 400. Whether a task that was deleted for
   good gets 404 isn't known yet. The app treats both the same: it keeps its
   copy, under No Longer in Todoist.

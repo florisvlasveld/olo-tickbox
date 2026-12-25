@@ -1179,6 +1179,9 @@ Karmapunten bijhouden
 Keep notifications and sync running when no window is open
 Meldingen en synchronisatie laten doorlopen als er geen venster open is
 
+Animations
+Animaties
+
 Labels:
 Labels:
 
@@ -1859,3 +1862,18 @@ other: {n} ongelezen
 {n} weeks in a row
 one: {n} week op rij
 other: {n} weken op rij
+
+Row Spacing
+Rijafstand
+
+Compact
+Compact
+
+Roomy
+Ruim
+
+As Calendar
+Als agenda
+
+As Table
+Als tabel

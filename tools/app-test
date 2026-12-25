@@ -12,7 +12,7 @@ stand-in of its own (see tools/desk), so several run at once.
 A wait looks for what should have happened and gives up after its
 deadline. How long something took is never a result.
 """
-import base64, concurrent.futures, contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, signal, socket, sqlite3, subprocess, sys, time, traceback, urllib.request
+import base64, concurrent.futures, contextlib, hashlib, importlib.machinery, importlib.util, io, itertools, json, os, re, shutil, signal, socket, sqlite3, subprocess, sys, time, traceback, urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -22,6 +22,7 @@ desk = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk", l
 loader.exec_module(desk)
 TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/standin/mod.rs").read_text())[1]
 ENTER, ESC, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 108, 103, 29, 125, 42, 44, 45, 31, 21
+LEFT, PLUS, MINUS, ZERO = 105, 13, 12, 11
 
 
 class Gone(Exception):
@@ -31,11 +32,18 @@ class Gone(Exception):
 class T:
     """A desktop with the app, and what a test asks of it."""
 
-    def __init__(self, name, *start, now=None, size="2560x1600"):
-        self.name, self.d, self.now = "t-" + name, desk.Desk("t-" + name), now
+    def __init__(self, name, *start, now=None, size="2560x1600", motion=None):
+        """`motion`: so many times slower does everything move, that a look
+        at it under way is one at its start."""
+        self.name, self.d, self.now, self.motion = "t-" + name, desk.Desk("t-" + name), now, motion
         r = subprocess.run([HERE / "tools/desk", "start", self.name, size, "--light", "--scale", "2", *start], env={**os.environ, **({"TICKBOX_NOW": now} if now else {})}, capture_output=True, text=True, timeout=90)
         assert r.returncode == 0, r.stdout + r.stderr
         self.procs = []
+        # (No held keys: on a busy computer a key is let go late, and "the"
+        # was typed as "tthe".)
+        kept = json.loads(self.ts("ipc", '{"type":"get_settings"}'))["settings"]
+        kept["keyboard"]["repeat_rate_hz"] = 0
+        self.ts("ipc", json.dumps({"type": "set_settings", "settings": kept}))
 
     # What it starts.
 
@@ -43,6 +51,8 @@ class T:
         e = self.d.env()
         if self.now:
             e["TICKBOX_NOW"] = self.now
+        if self.motion:
+            e["TICKBOX_MOTION"] = str(self.motion)
         return e
 
     def start(self, *args, now=None, exe=None, cut_off=False):
@@ -111,6 +121,34 @@ class T:
             return n if same else None
         return self.wait(what, look)
 
+    def frames(self):
+        """How many frames the app has drawn since this was last asked."""
+        return sum(w["frames"] for w in self.d.ask(self.d.window()["pid"], {"frames": True}))
+
+    def wakes(self):
+        """How often the app's window has woken up, and what draws it. (Olo
+        draws no frame that looks like the last one, so a window that
+        never rests shows here alone.)"""
+        n = 0
+        for task in Path(f"/proc/{self.d.window()['pid']}/task").iterdir():
+            with contextlib.suppress(OSError):
+                if (task / "comm").read_text().startswith(("w>", "display")):
+                    n += int(re.search(r"^voluntary_ctxt_switches:\s*(\d+)", (task / "status").read_text(), re.M)[1])
+        return n
+
+    def colour(self, x, y):
+        """Red, green and blue at a place in the window."""
+        return self.colours(x, y, x + 1, y + 1)[0]
+
+    def colours(self, x0, y0, x1, y1):
+        """The same for each point of a part of it, row by row."""
+        from PIL import Image  # (Olo's own pictures need it too.)
+        w = self.d.window()
+        c = next(v for v in json.loads(self.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["id"] == w["id"])["content"]
+        self.ts("shot", self.d.dir / "dot.png", c["x"] + x0, c["y"] + y0, x1 - x0, y1 - y0)
+        i = Image.open(self.d.dir / "dot.png").convert("RGB")
+        return [i.getpixel((x, y)) for y in range(i.height) for x in range(i.width)]
+
     # What a person does.
 
     def do(self, command, title="", ok=True):
@@ -141,7 +179,10 @@ class T:
         self.ts("drag", c["x"] + a["x"] + min(a["width"] / 2, 80), c["y"] + a["y"] + a["height"] / 2, c["x"] + b[0], c["y"] + b[1])
 
     def press(self, role, name, title=""):
-        self.click(self.wait(f"{role} {name}", lambda: self.node(role, name, title)), title)
+        # (A card may rise between the look and the click. In a test that is
+        # slowed down it moves too little for that, and never stands still.)
+        find = self.still if self.motion is None else self.wait
+        self.click(find(f"{role} {name}", lambda: self.node(role, name, title)), title)
 
     def type(self, text):
         self.ts("type", text)
@@ -165,6 +206,19 @@ class T:
 
     def tasks(self, title=None):
         return [t for t in self.tell(all="items") if not t["is_deleted"] and title in (None, t["content"])]
+
+    def count(self):
+        """What Todoist says was completed today and this week."""
+        r = urllib.request.Request(f"http://127.0.0.1:{(self.d.dir / 'standin.port').read_text()}/api/v1/tasks/completed/stats", headers={"Authorization": f"Bearer {TOKEN}"})
+        s = json.load(urllib.request.urlopen(r, timeout=10))
+        return s["days_items"][0]["total_completed"], s["week_items"][0]["total_completed"]
+
+    def counted(self):
+        """How often the count was asked for."""
+        return sum(a["path"].endswith("/stats") for a in self.tell(asked=True))
+
+    def goals(self, day, week):
+        self.tell(elsewhere={"type": "update_goals", "args": {"daily_goal": day, "weekly_goal": week}})
 
     def commands(self):
         return [c for a in self.tell(asked=True) for c in a["commands"]]
@@ -855,7 +909,9 @@ def an_upgrade_in_place_keeps_what_was_typed():
     t.do("open-window")
     t.wait("the task's own window", lambda: t.d.window("Choose the worktop"))
     t.do(f"show:{task['id']}", title="Tickbox")
-    t.click(t.wait("the comment field", lambda: next((n for n in t.nodes("Tickbox") if n.get("name") == "Comment" and "Button" not in n["role"]), None)), "Tickbox")
+    n = t.still("the comment field", lambda: next((n for n in t.nodes("Tickbox") if n.get("name") == "Comment" and "Button" not in n["role"]), None))
+    # (Just under it, in the same bar: else the letters would be commands.)
+    t.click({**n, "y": n["y"] + n["height"] / 2 + 4}, "Tickbox")
     t.type("Half a comment")
     t.sees("Half a comment", title="Tickbox")
     t.do("quick-add", title="Tickbox")
@@ -1137,6 +1193,561 @@ def a_table_sorts_and_keeps_its_columns():
     due, row = head("Date"), t.still("a row", lambda: t.node("Row", "Pick the handles"))
     t.ts("click", c["x"] + due["x"] + 20, c["y"] + row["y"] + row["height"] / 2)
     t.wait("the date’s panel", lambda: any("Date" in (v["title"] or "") for v in t.d.windows()))
+
+
+@test
+def every_menu_is_in_every_language():
+    """What the program shows, however its code puts a menu together: the
+    test beside the catalogs reads the code, and misses a word in a list."""
+    t = yield T("menus")
+    t.app()
+    t.do("show:#Kitchen")
+    said = set()
+    def look(title):
+        w = t.d.window(title)
+        for e in t.d.ask(w["pid"], {"menus_in": w["surface"]})["entries"]:
+            said.update([*e["path"], e["label"]])
+    look("Tickbox")
+    t.key(DOWN)
+    look("Tickbox")
+    t.press("CheckBox", "Order the tiles")
+    t.do("place:completed")
+    t.wait("it completed", lambda: t.node("ListItem", "Order the tiles"))
+    t.key(DOWN)
+    look("Tickbox")
+    t.do(f"show:{t.tasks('Choose the worktop')[0]['id']}")
+    t.do("open-window")
+    t.wait("the task's own window", lambda: t.d.window("Choose the worktop"))
+    look("Choose the worktop")
+    assert len(said) > 60, said
+    kept = lambda f: set(f.read_text().splitlines())
+    own = {f.stem: kept(f) for f in (HERE / "app/words").glob("*.txt")}
+    olo = {c: kept(desk.TREE / f"data/words/{c}.txt") for c in own}
+    def there(word, words):
+        # (Some are put together: "Undo {}" with "Complete".)
+        parts = [word.removesuffix("…")]
+        for verb in ("About", "Undo", "Redo"):
+            if word.startswith(verb + " "):
+                parts = [verb + " {}", *([word[len(verb) + 1:]] if verb != "About" else [])]
+        return word in words or all(p in words for p in parts)
+    missing = sorted(f"{c}: {word}" for word in said for c in own if not there(word, own[c] | olo[c]))
+    assert len(own) == 12 and not missing, missing
+
+
+@test
+def text_and_rows_take_the_size_that_is_chosen():
+    t = yield T("sizes")
+    t.app()
+    t.do("show:#Kitchen")
+    row = lambda: t.still("a task", lambda: t.node("ListItem", "Order the tiles", "Tickbox"))["height"]
+    side = lambda: t.still("a project", lambda: t.node("ListItem", "Garden", "Tickbox"))["height"]
+    grows = lambda was, now: t.wait("a higher row", lambda: now() > was) and now()
+    usual, beside = row(), side()
+    # The keys of the menu, and ⌘+ as well as ⌘=.
+    t.key(SUPER, PLUS)
+    one = grows(usual, row)
+    t.key(SUPER, SHIFT, PLUS)
+    two = grows(one, row)
+    t.key(SUPER, MINUS)
+    t.wait("one size back", lambda: row() == one)
+    t.key(SUPER, ZERO)
+    t.wait("the usual size", lambda: (row(), side()) == (usual, beside))
+    # The largest is the last, and the menu says so.
+    entries = lambda: {e["command"]: e for w in [t.d.window("Tickbox")] for e in t.d.ask(w["pid"], {"menus_in": w["surface"]})["entries"] if e.get("command")}
+    t.do("text-size:99")
+    most = grows(two, row)
+    assert not entries()["bigger"]["enabled"] and entries()["smaller"]["enabled"]
+    # The spacing comes on top of it, and the sidebar has its part.
+    t.do("spacing:roomy")
+    roomy, wide = grows(most, row), grows(beside, side)
+    assert entries()["spacing:roomy"]["checked"] and not entries()["spacing:standard"]["checked"]
+    # A task's own window has them too, from the start and as they change.
+    t.do(f"show:{t.tasks('Choose the worktop')[0]['id']}")
+    t.do("open-window")
+    line = lambda: t.still("a field", lambda: t.node("Button", "Labels", "Choose the worktop"))["height"]
+    was = t.wait("its window", lambda: t.d.window("Choose the worktop")) and line()
+    t.do("spacing:compact", title="Tickbox")
+    t.wait("lower lines there", lambda: line() < was)
+    t.do("spacing:roomy", title="Choose the worktop")
+    t.wait("the room back in both", lambda: line() == was and t.node("ListItem", "Garden", "Tickbox")["height"] == wide)
+    # A window that saves its sizes leaves what another one saved.
+    kept = lambda: json.loads((Path(t.env()["XDG_CONFIG_HOME"]) / "tickbox/settings.json").read_text())
+    t.do("notify:comments:off", title="Tickbox")
+    t.wait("no notifications of comments", lambda: not kept()["comments"])
+    t.do("text-size:15", title="Choose the worktop")
+    t.wait("the size on the disk", lambda: kept()["text_size"] == 15)
+    assert not kept()["comments"], kept()
+    t.do("text-size:16", title="Tickbox")
+    # And the next start has them.
+    desk.ts("ipc", t.name, json.dumps({"type": "close", "id": t.d.window("Choose the worktop")["id"]}), capture_output=True)
+    t.d.window("Tickbox") and t.ts("ipc", json.dumps({"type": "close", "id": t.d.window("Tickbox")["id"]}))
+    t.wait("the end of the app", lambda: not t.d.windows())
+    t.app()
+    t.do("show:#Kitchen")
+    t.wait("the same sizes", lambda: (row(), side()) == (roomy, wide))
+
+
+@test
+def what_is_typed_goes_on_in_another_size():
+    t = yield T("typing")
+    t.app()
+    # A new task, with the caret within it.
+    t.do("show:#Kitchen")
+    t.do("new")
+    field = lambda: next((n for n in t.nodes() if n["role"] in ("TextBox", "TextField", "TextInput", "Edit")), None)
+    t.wait("the line to type in", field)
+    t.type("Buy grout")
+    for _ in "grout":
+        t.key(LEFT)
+    t.key(SUPER, PLUS)
+    t.type("grey ")
+    t.key(ENTER)
+    t.wait("the new task", lambda: t.tasks("Buy grey grout"))
+    t.key(ESC)
+    # A title in the card: the field that goes isn't a field that is left,
+    # which would keep the half of it and close.
+    task = t.tasks("Choose the worktop")[0]["id"]
+    title = lambda: next(i["content"] for i in t.tasks() if i["id"] == task)
+    t.do(f"show:{task}")
+    t.do("edit-title")
+    t.sees("Subtasks")
+    t.key(107)
+    t.type(" soon")
+    t.key(SUPER, PLUS)
+    t.type("er")
+    assert title() == "Choose the worktop"
+    t.key(ENTER)
+    t.wait("the new title", lambda: title() == "Choose the worktop sooner")
+    # A comment.
+    t.do("comment")
+    t.type("Half a")
+    t.key(SUPER, MINUS)
+    t.type(" comment")
+    t.sees("Half a comment")
+
+
+@test
+def the_row_that_is_looked_at_stays_in_its_place():
+    t = yield T("stays", now=clock(datetime(2026, 12, 9, 20, 20)), size="1200x640")
+    t.app()
+    w = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")
+    t.ts("ipc", json.dumps({"type": "maximize", "id": w["id"]}))
+    t.do("show:#Kitchen")
+    t.do("spacing:roomy")
+    row = lambda: t.still("the task", lambda: t.node("ListItem", "Call the plumber"))
+    first = t.still("the first task", lambda: t.node("ListItem", "Order the tiles"))
+    # (Down past it and back up, so that the list is scrolled.)
+    for _ in range(9):
+        t.key(DOWN)
+    t.wait("the list scrolled", lambda: (n := t.node("ListItem", "Order the tiles")) is None or n["y"] < first["y"] - 20)
+    while not (n := row()).get("focused"):
+        t.key(UP)
+    was = n
+    for size in ("text-size:16", "spacing:standard", "default-size"):
+        t.do(size)
+        t.wait(f"the task where it was after {size}", lambda: abs((n := row())["y"] - was["y"]) <= 1 and n["height"] != was["height"])
+    # The hours of a calendar: eight in the evening is 280 points further
+    # down when each of them is 14 points higher, and yet it hardly moves.
+    t.do("spacing:compact")
+    t.do("layout:calendar")
+    t.do("calendar-days:1")
+    now = lambda: t.still("the time", lambda: t.node("Label", "Now"))["y"]
+    was = now()
+    t.do("spacing:roomy")
+    t.wait("the time where it was", lambda: 0 < abs(now() - was) < 60)
+
+
+def clicks_land(t, look):
+    """In each view, on what is drawn in these sizes. (hour: how high an
+    hour is.)"""
+    text, spacing, hour = look
+    t.app()
+    t.do(f"text-size:{text}")
+    t.do(f"spacing:{spacing}")
+    done = lambda name: t.tasks(name)[0]["checked"]
+    row = lambda name: t.still(name, lambda: t.node("ListItem", name))
+    def circle(name):
+        t.still(name, lambda: t.node("CheckBox", name))
+        t.press("CheckBox", name)
+        t.wait(f"{name} done", lambda: done(name))
+        t.do("undo")
+        t.wait(f"{name} back", lambda: not done(name))
+    # The sidebar's last row, near its top: a height that is off by a
+    # little is off by much there.
+    n = row("Work")
+    t.click(n | {"height": 6})
+    t.wait("Work", lambda: t.node("Heading", "Work"))
+    t.do("show:#Kitchen")
+    circle("Call the plumber about the tap")
+    t.do("layout:table")
+    circle("Move the socket behind the fridge")
+    t.do("layout:board")
+    circle("Move the socket behind the fridge")
+    # A card's foot is the card's.
+    n = row("Fuse box")
+    t.click(n | {"y": n["y"] + n["height"] - 6, "height": 4})
+    t.wait("the task", lambda: t.node("Link", "Kitchen") or t.node("Button", "Location"))
+    t.key(ESC)
+    t.do(f"show:{t.tasks('Choose the worktop')[0]['id']}")
+    # (A subtask's circle is at its line's left end.)
+    t.click(row("Collect the samples") | {"width": 18})
+    t.wait("the subtask done", lambda: done("Collect the samples"))
+    t.key(ESC)
+    # The week over Upcoming, and the hours.
+    t.do("place:upcoming")
+    t.do("layout:calendar")
+    t.do("calendar-days:3")
+    now = t.still("the time", lambda: t.node("Label", "Now"))
+    ten = now["y"] + now["height"] / 2 + hour * 100 / 60
+    t.drag(row("Return the drill to Joost"), (now["x"] + 90, ten + 3))
+    t.wait("ten o’clock", lambda: "T10:00:00" in t.tasks("Return the drill to Joost")[0]["due"]["date"])
+    t.do("calendar-days:0")
+    circle("Order the tiles")
+
+
+MORNING = datetime(2026, 12, 9, 8, 20)
+
+
+@test
+def clicks_land_on_the_largest_rows():
+    t = yield T("large", now=clock(MORNING))
+    clicks_land(t, (16, "roomy", 64.0))
+
+
+@test
+def clicks_land_on_the_smallest_rows():
+    t = yield T("least", now=clock(MORNING))
+    clicks_land(t, (11, "compact", 42.0))
+
+
+@test
+def a_row_on_its_way_can_be_clicked():
+    """Nobody waits for a movement: what is clicked is what is there."""
+    t = yield T("moving", motion=300)
+    t.app()
+    t.do("show:#Kitchen")
+    row = lambda name: t.wait(name, lambda: t.node("ListItem", name))
+    was = row("Pick the handles")["y"]
+    t.press("Heading", "Water and power")
+    said = t.wait("the section folded", lambda: "Call the plumber" not in (said := t.text()) and said)
+    assert "New Task in Water and power" not in said, said
+    n = row("Pick the handles")
+    assert 0 <= was - n["y"] < 60, ("it is on its way", was, n)
+    # Where the rows go that nobody can click any more, nothing is hit.
+    t.press("CheckBox", "Pick the handles")
+    t.wait("it done in Todoist", lambda: t.tasks("Pick the handles")[0]["checked"])
+    assert not any(i["checked"] for name in ("Call the plumber about the tap", "Move the socket behind the fridge") for i in t.tasks(name))
+    t.do("undo")
+    t.wait("it open again", lambda: not t.tasks("Pick the handles")[0]["checked"])
+    # On the board the same, with a card that goes to another project.
+    t.do("layout:board")
+    under = t.still("the second card", lambda: t.node("ListItem", "Choose the worktop"))["y"]
+    garden = t.node("ListItem", "Garden")
+    t.drag(row("Order the tiles"), (garden["x"] + 40, garden["y"] + garden["height"] / 2))
+    t.misses("Order the tiles")
+    n = row("Choose the worktop")
+    assert 0 <= under - n["y"] < 40, ("it is on its way", under, n)
+    t.press("CheckBox", "Choose the worktop")
+    t.wait("it done in Todoist", lambda: t.tasks("Choose the worktop")[0]["checked"])
+    assert not t.tasks("Order the tiles")[0]["checked"]
+
+
+@test
+def typing_goes_on_while_rows_move():
+    """One task after the other, each where it was typed, also once
+    Todoist has given it its ID."""
+    t = yield T("typing", motion=300)
+    t.app()
+    t.do("show:#Kitchen")
+    t.do("new")
+    t.wait("the line to type in", lambda: any(n["role"] in ("TextBox", "TextField", "TextInput", "Edit") for n in t.nodes()))
+    names = ("Fit the lamp", "Hang the shelf", "Paint the door")
+    for name in names:
+        t.type(name)
+        t.key(ENTER)
+    t.wait("three tasks in Todoist", lambda: all(t.tasks(n) for n in names))
+    keys = [t.tasks(n)[0]["order_key"] for n in names]
+    assert keys == sorted(keys), keys
+    # (The app has their IDs once a change to one is under that ID.)
+    t.key(ESC)
+    t.do("sync")
+    ids = lambda: [t.do(f"show:{t.tasks(n)[0]['id']}")["ok"] for n in names[:1]]
+    t.wait("the IDs in the app", ids)
+    t.key(ESC)
+    def rows():
+        at = [t.node("ListItem", n) for n in ("Collect the samples", *names)]
+        return all(at) and at
+    at = t.wait("the rows", rows)
+    # (Nothing is left between them of a row that went.)
+    gaps = [b["y"] - a["y"] - a["height"] for a, b in zip(at, at[1:])]
+    assert all(abs(g) < 1 for g in gaps), (gaps, at)
+
+
+@test
+def a_dropped_task_is_there_once():
+    t = yield T("dropped", motion=300)
+    t.app()
+    there = lambda name: t.tasks(name)[0]
+    rows = lambda name: [n for n in t.nodes() if n["role"] == "ListItem" and name in n["name"]]
+    t.do("show:#Kitchen")
+    for layout, name in (("list", "Order the tiles"), ("board", "Choose the worktop")):
+        t.do(f"layout:{layout}")
+        to = t.still("Pick the handles", lambda: t.node("ListItem", "Pick the handles"))
+        a = t.still(name, lambda: t.node("ListItem", name))
+        t.drag(a, (to["x"] + 80, to["y"] + 4))
+        # Todoist has it, and so has whoever reads the window, before it is
+        # seen to arrive.
+        t.wait("it in Cabinets", lambda: there(name)["section_id"] == there("Pick the handles")["section_id"])
+        assert len(rows(name)) == 1, rows(name)
+        t.do("undo")
+        t.wait("it back", lambda: there(name)["section_id"] is None)
+
+
+@test
+def a_completed_task_goes_as_one():
+    """While its row folds away its circle is still full."""
+    t = yield T("ticked", motion="300,1")
+    t.app()
+    t.do("show:#Kitchen")
+    for layout, name in (("list", "Order the tiles"), ("board", "Call the plumber about the tap")):
+        t.do(f"layout:{layout}")
+        n = t.still(name, lambda: t.node("CheckBox", name))
+        # (In the circle, over its tick.)
+        at = n["x"] + 9, n["y"] + 3.5
+        assert t.colour(*at)[2] > 200, t.colour(*at)
+        t.click(n)
+        t.misses(name)
+        # (What is on the screen comes a frame after what the tree says.)
+        t.wait(f"a full circle in the {layout}", lambda: t.colour(*at)[2] < 130)
+
+
+@test
+def what_others_change_does_not_move():
+    """Only what is done here moves. And nothing does with the switch off,
+    also after the next start."""
+    t = yield T("unmoved", motion=300)
+    p = t.app()
+    t.do("show:#Kitchen")
+    y = lambda name="Pick the handles": t.wait(name, lambda: t.node("ListItem", name))["y"]
+    was = y()
+    plumber = t.tasks("Call the plumber about the tap")[0]
+    t.tell(elsewhere={"type": "item_close", "args": {"id": plumber["id"]}})
+    t.do("sync")
+    t.misses("Call the plumber")
+    after = y()
+    assert was - after > 30, (was, after)
+    # The switch.
+    t.do("account")
+    t.press("CheckBox", "Animations", title="Account")
+    t.wait("the switch off", lambda: "false" in json.dumps(t.node("CheckBox", "Animations", title="Account")).lower())
+    t.do("close", title="Account")
+    for again in (False, True):
+        if again:
+            t.do("quit")
+            p.wait(20)
+            p = t.app()
+            t.do("show:#Kitchen")
+        open_ = y()
+        t.press("Heading", "Water and power")
+        t.misses("Move the socket")
+        assert open_ - y() > 60, ("it moved at once", again, open_, y())
+        t.press("Heading", "Water and power")
+        t.sees("Move the socket")
+        assert abs(y() - open_) < 1, (open_, y())
+
+
+@test
+def an_open_task_can_be_used_while_it_rises():
+    """And the list can be used at once when it goes."""
+    t = yield T("rise", motion=300)
+    t.app()
+    t.do("show:#Kitchen")
+    card = lambda name: t.node("Dialog", name)
+    t.press("ListItem", "Pick the handles")
+    began = t.wait("the open task", lambda: card("Pick the handles"))["y"]
+    small = min(n["height"] for n in t.nodes() if n.get("clickable") and n["role"] in ("CheckBox", "Button") and n["y"] > began)
+    # On its way; the next task takes its place there, and doesn't rise anew.
+    on = t.wait("it higher", lambda: (n := card("Pick the handles")) and n["y"] <= began - 1 and n)["y"]
+    t.press("Button", "The Task After")
+    assert t.wait("the next task", lambda: card("Check the drawing"))["y"] <= on
+    t.press("Button", "The Task Before")
+    t.wait("the first again", lambda: card("Pick the handles"))
+    # What was clicked where it was at first is still hit when all is still.
+    t.do("animations:off")
+    assert 0 < began - t.still("its place", lambda: card("Pick the handles"))["y"] <= small / 2, (began, small)
+    t.do("animations:on")
+    # The circle in it is where it shows.
+    t.press("CheckBox", "Complete")
+    t.wait("it done", lambda: t.tasks("Pick the handles")[0]["checked"])
+    t.wait("its end", lambda: not t.node("Dialog", ""))
+    t.press("ListItem", "Order the tiles")
+    t.wait("another open task", lambda: card("Order the tiles"))
+
+
+@test
+def a_goal_that_is_reached_is_said_once():
+    """Todoist counts, and its own setting says whether that is celebrated."""
+    t = yield T("goal")
+    t.app()
+    t.do("show:#Kitchen")
+    day, week = t.count()
+    t.goals(day + 2, 0)
+    said = "You reached today's goal"
+    def tick(name):
+        n = t.counted()
+        t.press("CheckBox", name)
+        t.wait("a look at the count", lambda: t.counted() > n)
+        return lambda: said in t.text()
+    tick("Order the tiles")
+    # One more is needed, and asking goes on no longer than for an answer
+    # that may be late.
+    n = t.counted()
+    time.sleep(4)
+    assert t.counted() <= n + 1 and said not in t.text()
+    t.wait(said, tick("Pick the handles"))
+    t.misses(said)
+    t.sees("to do")
+    # Not again for a task that comes back and goes.
+    t.do("undo")
+    t.wait("it back", lambda: t.count()[0] == day + 1)
+    t.wait("its row", lambda: t.node("CheckBox", "Pick the handles"))
+    again = tick("Pick the handles")
+    t.wait("it done", lambda: t.count()[0] == day + 2)
+    time.sleep(1)
+    assert not again()
+    # The week's, by a task that repeats and is there again after it.
+    t.goals(day + 2, t.count()[1] + 1)
+    t.do("show:#Garden")
+    repeats = next(i for i in t.tasks() if (i["due"] or {}).get("is_recurring") and not i["checked"])
+    t.do(f"added:{repeats['id']}")
+    t.do("complete")
+    t.sees("You reached this week's goal")
+    # Celebrations off in Todoist: nothing is asked.
+    t.tell(elsewhere={"type": "user_update", "args": {"is_celebrations_enabled": False}})
+    t.goals(t.count()[0] + 1, 0)
+    t.do("sync")
+    t.do("show:#Kitchen")
+    t.misses("You reached")
+    t.wait("the setting", lambda: b'"is_celebrations_enabled":false' in b"".join(p.read_bytes() for p in t.data().glob("*/copy.db*")))
+    n = t.counted()
+    t.press("CheckBox", "Move the socket")
+    t.wait("it done", lambda: t.tasks("Move the socket behind the fridge")[0]["checked"])
+    time.sleep(1)
+    assert t.counted() == n and "You reached" not in t.text()
+
+
+@test
+def sparks_come_from_the_circle():
+    """Also in what is scrolled: the last row of a list, and a calendar at
+    the present hour."""
+    t = yield T("sparks", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", motion=300)
+    for place, layout, name in (("show:#Kitchen", "list", "Check the drawing"), ("show:#Kitchen", "board", "Call the plumber"), ("show:#Kitchen", "table", "Collect the samples"), ("place:upcoming", "calendar", "Water the tomatoes")):
+        p = t.app()
+        t.do(place)
+        t.do(f"layout:{layout}")
+        task = next(i for i in t.tasks() if i["content"].startswith(name))
+        if layout == "list":
+            t.sees("Order the tiles")
+            t.do(f"added:{task['id']}")
+        n = t.still(name, lambda: next((n for n in t.nodes() if n["role"] == "CheckBox" and name in n["name"] and not n.get("offscreen")), None))
+        # (The first spark, right of the circle's middle, is red.)
+        at = n["x"] + n["width"] / 2 + 11, n["y"] + n["height"] / 2 + 2.5
+        red = lambda: (c := t.colour(*at))[0] > 180 and c[1] < 110 and c[2] < 110
+        assert not red(), layout
+        t.goals(t.count()[0] + 1, 0)
+        t.click(n)
+        t.wait(f"the spark in the {layout}", red)
+        t.do("quit")
+        p.wait(20)
+
+
+@test
+def sparks_fly_to_their_end():
+    """They take longer than the tick, so nothing else draws the window."""
+    t = yield T("flight", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", motion="10,30")
+    t.app()
+    t.do("place:upcoming")
+    t.do("layout:calendar")
+    n = t.still("the task", lambda: next((n for n in t.nodes() if n["role"] == "CheckBox" and "Water the tomatoes" in n["name"] and not n.get("offscreen")), None))
+    x, y = n["x"] + n["width"] / 2, n["y"] + n["height"] / 2
+    # Over the empty hours above the task everything is grey or pale blue.
+    red = lambda: any(c[0] > c[2] + 60 for c in t.colours(x - 45, y - 45, x + 45, y - 14))
+    assert not red()
+    t.goals(t.count()[0] + 1, 0)
+    t.click(n)
+    t.wait("the sparks", red)
+    t.wait("their end", lambda: not red())
+
+
+@test
+def a_circle_fills_beside_the_line_of_the_hour():
+    """That line is drawn anew each minute, and what moves in the same
+    window doesn't wait for it."""
+    t = yield T("hour", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", motion="100,30")
+    t.app()
+    t.do("place:upcoming")
+    t.do("layout:calendar")
+    n = t.still("the task at 19:00", lambda: next((n for n in t.nodes() if n["role"] == "CheckBox" and n["name"].startswith("Water the tomatoes") and not n.get("offscreen")), None))
+    # (In the circle, over its tick. A goal's sparks would draw the window
+    # too, so there is none. A sync draws it now and then, but not as often
+    # as a movement does.)
+    circle = n["x"] + n["width"] / 2, n["y"] + n["height"] / 2 - 4
+    assert t.colour(*circle)[1] > 200
+    t.goals(0, 0)
+    t.frames()
+    t.click(n)
+    drawn = itertools.accumulate(iter(t.frames, None))
+    t.wait("a movement", lambda: next(drawn) > 40)
+    t.wait("a full circle", lambda: t.colour(*circle)[1] < 160)
+
+
+@test
+def nothing_is_drawn_once_all_is_still():
+    """After each movement the window stands as it would have without one,
+    draws nothing more and wakes for nothing."""
+    t = yield T("rest")
+    t.app()
+    t.do("show:#Kitchen")
+    def rest():
+        t.frames()
+        woken = t.wakes()
+        time.sleep(0.5)
+        # (A movement wakes both for each frame, 60 a second.)
+        return t.wakes() - woken < 15 and t.frames() == 0
+    look = lambda: sorted((n["role"], n.get("name") or "", n["x"], n["y"], n["width"], n["height"]) for n in t.nodes() if n["role"] in ("ListItem", "CheckBox", "Heading", "Button"))
+    away = lambda: (t.do("place:inbox"), t.sees("Return the drill to Joost"), t.do("show:#Kitchen"), t.sees("Order the tiles"))
+    handles = lambda: next(i["id"] for i in t.tasks() if i["content"].startswith("Pick the handles"))
+    steps = {
+        "a fold": lambda: t.press("Heading", "Water and power"),
+        "a date": lambda: (t.do(f"added:{handles()}"), t.do("day:tomorrow")),
+        "a light": lambda: t.do(f"added:{handles()}"),
+        "a new task": lambda: t.add("Fit the lamp"),
+        "a tick": lambda: t.press("CheckBox", "Fit the lamp"),
+        "an undo": lambda: t.do("undo"),
+        "an open task": lambda: t.do(f"show:{handles()}"),
+        "a closed one": lambda: t.key(ESC),
+        "a goal": lambda: (t.goals(*((t.count()[0] + 1, 0) if layout == "list" else (0, t.count()[1] + 1))), t.press("CheckBox", "Fit the lamp"), t.sees("You reached")),
+        "its undo": lambda: t.do("undo"),
+    }
+    for layout in ("list", "board"):
+        t.do(f"layout:{layout}")
+        for what, step in steps.items():
+            if layout == "board" and what == "a fold":
+                continue
+            t.wait("rest before " + what, rest)
+            t.frames()
+            step()
+            t.wait("something drawn after " + what, t.frames)
+            t.wait("rest after " + what, rest)
+        t.sees("Fit the lamp")
+        t.do("choose:none", ok=False)
+        t.wait("rest", rest)
+        stood = look()
+        away()
+        t.wait("rest", rest)
+        assert (now := look()) == stood, (layout, [n for n in stood if n not in now], [n for n in now if n not in stood])
+        t.do("undo")
+        t.misses("Fit the lamp")
 
 
 def run(name):

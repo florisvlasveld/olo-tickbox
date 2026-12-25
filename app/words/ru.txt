@@ -1179,6 +1179,9 @@ Keep Karma points
 Keep notifications and sync running when no window is open
 Уведомления и синхронизация работают без открытого окна
 
+Animations
+Анимация
+
 Labels:
 Метки:
 
@@ -1889,3 +1892,21 @@ many: {n} непрочитанных
 one: {n} неделя подряд
 few: {n} недели подряд
 many: {n} недель подряд
+
+Row Spacing
+Интервал между строками
+
+Compact
+Компактный
+
+Roomy
+Просторный
+
+Standard
+Стандартный
+
+As Calendar
+В виде календаря
+
+As Table
+В виде таблицы

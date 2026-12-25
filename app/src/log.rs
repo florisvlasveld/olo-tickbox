@@ -20,6 +20,7 @@ use crate::{
     list::{self, Line, at_right},
     marks::{self, CHECK, CHECK_X, Mark, TEXT_X},
     say,
+    sizes::sized,
     view::does,
     win::{After, Main, Msg},
     words::{self, count, w},
@@ -218,8 +219,8 @@ struct Two<'a> {
 fn two(g: &mut Painter, b: Bounds<Pixels>, end: Pixels, t: Two) {
     let x = b.left() + px(TEXT_X);
     let font = if t.bold { marks::bold() } else { marks::plain() };
-    style::label_fit(g, x, b.top() + px(15.0), style::Align::Left, t.first.clone(), style::PLAIN_SIZE, font, t.ink, end - x);
-    style::label_fit(g, x, b.top() + px(32.0), style::Align::Left, t.second, style::DETAIL_SIZE, marks::plain(), t.quiet, b.right() - px(CHECK_X) - x);
+    style::label_fit(g, x, b.top() + px(sized().first()), style::Align::Left, t.first.clone(), sized().plain(), font, t.ink, end - x);
+    style::label_fit(g, x, b.top() + px(sized().second()), style::Align::Left, t.second, sized().detail(), marks::plain(), t.quiet, b.right() - px(CHECK_X) - x);
     g.agent(agent::Node { role: "ListItem", name: Some(t.first.into()), value: Some(t.value.into()), bounds: b, enabled: true, clickable: true, ..Default::default() });
     let _ = t.p;
 }
@@ -231,7 +232,7 @@ pub fn paint_event(v: &Main, g: &mut Painter, b: Bounds<Pixels>, e: &Event, hove
         style::fill_rect(g, b, style::c(ground));
     }
     let quiet = style::secondary_text(p);
-    let cy = b.top() + px(15.0);
+    let cy = b.top() + px(sized().first());
     let middle = point(b.left() + px(CHECK_X + CHECK / 2.0), cy);
     let left = middle.x - px(5.5);
     match (e.thing, e.what.as_str()) {
@@ -272,7 +273,7 @@ pub fn paint_notice(v: &Main, g: &mut Painter, b: Bounds<Pixels>, n: &Notice, ho
         style::fill_rect(g, b, style::c(ground));
     }
     let quiet = style::secondary_text(p);
-    let cy = b.top() + px(15.0);
+    let cy = b.top() + px(sized().first());
     let middle = point(b.left() + px(CHECK_X + CHECK / 2.0), cy);
     let from = words::notice_from(v.shown(), n);
     match &from {
@@ -282,7 +283,7 @@ pub fn paint_notice(v: &Main, g: &mut Painter, b: Bounds<Pixels>, n: &Notice, ho
     let mut end = b.right() - px(CHECK_X);
     if n.invitation.is_some() && !v.read_only() {
         for word in answers() {
-            let r = style::label(g, end, cy, style::Align::Right, word.clone(), style::PLAIN_SIZE, marks::plain(), style::c(p.hue_text(olo_theme::Hue::Blue)));
+            let r = style::label(g, end, cy, style::Align::Right, word.clone(), sized().plain(), marks::plain(), style::c(p.hue_text(olo_theme::Hue::Blue)));
             g.agent(agent::Node::button(word, r));
             end = r.left() - px(m::SPACING + 4.0);
         }
