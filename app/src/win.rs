@@ -12,7 +12,7 @@ use std::{
 
 use jiff::{Zoned, civil::Date};
 use olo_kit::{
-    Child, Cx, FocusHandle, KeyDownEvent, Menu, ScrollHandle, View, WindowHandle, WindowOptions,
+    Child, Cx, FocusHandle, KeyDownEvent, Menu, Modifiers, ScrollHandle, View, WindowHandle, WindowOptions,
     due::Due as Alarm,
     open_window, px,
     widgets::{SidePane, TextField, TextFieldEvent, open_alert, text_field},
@@ -469,6 +469,12 @@ pub fn again(old: &Child<TextField>, make: impl FnOnce(&str, &mut Cx<Main>) -> C
         new.focus(cx);
     }
     new
+}
+
+/// Whether ⌘ is held with a key or a click. An app of Olo's hears it as the
+/// right Ctrl, and never as `Modifiers::platform`.
+pub fn with_command(held: &Modifiers) -> bool {
+    olo_kit::keys::opens_links(held)
 }
 
 impl Main {
@@ -1346,7 +1352,7 @@ impl Main {
             self.stop_adding(cx);
             return;
         }
-        if self.typed.title.is_empty() || self.typed.title.chars().count() > edit::TITLE {
+        if self.typed.title.is_empty() || self.typed.title.chars().count() > edit::TITLE || self.typed.description.chars().count() > edit::DESCRIPTION {
             return;
         }
         let new = self.new_task(&a, &self.typed);
@@ -1513,13 +1519,15 @@ impl Main {
                         None => false,
                     };
                 }
-                "home" => {
+                // (Not with ⇧: on a Mac's keyboard ⌘⌫ comes as ⇧Home and
+                // then ⌫, which is to delete this task and not the first.)
+                "home" if !m.shift => {
                     return {
                         self.step_focus(isize::MIN / 2, cx);
                         true
                     };
                 }
-                "end" => {
+                "end" if !m.shift => {
                     return {
                         self.step_focus(isize::MAX / 2, cx);
                         true

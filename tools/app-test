@@ -21,7 +21,7 @@ loader = importlib.machinery.SourceFileLoader("desk", str(HERE / "tools/desk"))
 desk = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk", loader))
 loader.exec_module(desk)
 TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/standin/mod.rs").read_text())[1]
-ENTER, ESC, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 108, 103, 29, 125, 42, 44, 45, 31, 21
+ENTER, ESC, TAB, BACKSPACE, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 15, 14, 108, 103, 29, 125, 42, 44, 45, 31, 21
 LEFT, PLUS, MINUS, ZERO = 105, 13, 12, 11
 
 
@@ -140,10 +140,10 @@ class T:
         """Red, green and blue at a place in the window."""
         return self.colours(x, y, x + 1, y + 1)[0]
 
-    def colours(self, x0, y0, x1, y1):
+    def colours(self, x0, y0, x1, y1, title=""):
         """The same for each point of a part of it, row by row."""
         from PIL import Image  # (Olo's own pictures need it too.)
-        w = self.d.window()
+        w = self.d.window(title)
         c = next(v for v in json.loads(self.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["id"] == w["id"])["content"]
         self.ts("shot", self.d.dir / "dot.png", c["x"] + x0, c["y"] + y0, x1 - x0, y1 - y0)
         i = Image.open(self.d.dir / "dot.png").convert("RGB")
@@ -183,6 +183,16 @@ class T:
         # slowed down it moves too little for that, and never stands still.)
         find = self.still if self.motion is None else self.wait
         self.click(find(f"{role} {name}", lambda: self.node(role, name, title)), title)
+
+    @contextlib.contextmanager
+    def holding(self, code):
+        """A key that is held while something else is done."""
+        held = lambda on: self.ts("ipc", json.dumps({"type": "synthetic", "events": [{"type": "key", "key": code, "pressed": on}]}))
+        held(True)
+        try:
+            yield
+        finally:
+            held(False)
 
     def type(self, text):
         self.ts("type", text)
@@ -384,8 +394,9 @@ def read_only_sends_nothing():
     t.do("sync", ok=False)
     t.do("read-only:off")
     t.wait("the list again", lambda: not t.node("ColumnHeader", "Date"))
-    t.do("sync")
+    # (Counted first: the sync can be there before the count is.)
     n = len(t.tell(asked=True))
+    t.do("sync")
     t.wait("a sync", lambda: len(t.tell(asked=True)) > n)
     assert t.commands() == [] and before == {k: t.tell(all=k) for k in before}, t.commands()
 
@@ -520,6 +531,81 @@ def a_persons_picture_is_fetched_once():
     t.do("place:notifications")
     t.sees("Mona Example gave you a task")
     assert [a["signed"] for a in asked()] == [False], asked()
+
+
+@test
+def the_command_key_is_heard():
+    """With a click, and with the keys that no menu has."""
+    t = yield T("command")
+    t.app()
+    t.do("show:#Kitchen")
+    two = ("Order the tiles", "Pick the handles")
+    title = lambda: next((n["name"] for n in t.nodes() if n["role"] == "Heading"), "")
+    task = lambda name: next((n for n in t.nodes() if n["role"] in ("Row", "ListItem") and (n.get("name") or "").startswith(name)), None)
+    for layout in ("list", "board", "table"):
+        t.do(f"layout:{layout}")
+        for name in two:
+            n = t.still(name, lambda: task(name))
+            with t.holding(SUPER):
+                t.click(n)
+        t.wait(f"two chosen tasks in the {layout}", lambda: all((task(name) or {}).get("selected") for name in two))
+        assert title() not in two, "a click opened the task"
+        t.key(ESC)
+        # (The one the keys are on stays marked.)
+        t.wait("no two chosen", lambda: not all((task(name) or {}).get("selected") for name in two))
+    t.do("layout:list")
+    # Delete is about the task the keys are on, and not the first one.
+    rows = [n["name"] for n in t.nodes() if n["role"] in ("Row", "ListItem") and (n.get("name") or "").startswith(two)]
+    assert rows and not rows[-1].startswith(two[0]), rows
+    with t.holding(SUPER):
+        t.click(task(two[1]))
+    # (Not chosen any more, only where the keys are.)
+    t.key(ESC)
+    t.wait("the keys on it alone", lambda: [n["name"].startswith(two[1]) for n in t.nodes() if n["role"] in ("Row", "ListItem") and n.get("selected") and (n.get("name") or "").startswith(tuple(r[:9] for r in rows))] == [True])
+    t.key(SUPER, BACKSPACE)
+    t.sees("can't be undone", title="Delete")
+    assert f"Delete “{two[1]}”?" in t.text("Delete"), t.text("Delete")
+    t.key(ESC)
+    t.wait("the question gone", lambda: not t.d.window("Delete"))
+    # The task after this one, and the one before.
+    t.click(t.still("the task", lambda: task("Order the tiles")))
+    t.wait("the open task", lambda: title() == two[0])
+    t.key(SUPER, DOWN)
+    t.wait("the next task", lambda: title() not in ("", two[0]))
+    t.key(SUPER, UP)
+    t.wait("the task again", lambda: title() == two[0])
+    t.key(ESC)
+    # Quick Add adds the task and opens it.
+    t.do("quick-add", title="Tickbox")
+    t.sees("Date Add…", title="Quick Add")
+    t.type("Seal the worktop")
+    t.key(SUPER, ENTER)
+    t.wait("Quick Add closed", lambda: not t.d.window("Quick Add"))
+    t.wait("the new task, open", lambda: title() == "Seal the worktop")
+
+
+@test
+def return_begins_a_line_in_a_description_and_a_comment():
+    t = yield T("lines")
+    t.app()
+    task = lambda: t.tasks("Pick the handles")[0]
+    t.do(f"show:{task()['id']}")
+    t.do("edit-description")
+    t.type("Brass or steel")
+    t.key(ENTER)
+    t.type("Eight of them")
+    t.key(ESC)
+    t.wait("the description", lambda: task()["description"])
+    assert task()["description"] == "Brass or steel\nEight of them"
+    said = lambda: [n["content"] for n in t.tell(all="notes") if n["item_id"] == task()["id"]]
+    before = said()
+    t.do("comment")
+    t.type("The shop has both")
+    t.key(ENTER)
+    t.type("It closes at five")
+    t.key(SUPER, ENTER)
+    t.wait("the comment", lambda: said() != before)
+    assert [s for s in said() if s not in before] == ["The shop has both\nIt closes at five"]
 
 
 @test
@@ -820,6 +906,90 @@ def quick_add_stays_as_it_is_while_a_line_is_typed():
 
 
 @test
+def quick_add_takes_a_description():
+    t = yield T("about")
+    t.app()
+    def open_it():
+        t.do("quick-add", title="Tickbox")
+        t.sees("Date Add…", title="Quick Add")
+        t.drawn(t.d.window("Quick Add"))
+    high = lambda: t.wait("its height", lambda: t.d.window("Quick Add")["content"]["height"])
+    said = lambda name: next(n.get("value") or "" for n in t.nodes("Quick Add") if n.get("name") == name and "Text" in n["role"])
+    has = lambda name, text: t.wait(f"“{text}” in {name}", lambda: said(name) == text)
+    gone = lambda: t.wait("Quick Add closed", lambda: not t.d.window("Quick Add"))
+    def made(title, about):
+        t.wait(f"“{title}” in Todoist", lambda: t.tasks(title))
+        assert [x["description"] for x in t.tasks(title)] == [about], t.tasks(title)
+    # In its own field: Tab goes there, and it grows with its lines.
+    open_it()
+    low = high()
+    def frame(name):
+        n = next(n for n in t.nodes("Quick Add") if n.get("name") == name and "Text" in n["role"])
+        x, y = int(n["x"]) - 6, int(n["y"] + n["height"] / 2)
+        return t.colours(x, y, x + 3, y + 1, "Quick Add")
+    here, away = frame("Task"), frame("Description")
+    assert here != away
+    t.type("Sand the door")
+    t.key(TAB)
+    t.wait("the keyboard's frame round it", lambda: (frame("Task"), frame("Description")) == (away, here))
+    t.type("With the fine paper tomorrow")
+    assert high() == low
+    t.key(SHIFT, ENTER)
+    t.type("Then oil it")
+    t.sees("Then oil it", title="Quick Add")
+    t.wait("a taller window", lambda: high() > low)
+    # (Nothing in it is read, and leaving would lose it.)
+    t.sees("Date Add…", title="Quick Add")
+    t.key(ESC)
+    t.sees("Leave without adding this task?", title="Quick Add")
+    t.press("Button", "Cancel", title="Quick Add")
+    t.key(ENTER)
+    gone()
+    made("Sand the door", "With the fine paper tomorrow\nThen oil it")
+    # In the line: the field shows it as it is typed.
+    open_it()
+    t.type("Buy oak tomorrow // From the yard, ask @Sam p1")
+    has("Description", "From the yard, ask @Sam p1")
+    t.sees("Date Tomorrow", "Labels Add…", "Priority Add…", title="Quick Add")
+    # What is changed in the field is the field's from then on.
+    t.key(TAB)
+    t.type(" or p2")
+    has("Description", "From the yard, ask @Sam p1 or p2")
+    has("Task", "Buy oak tomorrow")
+    # And the line can add to it, without taking anything away.
+    t.key(SHIFT, TAB)
+    t.type(" // Two boards")
+    t.sees("Two boards", title="Quick Add")
+    t.key(ENTER)
+    gone()
+    made("Buy oak", "From the yard, ask @Sam p1 or p2\nTwo boards")
+    # A click on the sign makes it ordinary, and one in its text doesn't.
+    open_it()
+    t.type("Pick a // or b")
+    has("Description", "or b")
+    n = next(n for n in t.nodes("Quick Add") if n.get("name") == "Task" and "Text" in n["role"])
+    x, y, high_ = int(n["x"]), int(n["y"]), int(n["height"])
+    # (Its middle alone: the frame round it is blue too.)
+    seen = t.colours(x, y + 6, x + 120, y + high_ - 6, "Quick Add")
+    blue = sorted({i % 240 / 2 for i, (r, g, b) in enumerate(seen) if b > r + 60})
+    at = lambda dx: t.click({"x": x + dx, "y": y, "width": 0, "height": high_}, "Quick Add")
+    at(blue[-1] - 12)
+    t.type("+")
+    t.wait("a changed description", lambda: "+" in said("Description"))
+    at(blue[0] + 4)
+    has("Description", "")
+    t.key(ESC)
+    gone()
+    # The line in the list and the one in Terminal read it too.
+    t.do("show:#Kitchen")
+    t.add("Oil the hinges // Not the ones of the oven")
+    t.sees("Not the ones of the oven")
+    made("Oil the hinges", "Not the ones of the oven")
+    t.cli("--add", "Wax the table // Twice", "--wait")
+    made("Wax the table", "Twice")
+
+
+@test
 def a_card_has_room_for_what_its_task_says():
     t = yield T("room")
     t.app()
@@ -918,13 +1088,16 @@ def an_upgrade_in_place_keeps_what_was_typed():
     t.wait("Quick Add", lambda: t.d.window("Quick Add"))
     t.type("Half a task tomorrow")
     t.sees("Half a task tomorrow", title="Quick Add")
+    t.key(TAB)
+    t.type("Half a description")
+    t.sees("Half a description", title="Quick Add")
     exe = Path(f"/proc/{p.pid}/exe")
     shutil.copy2(desk.BIN / "tickbox", new)
     new.replace(own)
     t.wait("the old file gone", lambda: os.readlink(exe) == f"{own} (deleted)")
     p.send_signal(signal.SIGURG)
     t.wait("the new program", lambda: os.readlink(exe) == str(own))
-    t.sees("Half a task tomorrow", title="Quick Add")
+    t.sees("Half a task tomorrow", "Half a description", title="Quick Add")
     t.sees("Half a comment", title="Tickbox")
     t.sees("Ask two suppliers", title="Choose the worktop")
     assert t.tasks("Half a task") == []
@@ -1699,6 +1872,73 @@ def a_circle_fills_beside_the_line_of_the_hour():
     drawn = itertools.accumulate(iter(t.frames, None))
     t.wait("a movement", lambda: next(drawn) > 40)
     t.wait("a full circle", lambda: t.colour(*circle)[1] < 160)
+
+
+@test
+def a_long_column_says_that_it_goes_on():
+    """By a fade where there are more tasks, and a bar that is there when
+    it is wanted. Neither takes anything from the cards."""
+    t = yield T("column", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", size="2560x1200")
+    t.app()
+    for n in range(12):
+        t.tell(elsewhere={"type": "item_add", "args": {"content": f"Shelf {n + 1:02} is measured again before the wood is ordered", "priority": 3, "due": {"date": "2026-12-23"}}})
+    for command in ("sync", "place:today", "spacing:roomy", "layout:board", "group:priority"):
+        t.do(command)
+    t.sees("Shelf 12")
+    # (A window is nowhere until its first picture is on the screen.)
+    t.drawn(t.d.window())
+    c = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")["content"]
+    point = lambda x, y: t.ts("move", c["x"] + x, c["y"] + y)
+    # (Those in columns that the window has whole.)
+    cards = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and 200 < n["x"] < c["width"] - 260 and n["height"] > 50]
+    first = t.still("the first card", lambda: next((n for n in cards() if "Choose the worktop" in n["name"]), None))
+    # Nothing is narrower for the bar: a title is broken for this width.
+    assert {n["width"] for n in cards()} == {first["width"]}, {n["name"]: n["width"] for n in cards()}
+    assert len({n["x"] for n in cards()}) > 1, "one column says nothing"
+    above, below = (lambda: t.node("Image", "More Tasks Above")), (lambda: t.node("Image", "More Tasks Below"))
+    assert below() and not above()
+    # (The foot of the column, over a card and in the gap beside it.)
+    foot, right = below()["y"] + below()["height"], first["x"] + first["width"]
+    gap = lambda: t.colours(right + 1, first["y"], right + 19, foot)
+    ground = t.colour(right + 1, first["y"])
+    near = lambda a, b, by: all(abs(x - y) <= by for x, y in zip(a, b))
+    assert near(t.colour(right - 20, foot - 1), ground, 6)
+    # The bar comes with the pointer, in the gap and not on a card.
+    point(first["x"] + 60, first["y"] + 60)
+    t.wait("no bar", lambda: set(gap()) == {ground})
+    point(right - 4, first["y"] + 60)
+    t.wait("the bar", lambda: set(gap()) != {ground})
+    # (Points from the cards on its left, across it and to those on its right,
+    # along a line of the picture, which has two pixels to a point.)
+    def across():
+        line = [colour != ground for colour in gap()[36 * 40 : 36 * 41]]
+        return line.index(True) / 2 + 1, sum(line) / 2, line[::-1].index(True) / 2 + 1
+    assert across() == (7, 6, 7), across()
+    point(right + 10, first["y"] + 60)
+    t.wait("a wider bar", lambda: across() == (5, 8, 7))
+    # Dragged to its end, it shows the last task, with nothing under it.
+    t.ts("drag", c["x"] + right + 10, c["y"] + first["y"] + 20, c["x"] + right + 10, c["y"] + foot + 40)
+    t.wait("the end", lambda: above() and not below())
+    assert near(t.colour(right - 20, first["y"]), ground, 6)
+    point(first["x"] + 60, first["y"] + 60)
+    t.wait("no bar again", lambda: set(gap()) == {ground})
+    # The wheel turns the column in the gap too, and on a fade.
+    point(right + 10, first["y"] + 100)
+    t.ts("wheel", -2)
+    t.wait("both fades", lambda: above() and below())
+    point(right - 20, first["y"] + 5)
+    t.ts("wheel", -60)
+    t.wait("the top", lambda: below() and not above())
+    # A task that the keys go to is clear of the fade.
+    t.do(f"added:{t.tasks(first['name'])[0]['id']}")
+    seen = set()
+    for _ in range(9):
+        t.key(DOWN)
+        n = t.still("the task", lambda: next((n for n in cards() if n.get("selected")), None))
+        if below():
+            assert n["y"] + n["height"] <= below()["y"] + 1, n
+        seen.add(n["name"])
+    assert len(seen) > 6, seen
 
 
 @test

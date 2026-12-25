@@ -29,7 +29,7 @@ use crate::{
     marks::{self, Mark},
     motion, say,
     sizes::{Sizes, sized},
-    win::{Main, Spot},
+    win::{Main, Spot, with_command},
     words::{self, count, w},
 };
 
@@ -573,7 +573,7 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
                 v.check(&id, cx);
                 return;
             }
-            if e.modifiers.platform || e.modifiers.shift {
+            if with_command(&e.modifiers) || e.modifiers.shift {
                 v.choose(&id, e.modifiers.shift, cx);
                 return;
             }

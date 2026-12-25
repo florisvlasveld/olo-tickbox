@@ -20,7 +20,7 @@ use crate::{
     list::{self, Item, Line},
     marks::{self, Mark},
     sizes::sized,
-    win::Main,
+    win::{Main, with_command},
     words::{self, w},
 };
 
@@ -289,7 +289,7 @@ fn press(v: &mut Main, i: usize, at: Point<Pixels>, cx: &mut Cx<Main>) {
             return;
         }
     }
-    if keys.platform || keys.shift {
+    if with_command(&keys) || keys.shift {
         v.choose(&id, keys.shift, cx);
         return;
     }

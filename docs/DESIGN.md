@@ -284,7 +284,8 @@ on. No window has a switch for it.
 **Quick Add** is read as it is typed, on the window's own thread, because it
 only looks at one line and names already in memory. It returns the words it
 understood with their places in the line, so the window can mark them. Any
-word it doesn't know stays in the title.
+word it doesn't know stays in the title. After a `//` that stands by itself
+comes the description, which is taken as it was typed.
 
 **Dates** are read in English, Dutch, German and Spanish. The account's
 language comes first, then English. What is sent depends on what was read:

@@ -129,8 +129,9 @@ What helps to know about it:
   (`notes.new_id()`). The end of the first can be heard after the second
   shows, and with one number between them it ends both.
 - A window answers on its socket before its first picture is on the screen.
-  A click then goes past it. Ask `{"window_picture": SURFACE}` until it says
-  `ready`, as the tests' `click` does.
+  A click then goes past it, and `list_windows` says that it is 0 points wide.
+  Ask `{"window_picture": SURFACE}` until it says `ready`, as the tests' `drawn`
+  does.
 - Olo's palette lists other programs under Other Apps, after Ctrl is tapped
   a second time.
 
@@ -157,6 +158,13 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - Olo's keyboard profiles list Olo's own apps. Our menu keys work, but they
   can't be changed in Preferences and Keyboard Shortcuts… doesn't list the
   single ones. That is why Tasks ▸ Single Keys… exists.
+- `ScrollView` with `auto_hide` gives its bar 14 points of what it holds. Text
+  that was broken for the full width is then cut, line by line. A column of the
+  board has a set width and its bar beside it (`app/src/more.rs`).
+- `SlimScrollBar` is told where the view is when it is made, so it has to be made
+  again for each step. `more::Bar` is a small view that does only that. It hears
+  of the scroller with `on_scroll_of`, and the window around it isn't laid out
+  again.
 - A new `ListModel` or `ScrollHandle` needs a new element ID too, or the list
   keeps drawing the old one's rows.
 - A list draws a row again only when the row's key changed. Whatever it shows
@@ -164,6 +172,30 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   (`faces::turn()`).
 - A small window uses `panel::bare_form`, which has no ground of its own, and
   opens with `panel::small`, so that it fits its content.
+- `TextField::no_controls` leaves out line breaks as well, because they are
+  control characters. A field of several lines never has it. `engine/src/edit.rs`
+  takes the other control characters out of descriptions and comments.
+- A field's own `is_focused()` says what its last picture said. The view that
+  holds it asks the `Child` (`self.about.is_focused(cx)`), and draws again with
+  `on_focus_changed` when it paints the keyboard's frame itself.
+
+## The command key
+
+⌘ comes to an app as the right Ctrl. `Modifiers::platform` is never set, so ask
+`win::with_command`.
+
+On a Mac's keyboard `app_server` sends some keys as others to every app whose ID
+doesn't begin with `olo.`, and Tickbox is one of those
+(`crates/app_server/src/keymap.rs`):
+
+| Pressed | What Tickbox gets |
+| --- | --- |
+| ⌘↑, ⌘↓ | ⌘ with Home, ⌘ with End |
+| ⌘←, ⌘→ | Home, End |
+| ⌘⌫ | ⇧Home, then ⌫ |
+
+So ⇧Home may do nothing in a list: ⌘⌫ once went to the first row and asked to
+delete that task. The test `the-command-key-is-heard` has all of this.
 
 ## Text size and spacing
 

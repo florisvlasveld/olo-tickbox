@@ -18,6 +18,7 @@ mod list;
 mod log;
 mod markdown;
 mod marks;
+mod more;
 mod motion;
 mod panel;
 mod pick;

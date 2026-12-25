@@ -1877,3 +1877,9 @@ En calendrier
 
 As Table
 En grille
+
+More Tasks Above
+Autres tâches au-dessus
+
+More Tasks Below
+Autres tâches en dessous

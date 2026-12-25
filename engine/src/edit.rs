@@ -185,6 +185,12 @@ pub const TITLE: usize = 500;
 pub const DESCRIPTION: usize = 16383;
 pub const COMMENT: usize = 15000;
 
+/// Text of more than one line, as it is sent: of the control characters
+/// that a paste can bring, only line breaks and tabs stay.
+fn long(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect()
+}
+
 /// Adds a task; the ID it has until Todoist gives one.
 pub fn add(w: &World, n: &New) -> (Step, Id) {
     let id: Id = new_id().into();
@@ -196,7 +202,7 @@ pub fn add(w: &World, n: &New) -> (Step, Id) {
     let mut a = json!({ "content": n.title });
     let mut put = |k: &str, v: Value| a[k] = v;
     if !n.description.is_empty() {
-        put("description", json!(n.description));
+        put("description", json!(long(&n.description)));
     }
     // (One of these three says where: a section or a parent knows its
     // project, and Todoist wants the project with them.)
@@ -269,7 +275,7 @@ pub fn title(t: &Task, title: &str) -> Step {
 }
 
 pub fn description(t: &Task, text: &str) -> Step {
-    Step::both(Did::Change, update("item_update", &t.id, json!({ "description": text })), update("item_update", &t.id, json!({ "description": t.description })))
+    Step::both(Did::Change, update("item_update", &t.id, json!({ "description": long(text) })), update("item_update", &t.id, json!({ "description": t.description })))
 }
 
 pub fn priority(t: &Task, priority: u8) -> Step {
@@ -592,7 +598,7 @@ pub fn drop_reminder(w: &World, id: &Id) -> Step {
 /// A comment on a task or a project. A file waits in the outbox under
 /// `path` until it is sent.
 pub fn comment(on: &str, id: &str, text: &str, file: Option<Value>, tell: Option<&[Id]>) -> Step {
-    let mut a = json!({ on: id, "content": text });
+    let mut a = json!({ on: id, "content": long(text) });
     if let Some(who) = tell {
         a["uids_to_notify"] = who.iter().map(|w| json!(&**w)).collect();
     }
@@ -604,7 +610,7 @@ pub fn comment(on: &str, id: &str, text: &str, file: Option<Value>, tell: Option
 }
 
 pub fn change_comment(id: &str, was: &str, text: &str) -> Step {
-    Step::both(Did::Comment, update("note_update", id, json!({ "content": text })), update("note_update", id, json!({ "content": was })))
+    Step::both(Did::Comment, update("note_update", id, json!({ "content": long(text) })), update("note_update", id, json!({ "content": was })))
 }
 
 pub fn delete_comment(id: &str) -> Step {

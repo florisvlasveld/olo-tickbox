@@ -296,7 +296,7 @@ Comments show the person's letter or picture, name, time and text. Files are
 rows with an icon, name and size. A click opens the file in Olo's viewer or
 the app for its type, after a download that shows its progress. The field at
 the foot takes a file from a paper clip, by dropping it or by pasting it.
-⌘Return sends. A comment can get a reaction, and "Notify…"
+Return begins a new line and ⌘Return sends. A comment can get a reaction, and "Notify…"
 chooses who hears of it.
 
 In a window under 744 points wide the card fills it below the menu bar. Under
@@ -336,12 +336,26 @@ repeat (Postpone).
 
 ![The board](pictures/board.png)
 
-A column for each section, 236 wide and 12 apart, or for each value it is
+A column for each section, 236 wide and 20 apart, or for each value it is
 grouped by. Cards have the row's circle, up to three lines of title, and what
 the second line of a row has on up to two lines, with `CARD_RADIUS` corners.
 Cards drag between and within columns. A column's right click has the
 section's commands. An empty column keeps its New Task line. The last column
 is New Section.
+
+A column that is longer than the window scrolls by itself, and nothing for that
+takes room from its cards: they are as wide as those in every other column.
+
+- Where there are more tasks above or below, the cards fade into the ground
+  over 24 points. The fade grows as the first card goes out of sight, so it
+  never appears at once. A task that the keys go to stands clear of it.
+- Olo's slim bar is in the gap beside the column, with 7 points on both sides
+  (5 when it is wide under the pointer). It shows while the column scrolls and
+  when the pointer comes near. The rest of the time the fade alone says that
+  there is more.
+
+The list, the sidebar and the calendar have one long thing to scroll and an
+edge to put a bar at, so they keep Olo's usual bar.
 
 ### Calendar
 
@@ -423,15 +437,24 @@ same field as the date panel.
 
 ![Quick Add](pictures/quick-add.png)
 
-A window of 460 points with one line. Words it understood are marked in the
-line. Under it stand the fields they set: Date, Project, Priority and Labels
+A window of 460 points with a line for the task and a field for its
+description. Words it understood are marked in the line. Under it stand the
+fields they set: Date, Project, Priority and Labels
 from the start, so the window stays as it is while a line is typed. Deadline,
 Duration, Assignee and Reminders come when they are named. A click on a field
 changes it, and a click on a marked word makes it ordinary text again.
 
+The description's field is as high as the line and grows with its text up to
+six lines, and then it scrolls. Tab goes there from the line. ⇧Return begins a
+new line in it. What follows a ` // ` in the line is the description too, and
+nothing in it is read. The field shows it as it is typed. Typing in the field
+moves all of it there, out of the line. When both say something, the line's
+part comes under the field's, so neither hides what was typed in the other. A
+click between the two slashes makes them ordinary text.
+
 `#`, `/`, `@`, `+` and `!` open a list of names under the word. Tab or Return
-takes one. Return adds the task. ⌘Return adds it and opens it. Escape closes,
-and asks only when more than the title was typed.
+takes one. Return adds the task, from the description too. ⌘Return adds it and
+opens it. Escape closes, and asks only when more than the title was typed.
 
 After adding, the window closes. If the main window is open and shows the
 place the task went to, the list chooses it.

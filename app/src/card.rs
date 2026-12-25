@@ -38,7 +38,7 @@ use crate::{
     say,
     sizes::{Sizes, sized},
     view::{does, tool},
-    win::{After, Main, Msg as Say, again},
+    win::{After, Main, Msg as Say, again, with_command},
     words::{self, count, w},
 };
 
@@ -63,7 +63,7 @@ const TEXT: f32 = CHECK + 10.0;
 /// From here on a title says how much is left.
 /// How many characters more a field takes, once little is left, or how
 /// many it has too many. True when it can't be kept.
-fn count_of(n: usize, most: usize, p: &olo_theme::Palette) -> (Option<StringView>, bool) {
+pub fn count_of(n: usize, most: usize, p: &olo_theme::Palette) -> (Option<StringView>, bool) {
     let over = n > most;
     if n < most - most / 10 {
         return (None, false);
@@ -178,10 +178,11 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
     cx.invalidate();
 }
 
-// The card's fields, in the person's text size.
+// The card's fields, in the person's text size. (Never `no_controls` for
+// one of several lines: a line break is a control character too.)
 
 fn comment_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
-    let f = text_field(cx, |f| f.name(w("Comment")).hint(w("Comment")).multiline(false).no_controls().font_size(sized().plain()).window_handles_paste().with_text(text));
+    let f = text_field(cx, |f| f.name(w("Comment")).hint(w("Comment")).multiline(false).font_size(sized().plain()).window_handles_paste().with_text(text));
     cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
         if matches!(e, TextFieldEvent::Changed) {
             offer_names(v, cx);
@@ -203,7 +204,7 @@ fn title_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
 
 /// A description, or a comment that is changed.
 fn long_field(name: SharedString, text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
-    let f = text_field(cx, |f| f.name(name.clone()).hint(name).multiline(false).no_controls().font_size(sized().plain()).with_text(text));
+    let f = text_field(cx, |f| f.name(name.clone()).hint(name).multiline(false).font_size(sized().plain()).with_text(text));
     cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| {
         if matches!(e, TextFieldEvent::Changed) {
             cx.invalidate();
@@ -1021,12 +1022,19 @@ fn face(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
 
 fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
     let (key, md) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
-    if md.platform && matches!(key, "up" | "down") {
-        beside(v, if key == "up" { -1 } else { 1 }, cx);
+    // (On a Mac's keyboard Olo sends ⌘↑ and ⌘↓ as Ctrl with Home and End to
+    // every app whose ID isn't one of its own.)
+    let by = match key {
+        "up" | "home" => -1,
+        "down" | "end" => 1,
+        _ => 0,
+    };
+    if with_command(&md) && by != 0 {
+        beside(v, by, cx);
         cx.stop_propagation();
         return;
     }
-    if md.platform && key == "enter" {
+    if with_command(&md) && key == "enter" {
         if v.card.as_ref().is_some_and(|c| c.changing.is_some()) {
             _ = command(v, "keep-comment", "", cx);
         } else {
@@ -1607,7 +1615,7 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
     col = col.capture_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| {
         let Some(c) = v.card.as_mut().filter(|c| c.comment.is_focused(cx)) else { return };
         let Some(n) = &mut c.names else { return };
-        match (e.keystroke.key.as_str(), e.keystroke.modifiers.platform) {
+        match (e.keystroke.key.as_str(), with_command(&e.keystroke.modifiers)) {
             ("escape", _) => c.names = None,
             (k, false) => match n.key(k) {
                 Some(Some(i)) => name(v, i, cx),

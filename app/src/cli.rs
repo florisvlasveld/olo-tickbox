@@ -221,6 +221,9 @@ pub fn add(text: &str, wait: bool) -> ExitCode {
     if q.title.chars().count() > edit::TITLE {
         return fail(format!("a title has at most {} characters", edit::TITLE));
     }
+    if q.description.chars().count() > edit::DESCRIPTION {
+        return fail(format!("a description has at most {} characters", edit::DESCRIPTION));
+    }
     let new = crate::quick::made(&q, &New { priority: 1, ..New::default() }, &b.shown);
     let (step, id) = edit::add(&b.shown, &new);
     if let Err(e) = change(step, wait) {

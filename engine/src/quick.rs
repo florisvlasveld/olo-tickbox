@@ -1,6 +1,7 @@
 //! One line of text read as a task, as Todoist's Quick Add does:
 //! `Call the plumber tomorrow 9:00 #Kitchen /Water @phone p1 {fri} !30mb`.
-//! What isn't understood stays in the name.
+//! What isn't understood stays in the name, and what stands after a `//` is
+//! the description.
 
 use std::ops::Range;
 
@@ -22,6 +23,8 @@ pub enum Kind {
     Label,
     Reminder,
     Person,
+    /// The "//" and all that follows it.
+    Description,
 }
 
 /// Words that were understood, and where they stand.
@@ -49,6 +52,8 @@ pub struct Quick {
     /// Whose it is, by the "+" and a name.
     pub who: Option<Id>,
     pub reminders: Vec<Remind>,
+    /// As it was typed: nothing in it is read.
+    pub description: String,
     pub marks: Vec<Mark>,
 }
 
@@ -90,11 +95,23 @@ fn word(rest: &str) -> &str {
     &rest[..rest.find(char::is_whitespace).unwrap_or(rest.len())]
 }
 
+/// The sign that a description follows.
+pub const ABOUT: &str = "//";
+
+/// Where the description begins: at the first "//" that stands by itself
+/// after something else. (An address has one too, and so has code.)
+fn about(line: &str) -> Option<usize> {
+    let alone = |i: usize| line[..i].ends_with(char::is_whitespace) && line[i + ABOUT.len()..].chars().next().is_none_or(char::is_whitespace);
+    line.match_indices(ABOUT).map(|(i, _)| i).find(|i| alone(*i) && !line[..*i].trim().is_empty())
+}
+
 /// A line, read against the names there are. `into` is the project it goes
 /// to when the line names none: its sections are the ones `/` finds.
 /// `plain` are words the person said are ordinary text.
 pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[String]) -> Quick {
     let mut q = Quick::default();
+    let about = about(line).filter(|_| !plain.iter().any(|p| p == ABOUT)).map(|i| line.split_at(i));
+    let line = about.map_or(line, |(before, _)| before);
     let is_plain = |span: &Range<usize>| plain.iter().any(|p| *p == line[span.clone()]);
     let mut at = 0;
     let starts: Vec<usize> = line.char_indices().filter(|(i, ch)| !ch.is_whitespace() && line[..*i].chars().next_back().is_none_or(char::is_whitespace)).map(|(i, _)| i).collect();
@@ -212,6 +229,10 @@ pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[Str
     }
     left.push_str(&line[from..]);
     q.title = left.split_whitespace().collect::<Vec<_>>().join(" ");
+    if let Some((before, said)) = about {
+        q.description = said[ABOUT.len()..].trim().to_owned();
+        q.marks.push(Mark { span: before.len()..before.len() + said.len(), kind: Kind::Description });
+    }
     q
 }
 

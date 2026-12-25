@@ -4,8 +4,8 @@
 use std::{cell::Cell, rc::Rc};
 
 use olo_kit::{
-    Bounds, Cx, Element, InteractiveElement as _, IntoElement as _, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels, Point, ScrollHandle, Styled as _, agent, canvas,
-    div, metrics as m, point, px, size, style, theme,
+    Bounds, Child, Cx, Element, InteractiveElement as _, IntoElement as _, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels, Point, ScrollHandle, Styled as _, agent,
+    canvas, div, metrics as m, point, px, size, style, theme,
     widgets::{Button, SCROLL_BAR, ScrollView, StringView},
 };
 use tickbox_core::{
@@ -17,15 +17,15 @@ use tickbox_core::{
 use crate::{
     card, list,
     marks::{self, CHECK, Fact, Mark},
+    more::{self, Bar, End, GAP},
     motion::{self, Slide},
     say,
     sizes::{Sizes, sized},
     view::{does, tool},
-    win::{Main, Spot},
+    win::{Main, Spot, with_command},
     words::w,
 };
 
-const GAP: f32 = 12.0;
 const HEAD: f32 = 36.0;
 const PAD: f32 = 12.0;
 const TEXT: f32 = PAD + CHECK + 10.0;
@@ -50,6 +50,7 @@ pub struct Column {
     name: String,
     pub cards: Vec<Card>,
     scroll: ScrollHandle,
+    bar: Option<Child<Bar>>,
     open: usize,
     /// Its cards make room for each other.
     pub slide: Option<Slide<Card>>,
@@ -114,8 +115,8 @@ pub fn lay(v: &mut Main, moves: bool) {
             cards.push(Card { row: r.clone(), facts, title, project, who, waiting: stuck.contains(&t.id), done: t.checked || v.lingering.contains_key(&t.id), top: y, high });
             y += high + z.card_gap();
         }
-        let was = old.iter().position(|c| c.heading == g.heading).map(|n| old.swap_remove(n));
-        let kept = was.as_ref().map(|c| c.scroll.clone());
+        let mut was = old.iter().position(|c| c.heading == g.heading).map(|n| old.swap_remove(n));
+        let (kept, bar) = was.as_mut().map(|c| (c.scroll.clone(), c.bar.take())).unwrap_or_default();
         let slide = was.filter(|c| moves && (v.here.is() || c.slide.is_some())).and_then(|c| {
             let key = |x: &Card| motion::key(v.book.now(&x.row.task.id));
             let now = cards.iter().map(|x| motion::To { key: key(x), high: x.high + z.card_gap(), still: false }).collect();
@@ -123,7 +124,7 @@ pub fn lay(v: &mut Main, moves: bool) {
             Slide::on(c.slide, stood, now, seen, v.scale)
         });
         let name = if g.heading == Heading::Plain { w("No Section").to_string() } else { list::heading_words(v, &g.heading) };
-        out.push(Column { heading: g.heading.clone(), name, open: cards.iter().filter(|c| !c.row.task.checked).count(), cards, scroll: kept.unwrap_or_default(), slide });
+        out.push(Column { heading: g.heading.clone(), name, open: cards.iter().filter(|c| !c.row.task.checked).count(), cards, scroll: kept, bar, slide });
     }
     v.board.columns = out;
 }
@@ -172,7 +173,9 @@ fn find(v: &Main, id: &Id) -> Option<(usize, usize)> {
 pub fn reveal(v: &Main, id: &Id) {
     let Some((k, i)) = find(v, id) else { return };
     let c = &v.board.columns[k];
-    c.scroll.reveal_span(px(c.cards[i].top), px(c.cards[i].top + c.cards[i].high));
+    let (top, high) = (c.cards[i].top, c.cards[i].high);
+    let clear = more::clear(high, f32::from(c.scroll.bounds().size.height));
+    c.scroll.reveal_span(px((top - clear).max(0.0)), px(top + high + clear));
 }
 
 /// The focus goes to another card: along its column, or to the one beside.
@@ -256,7 +259,7 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         v.check(&id, cx);
         return;
     }
-    if e.modifiers.platform || e.modifiers.shift {
+    if with_command(&e.modifiers) || e.modifiers.shift {
         v.choose(&id, e.modifiers.shift, cx);
         return;
     }
@@ -487,7 +490,17 @@ pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     div()
         .relative()
         .size_full()
-        .child(canvas(move |_, b| area.set(b)).paint_key(style::key((room.to_bits(), high.to_bits()))).absolute().inset_0())
+        // (Its own ground, as a list has: a column may stand anywhere against
+        // the window's edge.)
+        .child(
+            canvas(move |g, b| {
+                style::fill_rect(g, style::snap(g, b), style::c(theme::palette().panel_background));
+                area.set(b)
+            })
+            .paint_key(style::key((room.to_bits(), high.to_bits())))
+            .absolute()
+            .inset_0(),
+        )
         .on_mouse_down(MouseButton::Left, cx.listener(|v: &mut Main, e: &MouseDownEvent, cx| press(v, e, cx)))
         .on_mouse_down(
             MouseButton::Right,
@@ -556,9 +569,10 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
     } else {
         0.0
     };
+    // (Not narrower beside a bar: the titles were broken for this width.)
     let mut body = div()
         .relative()
-        .w_full()
+        .w(px(wide))
         .h(px(foot.max(rest) + last + m::SPACING))
         .child(olo_kit::view_canvas::<Main>(move |v, g, b| paint(v, g, b, k)).key_by::<Main>(move |v| card_key(v, k)).absolute().inset_0());
     if adding {
@@ -625,16 +639,22 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
             .h(px(2.0)),
         );
     }
-    let scroll = v.board.columns[k].scroll.clone();
-    div()
-        .w(px(wide))
-        .h_full()
-        .flex_shrink_0()
-        .flex()
-        .flex_col()
-        .child(head)
-        .child(div().w_full().flex_1().min_h_0().child(ScrollView::new(&scroll).border(false).auto_hide(true).child(body)))
-        .into_element()
+    let c = &mut v.board.columns[k];
+    let scroll = c.scroll.clone();
+    let bar = &*c.bar.get_or_insert_with(|| cx.new_view(|_| Bar::new(&scroll)));
+    // (The gap beside it scrolls the column too, and has its bar.)
+    let whole = || div().absolute().left(px(0.0)).top(px(0.0)).bottom(px(0.0));
+    let cards = div()
+        .relative()
+        .w_full()
+        .flex_1()
+        .min_h_0()
+        .child(canvas(olo_kit::review::scroll_area).paint_key(0).absolute().inset_0())
+        .child(whole().id(format!("cards-{}", scroll.id())).w(px(wide + GAP)).track_scroll(&scroll).overflow_y_scroll().child(body))
+        .child(more::fades(&scroll, End::Top, rest - sized().card_gap()))
+        .child(more::fades(&scroll, End::Foot, rest - sized().card_gap()))
+        .child(whole().w(px(wide + GAP)).child(bar));
+    div().w(px(wide)).h_full().flex_shrink_0().flex().flex_col().child(head).child(cards).into_element()
 }
 
 /// The pointer, from a dragged card's top left.

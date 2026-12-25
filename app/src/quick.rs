@@ -6,9 +6,9 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 
 use jiff::Zoned;
 use olo_kit::{
-    Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseUpEvent, ParentElement as _, SharedString, Styled as _, View, WindowCx,
-    WindowHandle, div, metrics as m, open_window, px, style, theme,
-    widgets::{StringView, TextControl, TextField, TextFieldEvent, control, open_alert, text_field},
+    Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, ScrollHandle,
+    SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, px, style, theme,
+    widgets::{ScrollView, StringView, TextControl, TextField, TextFieldEvent, control, open_alert, text_field},
 };
 use olo_sync::Mutex;
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,8 @@ type Colors = Rc<dyn Fn(&str, &olo_theme::Palette) -> Vec<(Range<usize>, Hsla)>>
 
 const WIDE: f32 = 460.0;
 const MOST: usize = 6;
+/// The lines a description shows before it scrolls.
+const LINES: usize = 6;
 
 /// The ink of the words that were understood.
 pub fn colors(marks: &[Mark]) -> Option<Colors> {
@@ -54,6 +56,10 @@ pub fn colors(marks: &[Mark]) -> Option<Colors> {
 pub fn made(q: &Quick, into: &New, world: &World) -> New {
     let mut n = into.clone();
     n.title = q.title.clone();
+    // (Two ways to say it, and what was typed in one never hides the other.)
+    if !q.description.is_empty() {
+        n.description = if n.description.trim().is_empty() { q.description.clone() } else { format!("{}\n{}", n.description.trim_end(), q.description) };
+    }
     n.due = if q.undated { None } else { q.due.clone().or(n.due) };
     n.deadline = q.deadline.or(n.deadline);
     n.minutes = q.minutes.or(n.minutes);
@@ -118,6 +124,9 @@ pub fn facts(q: &Quick, world: &World, now: &Zoned) -> Vec<Fact> {
     for l in &q.labels {
         out.push(Fact::Label(l.clone(), world.label(l).map_or_else(|| "charcoal".into(), |l| l.color.clone())));
     }
+    if !q.description.is_empty() {
+        out.push(Fact::Note(crate::markdown::plain(&q.description)));
+    }
     out
 }
 
@@ -131,6 +140,10 @@ pub struct Suggest {
 }
 
 pub fn suggest(line: &str, cursor: usize, world: &World, into: Option<&str>, q: &Quick) -> Option<Suggest> {
+    // (A sign in the description is only a sign.)
+    if q.marks.iter().any(|m| m.kind == Kind::Description && m.span.start < cursor) {
+        return None;
+    }
     let asked = quick::asking(line, cursor)?;
     let sought = fold(&asked.so_far);
     let (sign, all): (char, Vec<(String, Sign)>) = match asked.kind {
@@ -251,9 +264,14 @@ pub fn put<V: View>(f: &Child<TextField>, s: &Suggest, i: usize, cx: &mut Cx<V>)
     }
 }
 
-/// A click on a word that was read makes it ordinary text.
+/// A click on a word that was read makes it ordinary text. Of a
+/// description only its sign does: the rest of it is text already, and a
+/// click there is to change it.
 pub fn toggled(text: &str, caret: Range<usize>, marks: &[Mark]) -> Option<String> {
     let m = marks.iter().find(|m| caret.is_empty() && m.span.start < caret.start && caret.start < m.span.end)?;
+    if m.kind == Kind::Description {
+        return (caret.start < m.span.start + quick::ABOUT.len()).then(|| quick::ABOUT.to_owned());
+    }
     text.get(m.span.clone()).map(str::to_owned)
 }
 
@@ -262,6 +280,7 @@ pub enum Msg {
     Made(Result<Step, Not>, Id, bool),
     Act(Act),
     Changed,
+    Described,
     Entered,
 }
 
@@ -269,6 +288,9 @@ pub struct Add {
     book: Arc<Book>,
     signed_in: bool,
     line: Child<TextField>,
+    /// The description: what was typed here, and what the line says of it.
+    about: Child<TextField>,
+    scroll: ScrollHandle,
     read: Quick,
     /// What was set in a field, or is the window's own project.
     into: New,
@@ -327,6 +349,13 @@ impl Add {
             TextFieldEvent::Entered => cx.send(Msg::Entered),
             _ => {}
         });
+        let scroll = ScrollHandle::new();
+        let about = text_field(cx, |f| f.name(w("Description")).hint(w("Description")).multiline(true).scrolled_by(&scroll));
+        cx.subscribe(&about, |_: &mut Add, e: &TextFieldEvent, cx| match e {
+            TextFieldEvent::Changed => cx.send(Msg::Described),
+            TextFieldEvent::Entered => cx.send(Msg::Entered),
+            _ => {}
+        });
         line.focus(cx);
         let to = cx.messenger();
         let ear = hub().listen(move |t| _ = to.send(Msg::Told(t)));
@@ -334,6 +363,8 @@ impl Add {
             book: hub().book(),
             signed_in: !hub().loaded() || hub().account().is_some(),
             line,
+            about,
+            scroll,
             read: Quick::default(),
             into,
             plain: saved.plain,
@@ -348,8 +379,8 @@ impl Add {
                 f.replace_all(&saved.text, cx);
                 f.caret_to_end(cx);
             });
-            v.reread(cx);
         }
+        v.reread(cx);
         v
     }
 
@@ -365,8 +396,22 @@ impl Add {
         self.names = suggest(&text, cursor, world, self.into.project.as_deref(), &self.read);
         let colors = colors(&self.read.marks);
         self.line.update(cx, |f, cx| f.set_colors(colors, cx));
+        let said = self.task().description;
+        if self.about.read(cx).text() != said {
+            self.about.update(cx, |f, cx| f.set_text(said, cx));
+        }
         self.trouble = None;
         cx.invalidate();
+    }
+
+    /// Something was typed in the description's field. What the line said
+    /// of it is the field's from then on.
+    fn described(&mut self, cx: &mut Cx<Self>) {
+        let said = self.about.read(cx).text().to_owned();
+        if said != self.task().description {
+            self.into.description = said;
+            self.unsay(&[Kind::Description], None, cx);
+        }
     }
 
     fn task(&self) -> New {
@@ -379,8 +424,9 @@ impl Add {
 
     fn enter(&mut self, open: bool, cx: &mut Cx<Self>) {
         self.reread(cx);
-        let n = self.task();
-        if n.title.is_empty() || n.title.chars().count() > edit::TITLE || !self.may() {
+        let mut n = self.task();
+        n.description.truncate(n.description.trim_end().len());
+        if n.title.is_empty() || n.title.chars().count() > edit::TITLE || n.description.chars().count() > edit::DESCRIPTION || !self.may() {
             return;
         }
         let world = &self.book.shown;
@@ -467,7 +513,7 @@ impl Add {
     /// Leaving asks only when there is more to lose than a title.
     fn leave(&mut self, cx: &mut Cx<Self>) {
         let n = self.task();
-        let more = !n.title.is_empty() && (!self.read.marks.is_empty() || self.into.due.is_some() || !self.into.labels.is_empty() || self.into.deadline.is_some());
+        let more = !n.description.trim().is_empty() || !n.title.is_empty() && (!self.read.marks.is_empty() || self.into.due.is_some() || !self.into.labels.is_empty() || self.into.deadline.is_some());
         if !more {
             cx.close_window();
             return;
@@ -485,6 +531,33 @@ impl Add {
             let cmd = cmd.to_owned();
             view.update(cx, move |v: &mut Add, cx| _ = v.command(&cmd, cx));
         });
+    }
+
+    /// The description's field: a line high like the title's, and higher
+    /// with its text until it has `LINES`. Then it scrolls.
+    fn described_in(&mut self, wide: f32, cx: &mut Cx<Self>) -> Element {
+        let (scale, p) = (cx.scale_factor(), theme::palette());
+        let f = self.about.read(cx);
+        let line = f32::from(TextField::line_height_for(scale, style::PLAIN_SIZE));
+        let rows = f.rows_at(px(wide - 2.0 * m::TEXT_INSET)).clamp(1, LINES) as f32;
+        // (The frame is part of the room round the text.)
+        let frame = style::line_pixels(scale) * 2.0 / scale;
+        let room = ((m::CONTROL_HEIGHT - line) / 2.0 * scale).round() / scale;
+        div()
+            .mt(px(m::TIGHT))
+            .h(px(rows * line + 2.0 * room))
+            .on_mouse_down(MouseButton::Left, cx.listener(|v: &mut Add, _: &MouseDownEvent, cx| v.about.focus(cx)))
+            // (Its frame shows the keyboard.)
+            .on_focus_changed(cx.listener(|_: &mut Add, _: &bool, cx| cx.invalidate()))
+            .child(
+                ScrollView::new(&self.scroll)
+                    .auto_hide(true)
+                    .focused(self.about.is_focused(cx))
+                    .background(p.document_background)
+                    .margin(room - frame, room - frame)
+                    .child(div().px(px(m::TEXT_INSET - frame)).child(&self.about)),
+            )
+            .into_element()
     }
 
     fn fields(&mut self, cx: &mut Cx<Self>) -> Vec<Element> {
@@ -538,6 +611,7 @@ impl View for Add {
             Msg::Told(Told::Face | Told::Settings) => {}
             Msg::Told(Told::Sync(..)) => {}
             Msg::Changed => self.reread(cx),
+            Msg::Described => self.described(cx),
             Msg::Entered => self.enter(false, cx),
             Msg::Act(a) => self.act(a, cx),
             Msg::Made(Ok(_), id, open) => {
@@ -661,7 +735,7 @@ impl View for Add {
                     if v.names.take().is_none() {
                         v.leave(cx);
                     }
-                } else if k == "enter" && e.keystroke.modifiers.platform {
+                } else if k == "enter" && crate::win::with_command(&e.keystroke.modifiers) {
                     v.enter(true, cx);
                 } else if let Some(n) = v.names.as_mut().filter(|_| v.line.is_focused(cx)) {
                     match n.key(k) {
@@ -705,9 +779,14 @@ impl View for Add {
                 }),
             )));
         }
-        let trouble = if left > edit::TITLE {
-            Some(count(left - edit::TITLE, "1 character too many", "{n} characters too many"))
-        } else if !self.signed_in {
+        let red = style::c(p.hue_text(olo_theme::Hue::Red));
+        if left > edit::TITLE {
+            let said = count(left - edit::TITLE, "1 character too many", "{n} characters too many");
+            col = col.child(div().mt(px(m::TIGHT)).child(StringView::new(said).wrap(true).color(red)));
+        }
+        let (said, over) = crate::card::count_of(self.about.read(cx).text().chars().count(), edit::DESCRIPTION, &p);
+        col = col.child(self.described_in(wide, cx)).children(said.map(|s| div().mt(px(m::TIGHT)).child(s)));
+        let trouble = if !self.signed_in {
             Some(w("You are signed out. Open Tickbox to sign in.").into())
         } else if !may {
             Some(w("Read-only. Changes are off.").into())
@@ -715,13 +794,13 @@ impl View for Add {
             self.trouble.clone()
         };
         if let Some(t) = trouble {
-            col = col.child(div().mt(px(m::TIGHT)).child(StringView::new(t).wrap(true).color(style::c(p.hue_text(olo_theme::Hue::Red)))));
+            col = col.child(div().mt(px(m::TIGHT)).child(StringView::new(t).wrap(true).color(red)));
         }
         let fields = self.fields(cx);
         if !fields.is_empty() {
             col = col.child(div().mt(px(m::STACK)).flex().flex_col().children(fields));
         }
-        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx))).into_element()
+        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE && !over, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx))).into_element()
     }
 
     fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {

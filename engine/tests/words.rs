@@ -500,6 +500,31 @@ fn ordinary_text_stays_a_name() {
     assert_eq!(quick::read("x /Cabinets", &world(), &context("en"), Some("k"), &[]).section.as_deref(), Some("c"));
 }
 
+/// What follows a "//" by itself is the description, as it was typed: a
+/// date or a sign in it is only a word there.
+#[test]
+fn a_description_follows_its_sign() {
+    let line = "Paint the door tomorrow #Kitchen // Ask @Sam for the p1 brush  on friday ";
+    let q = read(line, "en");
+    assert_eq!((q.title.as_str(), q.description.as_str()), ("Paint the door", "Ask @Sam for the p1 brush  on friday"));
+    assert_eq!((q.due.unwrap().at.unwrap().date(), q.project.as_deref()), ("2025-10-21".into(), Some("k")));
+    assert_eq!((q.labels.len(), q.priority), (0, None));
+    let last = q.marks.last().unwrap();
+    assert_eq!((last.kind, &line[last.span.clone()]), (Kind::Description, "// Ask @Sam for the p1 brush  on friday "));
+    // While it is being typed.
+    for (line, title, about) in [("Paint //", "Paint", ""), ("Paint // ", "Paint", ""), ("Paint // a // b", "Paint", "a // b")] {
+        let q = read(line, "en");
+        assert_eq!((q.title.as_str(), q.description.as_str()), (title, about), "{line}");
+    }
+    // An address, code, and a line that is nothing else.
+    for line in ["Read https://example.org/a//b", "Paint //door", "Paint// door", "// Paint"] {
+        let q = read(line, "en");
+        assert_eq!((q.title.as_str(), q.description.as_str(), q.marks.len()), (line, "", 0));
+    }
+    let q = quick::read("Paint // the door p1", &world(), &context("en"), None, &["//".into()]);
+    assert_eq!((q.title.as_str(), q.description.as_str(), q.priority), ("Paint // the door", "", Some(4)));
+}
+
 /// A word the person clicked to make ordinary stays in the name, and the
 /// rest is still read.
 #[test]

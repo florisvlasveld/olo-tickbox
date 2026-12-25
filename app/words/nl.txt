@@ -1877,3 +1877,9 @@ Als agenda
 
 As Table
 Als tabel
+
+More Tasks Above
+Meer taken erboven
+
+More Tasks Below
+Meer taken eronder

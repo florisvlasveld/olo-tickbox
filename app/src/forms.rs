@@ -622,7 +622,7 @@ impl View for Form {
         if self.about.described() {
             // (In a scroll view, its frame the keyboard's while it has it;
             // a click under the words puts the cursor at their end.)
-            let focused = self.description.read(cx).is_focused();
+            let focused = self.description.is_focused(cx);
             let field = div().min_h(px(HIGH - 4.0)).flex().flex_col().px(px(m::TEXT_INSET)).py(px(3.0)).child(&self.description).child(div().flex_1().on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|v: &mut Form, _: &MouseDownEvent, cx| {
@@ -636,7 +636,15 @@ impl View for Form {
                     .flex()
                     .flex_row()
                     .child(div().w(px(labels())).flex_shrink_0().h(px(m::CONTROL_HEIGHT)).flex().items_center().child(StringView::new(w("Description:"))))
-                    .child(div().flex_1().min_w_0().h(px(HIGH)).child(ScrollView::new(&self.scroll).auto_hide(true).focused(focused).background(p.document_background).child(field))),
+                    // (Its frame shows the keyboard.)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(HIGH))
+                            .on_focus_changed(cx.listener(|_: &mut Form, _: &bool, cx| cx.invalidate()))
+                            .child(ScrollView::new(&self.scroll).auto_hide(true).focused(focused).background(p.document_background).child(field)),
+                    ),
             );
         }
         if self.about.coloured() {

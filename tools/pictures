@@ -29,7 +29,8 @@ others() {
     trap 'tools/desk stop pic2 > /dev/null' EXIT
     go pic2 place:upcoming; go pic2 layout:calendar; shot pic2 week "${all[@]}"
     go pic2 place:today; go pic2 quick-add
-    desk type pic2 'Call the plumber tomorrow at 9 #Kitchen @phone p1 '; sleep .6
+    desk type pic2 'Call the plumber tomorrow at 9 #Kitchen @phone p1'
+    desk key pic2 15; desk type pic2 'The tap drips again, and the new one has to be ordered'; sleep .6
     shot pic2 quick-add "${all[@]}"
 }
 small() {

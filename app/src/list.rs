@@ -36,7 +36,7 @@ use crate::{
     panel::Sign,
     say,
     sizes::sized,
-    win::{After, Main, Msg, Spot},
+    win::{After, Main, Msg, Spot, with_command},
     words::{self, count, w},
 };
 
@@ -1497,7 +1497,7 @@ pub fn press_line(v: &mut Main, line: Line, x: f32, at: Point<Pixels>, cx: &mut 
                 cx.invalidate();
                 return;
             }
-            if keys.platform || keys.shift {
+            if with_command(&keys) || keys.shift {
                 v.choose(&id, keys.shift, cx);
                 return;
             }
