@@ -1,0 +1,1861 @@
+# Tickbox in hi: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+पूरा करें
+
+Display
+दृश्य विकल्प
+
+Section
+सेक्शन
+
+No Section
+कोई सेक्शन नहीं
+
+New Section
+नया सेक्शन
+
+New Section…
+नया सेक्शन…
+
+Inbox
+इनबॉक्स
+
+Comment
+टिप्पणी
+
+As chosen in Todoist
+जैसा Todoist में चुना है
+
+Last synced {}.
+पिछला सिंक: {}।
+
+Not synced yet.
+अभी तक सिंक नहीं हुआ।
+
+Todoist no longer accepts the token.
+Todoist अब टोकन स्वीकार नहीं करता।
+
+The login keyring is locked, so the app can't sign in.
+लॉगिन कीरिंग बंद है। ऐप साइन इन नहीं कर सकता।
+
+The copy on this computer can't be used: {}
+इस कंप्यूटर की प्रति काम में नहीं ली जा सकती: {}
+
+Todoist asked to wait until {}.
+Todoist ने {} तक रुकने को कहा है।
+
+Offline. Last synced {}.
+ऑफ़लाइन। पिछला सिंक: {}।
+
+Offline.
+ऑफ़लाइन।
+
+Can't reach Todoist. Last synced {}.
+Todoist से संपर्क नहीं हो रहा। पिछला सिंक: {}।
+
+Can't reach Todoist.
+Todoist से संपर्क नहीं हो रहा।
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+साइन आउट करें? इस कंप्यूटर से आपके कार्यों की प्रति हट जाएगी। Todoist में वे बने रहेंगे।
+
+Sign Out Anyway
+फिर भी साइन आउट करें
+
+Sync First
+पहले सिंक करें
+
+Manage in Todoist
+Todoist में प्रबंधित करें
+
+Read-Only
+केवल पढ़ें
+
+Nothing you change here is sent to Todoist.
+यहाँ किया गया कोई बदलाव Todoist को नहीं भेजा जाता।
+
+Open with:
+शुरुआत यहाँ से:
+
+Week starts on:
+सप्ताह की शुरुआत:
+
+“Next week” is:
+“अगला सप्ताह” यानी:
+
+“Weekend” is:
+“सप्ताहांत” यानी:
+
+Automatic reminder:
+स्वचालित रिमाइंडर:
+
+Reopen subtasks when a repeating task is completed
+दोहराने वाला कार्य पूरा होने पर उप-कार्य फिर से खोलें
+
+In your Todoist account
+आपके Todoist खाते में
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoist इस टोकन को नहीं पहचानता। इसे Todoist की सेटिंग से फिर कॉपी करें।
+
+Can't reach Todoist. Check the network and try again.
+Todoist से संपर्क नहीं हो रहा। नेटवर्क जाँचें और फिर कोशिश करें।
+
+The login keyring is locked. Unlock it to store the token.
+लॉगिन कीरिंग बंद है। टोकन रखने के लिए उसे खोलें।
+
+The login keyring can't be used: {}
+लॉगिन कीरिंग काम में नहीं ली जा सकती: {}
+
+This token is for another account. Sign out of {} first.
+यह टोकन किसी दूसरे खाते का है। पहले {} से साइन आउट करें।
+
+Sign In to Todoist
+Todoist में साइन इन करें
+
+API Token
+API टोकन
+
+API Token:
+API टोकन:
+
+Asking Todoist…
+Todoist से पूछा जा रहा है…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+Todoist आपका API टोकन Settings ▸ Integrations ▸ Developer में दिखाता है।
+
+It is kept in this computer's login keyring.
+यह इस कंप्यूटर की लॉगिन कीरिंग में रखा जाता है।
+
+Open Todoist's Settings
+Todoist की सेटिंग खोलें
+
+This app is not created by, affiliated with, or supported by Todoist.
+यह ऐप Todoist ने नहीं बनाया है, न उससे संबद्ध है और न ही उसके द्वारा समर्थित है।
+
+New Task
+नया कार्य
+
+Reopen
+फिर से खोलें
+
+Deadline
+अंतिम तिथि
+
+Duration
+अवधि
+
+Labels
+लेबल
+
+Reorder
+क्रम बदलना
+
+Fold
+समेटें
+
+Label
+लेबल
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+आपके प्लान में {} प्रोजेक्ट हैं। किसी एक को संग्रहित करें या Todoist में प्लान बदलें।
+
+{} has {} sections, the most Todoist allows.
+{} में {} सेक्शन हैं। Todoist इससे ज़्यादा की अनुमति नहीं देता।
+
+{} has {} open tasks, the most Todoist allows.
+{} में {} खुले कार्य हैं। Todoist इससे ज़्यादा की अनुमति नहीं देता।
+
+Sorted by {}. Choose Manual in Display to reorder.
+क्रम का आधार: {}। क्रम बदलने के लिए दृश्य विकल्प में “मैन्युअल” चुनें।
+
+New Subtask
+नया उप-कार्य
+
+{} is {}. Your plan allows {}.
+{} का आकार {} है। आपका प्लान {} की अनुमति देता है।
+
+Delete this comment? This can't be undone.
+यह टिप्पणी मिटाएँ? इसे वापस नहीं लाया जा सकता।
+
+The Task Before
+पिछला कार्य
+
+The Task After
+अगला कार्य
+
+It isn't known whether Todoist got the last change.
+पता नहीं कि Todoist को पिछला बदलाव मिला या नहीं।
+
+Todoist refused the last change: {}
+Todoist ने पिछला बदलाव अस्वीकार किया: {}
+
+Discard Change
+बदलाव छोड़ें
+
+Subtasks
+उप-कार्य
+
+Comments
+टिप्पणियाँ
+
+Not sent yet
+अभी नहीं भेजा गया
+
+{}, click to stop
+{}, रोकने के लिए क्लिक करें
+
+Getting it…
+लाया जा रहा है…
+
+Attach a File…
+फ़ाइल जोड़ें…
+
+Leave the File Out
+फ़ाइल हटाएँ
+
+Add Comment
+टिप्पणी जोड़ें
+
+⌘Return
+⌘Return
+
+Not in your plan
+आपके प्लान में नहीं
+
+No Duration
+कोई अवधि नहीं
+
+Reschedule
+तारीख बदलें
+
+“fri 9:00”, “every 2 weeks”
+“fri 9:00”, “every 2 weeks”
+
+“fri”, “15 jan”
+“fri”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+अंतिम तिथि एक ही दिन होती है, बिना समय और दोहराव के।
+
+Tickbox can't read “{}” as a date.
+Tickbox “{}” को तारीख के रूप में नहीं पढ़ सकता।
+
+Every Week on {}
+हर सप्ताह, {}
+
+Every Month on Day {}
+हर महीने, दिन {}
+
+Every Year on {}
+हर साल, {}
+
+Every
+हर
+
+Until
+तक
+
+Type how many, from 1 to 999.
+1 से 999 के बीच संख्या लिखें।
+
+Tickbox can't read that time. Try “9:00”.
+Tickbox यह समय नहीं पढ़ सकता। “9:00” आज़माएँ।
+
+No deadline
+कोई अंतिम तिथि नहीं
+
+For each of the tasks
+हर एक कार्य के लिए
+
+No date
+कोई तारीख नहीं
+
+Todoist will read this when it syncs.
+Todoist सिंक के समय इसे पढ़ेगा।
+
+No Deadline
+कोई अंतिम तिथि नहीं
+
+No Date
+कोई तारीख नहीं
+
+In This Time Zone
+इसी समय क्षेत्र में
+
+Duration:
+अवधि:
+
+Custom…
+अन्य…
+
+Repeat:
+दोहराएँ:
+
+days
+दिन
+
+weekdays
+कार्यदिवस
+
+weeks
+सप्ताह
+
+months
+महीने
+
+years
+साल
+
+Every:
+हर:
+
+Unit
+इकाई
+
+The date
+तारीख
+
+The day it was completed
+पूरा होने का दिन
+
+Count from:
+गिनती की शुरुआत:
+
+Set Date
+तारीख तय करें
+
+Set Deadline
+अंतिम तिथि तय करें
+
+Manual
+मैन्युअल
+
+Smart
+स्मार्ट
+
+Sort by:
+क्रम का आधार:
+
+Ascending
+बढ़ता क्रम
+
+Descending
+घटता क्रम
+
+Completed Tasks
+पूरे हुए कार्य
+
+Read-only. Changes are off.
+केवल पढ़ें। बदलाव बंद हैं।
+
+Edit Project
+प्रोजेक्ट संपादित करें
+
+Edit Section
+सेक्शन संपादित करें
+
+Edit Label
+लेबल संपादित करें
+
+New Label
+नया लेबल
+
+You have a label “{}” already.
+आपके पास “{}” लेबल पहले से है।
+
+Under:
+इसके अंदर:
+
+Favourite
+पसंदीदा
+
+Make Project
+प्रोजेक्ट बनाएँ
+
+Make Section
+सेक्शन बनाएँ
+
+Make Label
+लेबल बनाएँ
+
+Todoist doesn't have it any more.
+यह अब Todoist में नहीं है।
+
+Todoist refused it: {}
+Todoist ने अस्वीकार किया: {}
+
+The app is busy with another sync.
+ऐप दूसरे सिंक में व्यस्त है।
+
+Tasks
+कार्य
+
+Sections
+सेक्शन
+
+New task
+नया कार्य
+
+New title
+नया शीर्षक
+
+New date
+नई तारीख
+
+New deadline
+नई अंतिम तिथि
+
+New priority
+नई प्राथमिकता
+
+Other labels
+दूसरे लेबल
+
+New duration
+नई अवधि
+
+Moved
+ले जाया गया
+
+Completed
+पूरे हुए
+
+Reopened
+फिर से खोला गया
+
+Deleted
+मिटाया गया
+
+New order
+नया क्रम
+
+New comment
+नई टिप्पणी
+
+Changed comment
+बदली गई टिप्पणी
+
+New reminder
+नया रिमाइंडर
+
+Changed reminder
+बदला गया रिमाइंडर
+
+New project
+नया प्रोजेक्ट
+
+New section
+नया सेक्शन
+
+New label
+नया लेबल
+
+Changed project
+बदला गया प्रोजेक्ट
+
+Changed section
+बदला गया सेक्शन
+
+Changed label
+बदला गया लेबल
+
+Changed settings
+बदली गई सेटिंग
+
+{}: “{}”
+{}: “{}”
+
+Getting the archived projects…
+संग्रहित प्रोजेक्ट लाए जा रहे हैं…
+
+Getting completed tasks…
+पूरे हुए कार्य लाए जा रहे हैं…
+
+New Label…
+नया लेबल…
+
+New Task in {}
+{} में नया कार्य
+
+{}, favourite
+{}, पसंदीदा
+
+{}. Todoist refused it: {}
+{}। Todoist ने अस्वीकार किया: {}
+
+{}. Waits for the next sync.
+{}। अगले सिंक की प्रतीक्षा में।
+
+{}. It isn't known whether Todoist got it.
+{}। पता नहीं कि Todoist को यह मिला या नहीं।
+
+Copy as Text
+टेक्स्ट के रूप में कॉपी करें
+
+not sent yet
+अभी नहीं भेजा गया
+
+Nothing in the Inbox. Press ⌘N to add a task.
+इनबॉक्स खाली है। कार्य जोड़ने के लिए ⌘N दबाएँ।
+
+Nothing left for today.
+आज के लिए कुछ बाकी नहीं।
+
+Nothing planned. Give a task a date and it shows here.
+कुछ तय नहीं है। किसी कार्य को तारीख दें, वह यहाँ दिखेगा।
+
+No tasks in {}. Press ⌘N to add one.
+{} में कोई कार्य नहीं। जोड़ने के लिए ⌘N दबाएँ।
+
+No tasks have the label “{}”.
+“{}” लेबल वाला कोई कार्य नहीं।
+
+Nothing completed yet.
+अभी तक कुछ पूरा नहीं हुआ।
+
+No labels. New Label… makes one.
+कोई लेबल नहीं। “नया लेबल…” से एक बनाएँ।
+
+No archived projects.
+कोई संग्रहित प्रोजेक्ट नहीं।
+
+Type a word from a title, a description, a comment or a name.
+किसी शीर्षक, विवरण, टिप्पणी या नाम का कोई शब्द लिखें।
+
+Nothing found for “{}”.
+“{}” के लिए कुछ नहीं मिला।
+
+Search Completed Tasks
+पूरे हुए कार्यों में खोजें
+
+Task, “fri 9:00”, #project, @label, p1
+कार्य, “fri 9:00”, #प्रोजेक्ट, @लेबल, p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+यह बदलाव छोड़ें? Todoist को यह कभी नहीं मिलेगा और इसे वापस नहीं लाया जा सकता।
+
+Move to Project…
+प्रोजेक्ट में ले जाएँ…
+
+Copy of {}
+{} की प्रति
+
+Delete the section “{}”?
+“{}” सेक्शन मिटाएँ?
+
+This can't be undone.
+इसे वापस नहीं लाया जा सकता।
+
+Next date comes with the next sync
+अगली तारीख अगले सिंक के साथ आएगी
+
+Todoist refused the last change
+Todoist ने पिछला बदलाव अस्वीकार किया
+
+{}, repeats
+{}, दोहराता है
+
+Deadline {}
+अंतिम तिथि {}
+
+{} of {} subtasks done
+{} पूरे, कुल {} उप-कार्य
+
+These keys work while you aren't typing.
+जब आप टाइप नहीं कर रहे हों तब ये कुंजियाँ काम करती हैं।
+
+Single Keys
+अकेली कुंजियाँ
+
+No project or section has that name.
+इस नाम का कोई प्रोजेक्ट या सेक्शन नहीं है।
+
+Move Section To
+सेक्शन यहाँ ले जाएँ
+
+Type a name to make a label.
+लेबल बनाने के लिए नाम लिखें।
+
+Labels of {} Tasks
+{} कार्यों के लेबल
+
+Go To
+यहाँ जाएँ
+
+Nothing has that name.
+इस नाम का कुछ नहीं है।
+
+Quick Add
+त्वरित जोड़ें
+
+Task
+कार्य
+
+Leave without adding this task?
+यह कार्य जोड़े बिना बंद करें?
+
+Leave
+बंद करें
+
+No Reminder
+कोई रिमाइंडर नहीं
+
+You are signed out. Open Tickbox to sign in.
+आप साइन आउट हैं। साइन इन करने के लिए Tickbox खोलें।
+
+Add Task
+कार्य जोड़ें
+
+Date and Time
+तारीख और समय
+
+“tomorrow 9:00”
+“tomorrow 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+समय भी लिखें, जैसे “tomorrow 9:00”।
+
+This task has no reminders.
+इस कार्य का कोई रिमाइंडर नहीं है।
+
+Remove: {}
+हटाएँ: {}
+
+Give the task a time to be reminded before it.
+पहले से याद दिलाने के लिए कार्य को समय दें।
+
+At:
+कब:
+
+Remind again:
+फिर याद दिलाएँ:
+
+In 10 Minutes
+10 मिनट में
+
+In 1 Hour
+1 घंटे में
+
+Tomorrow Morning
+कल सुबह
+
+Snooze…
+बाद में…
+
+Favourites
+पसंदीदा
+
+New Project Under It…
+इसके अंदर नया प्रोजेक्ट…
+
+Delete the project “{}”?
+“{}” प्रोजेक्ट मिटाएँ?
+
+Delete the label “{}”?
+“{}” लेबल मिटाएँ?
+
+Try Now
+अभी कोशिश करें
+
+This project is archived. Its tasks can't be changed.
+यह प्रोजेक्ट संग्रहित है। इसके कार्य बदले नहीं जा सकते।
+
+Your plan allows {} projects, so this one is locked.
+आपके प्लान में {} प्रोजेक्ट मिलते हैं। यह लॉक है।
+
+Changes are sent only in the project “{}”.
+केवल “{}” प्रोजेक्ट के बदलाव भेजे जाते हैं।
+
+Reminders aren't running.
+रिमाइंडर नहीं चल रहे।
+
+Your Todoist tasks, on this computer
+आपके Todoist कार्य, इस कंप्यूटर पर
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+उन्हें यहाँ देखने के लिए अपने Todoist खाते से साइन इन करें। ऐप एक प्रति रखता है, इसलिए ऑफ़लाइन भी चलता है।
+
+{}, {} overdue
+{}, {} विलंबित
+
+Getting your tasks…
+आपके कार्य लाए जा रहे हैं…
+
+Your tasks aren't on this computer yet.
+आपके कार्य अभी इस कंप्यूटर पर नहीं हैं।
+
+Show the Sidebar
+साइडबार दिखाएँ
+
+The Week Before
+पिछला सप्ताह
+
+The Week After
+अगला सप्ताह
+
+Display… ({})
+दृश्य विकल्प… ({})
+
+Display…
+दृश्य विकल्प…
+
+Date…
+तारीख…
+
+Move To…
+यहाँ ले जाएँ…
+
+Labels…
+लेबल…
+
+Filters & Labels
+फ़िल्टर और लेबल
+
+Archived Projects
+संग्रहित प्रोजेक्ट
+
+Unsent Changes
+न भेजे गए बदलाव
+
+No Longer in Todoist
+अब Todoist में नहीं
+
+Search tasks, projects, labels and comments
+कार्य, प्रोजेक्ट, लेबल और टिप्पणियाँ खोजें
+
+Add {} tasks?
+{} कार्य जोड़ें?
+
+Add {} Tasks
+{} कार्य जोड़ें
+
+Add as One
+एक ही कार्य के रूप में जोड़ें
+
+Delete “{}”?
+“{}” मिटाएँ?
+
+Delete {} tasks?
+{} कार्य मिटाएँ?
+
+Quick Add…
+त्वरित जोड़ें…
+
+Show Completed
+पूरे हुए दिखाएँ
+
+Fold All
+सभी समेटें
+
+Edit Project…
+प्रोजेक्ट संपादित करें…
+
+Complete for Good
+हमेशा के लिए पूरा करें
+
+Postpone
+आगे टालें
+
+Deadline…
+अंतिम तिथि…
+
+Reminders…
+रिमाइंडर…
+
+New Task Above
+ऊपर नया कार्य
+
+New Task Below
+नीचे नया कार्य
+
+Open in Todoist
+Todoist में खोलें
+
+You are signed out. Sign in to change tasks.
+आप साइन आउट हैं। कार्य बदलने के लिए साइन इन करें।
+
+Couldn't save the change. The disk is full.
+बदलाव सहेजा नहीं जा सका। डिस्क भरी है।
+
+When it's due
+तय समय पर
+
+Priority 1
+प्राथमिकता 1
+
+Priority 2
+प्राथमिकता 2
+
+Priority 3
+प्राथमिकता 3
+
+Priority 4
+प्राथमिकता 4
+
+a newer version of Tickbox made it
+इसे Tickbox के नए संस्करण ने बनाया है
+
+the disk is full
+डिस्क भरी है
+
+Berry Red
+बेरी लाल
+
+Olive Green
+जैतूनी हरा
+
+Lime Green
+नींबू हरा
+
+Mint Green
+पुदीना हरा
+
+Sky Blue
+आसमानी
+
+Light Blue
+हल्का नीला
+
+Grape
+अंगूरी
+
+Violet
+बैंगनी
+
+Lavender
+लैवेंडर
+
+Salmon
+सैल्मन
+
+Charcoal
+चारकोल
+
+Grey
+स्लेटी
+
+Taupe
+टॉप
+
+Choose the task, for several at once
+कार्य चुनें, एक साथ कई के लिए
+
+Set the priority
+प्राथमिकता तय करें
+
+Show or hide the sidebar
+साइडबार दिखाएँ या छिपाएँ
+
+Up, down
+ऊपर, नीचे
+
+Make it a subtask, or stop it being one
+उप-कार्य बनाएँ, या वापस सामान्य कार्य
+
+New Task Here
+यहाँ नया कार्य
+
+Go To…
+यहाँ जाएँ…
+
+Layout:
+दृश्य:
+
+Syncing…
+सिंक हो रहा है…
+
+Edit
+संपादित करें
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+“{}” को इस कंप्यूटर से हटाएँ? यह अब Todoist में नहीं है, इसलिए यह आख़िरी कॉपी है।
+
+Nothing in the Inbox.
+इनबॉक्स खाली है।
+
+This computer has no tasks of {}.
+इस कंप्यूटर पर {} का कोई कार्य नहीं है।
+
+No tasks in {}.
+{} में कोई कार्य नहीं।
+
+Single Keys…
+अकेली कुंजियाँ…
+
+A Day
+एक दिन
+
+A Month
+एक महीना
+
+A Week
+एक सप्ताह
+
+A parenthesis is missing.
+एक कोष्ठक छूट गया है।
+
+A street, a shop, a station
+सड़क, दुकान, स्टेशन
+
+Accepted
+स्वीकार किया गया
+
+Add and Edit
+जोड़ना और संपादित करना
+
+Add to {}
+{} में जोड़ें
+
+Added by
+किसने जोड़ा
+
+Aeroplane
+हवाई जहाज़
+
+All Projects
+सभी प्रोजेक्ट
+
+Answer to an invitation
+निमंत्रण का जवाब
+
+Apple
+सेब
+
+Arriving at {}
+{} पहुँचने पर
+
+Assign
+सौंपें
+
+Assign To
+किसे सौंपें
+
+Assign To…
+किसी को सौंपें…
+
+Assigned to Me
+मुझे सौंपे गए
+
+Assigned to nobody
+किसी को नहीं सौंपा गया
+
+Assigned to {}
+{} को सौंपा गया
+
+Assignee
+ज़िम्मेदार
+
+Assignee:
+ज़िम्मेदार:
+
+Backups…
+बैकअप…
+
+Ball
+गेंद
+
+Beach
+समुद्र तट
+
+Beach Umbrella
+धूप की छतरी
+
+Book
+किताब
+
+Briefcase
+ब्रीफ़केस
+
+Broom
+झाड़ू
+
+Cake
+केक
+
+Change Status…
+स्थिति बदलें…
+
+Changed
+बदला गया
+
+Changed Tasks
+बदले गए कार्य
+
+Changed filter
+बदला गया फ़िल्टर
+
+Changed folder
+बदला गया फ़ोल्डर
+
+Changed sharing
+बदली गई साझेदारी
+
+Chart
+चार्ट
+
+Checklist
+जाँच-सूची
+
+Colour by:
+रंग का आधार:
+
+Columns:
+स्तंभ:
+
+Comment added
+टिप्पणी जोड़ी गई
+
+Comment changed
+टिप्पणी बदली गई
+
+Comment deleted
+टिप्पणी मिटाई गई
+
+Complete Tasks
+कार्य पूरे करना
+
+Completed tasks
+पूरे हुए कार्य
+
+Completed:
+पूरे हुए:
+
+Cup
+कप
+
+Daily goal:
+दैनिक लक्ष्य:
+
+Date changed to {}
+नई तारीख: {}
+
+Date removed
+तारीख हटाई गई
+
+Date:
+तारीख:
+
+Days off:
+छुट्टी के दिन:
+
+Deadline:
+अंतिम तिथि:
+
+Declined
+अस्वीकार किया गया
+
+Delete Template
+टेम्पलेट मिटाएँ
+
+Delete the filter “{}”? Its tasks stay.
+फ़िल्टर “{}” मिटाएँ? इसके कार्य बने रहेंगे।
+
+Delete the folder “{}”? Its projects stay.
+फ़ोल्डर “{}” मिटाएँ? इसके प्रोजेक्ट बने रहेंगे।
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+टेम्पलेट “{}” मिटाएँ? इसे वापस नहीं लाया जा सकता। इससे बने प्रोजेक्ट बने रहेंगे।
+
+Deleted Tasks
+मिटाए गए कार्य
+
+Description changed
+विवरण बदला गया
+
+Diagram
+आरेख
+
+Dog
+कुत्ता
+
+E-mail address
+ईमेल पता
+
+Each day:
+हर दिन:
+
+Each week:
+हर सप्ताह:
+
+Edit Filter
+फ़िल्टर संपादित करें
+
+Edit Filter…
+फ़िल्टर संपादित करें…
+
+Edit Tasks
+कार्य संपादित करना
+
+Envelope
+लिफ़ाफ़ा
+
+Every task has a date.
+हर कार्य की तारीख तय है।
+
+Everybody in the team can use it
+टीम में हर कोई इसे इस्तेमाल कर सकता है
+
+Export as CSV
+CSV में निर्यात करें
+
+Export as CSV…
+CSV में निर्यात करें…
+
+Filters
+फ़िल्टर
+
+Filters of {}
+{} के फ़िल्टर
+
+Flag
+झंडा
+
+Flask
+फ़्लास्क
+
+Getting the activity…
+गतिविधि लाई जा रही है…
+
+Gift
+उपहार
+
+Goal: {}
+लक्ष्य: {}
+
+Goals
+लक्ष्य
+
+Graduation Cap
+दीक्षांत टोपी
+
+Group by:
+समूह का आधार:
+
+Headset
+हेडसेट
+
+Heart
+दिल
+
+House
+घर
+
+Icon:
+चिह्न:
+
+Ill
+बीमार
+
+Import from CSV
+CSV से आयात करें
+
+Import from CSV…
+CSV से आयात करें…
+
+Invitation
+निमंत्रण
+
+Invitations
+निमंत्रण
+
+Invite
+निमंत्रण दें
+
+Invited
+निमंत्रण भेजा गया
+
+Invited, {}
+निमंत्रण भेजा गया, {}
+
+Karma:
+कर्मा:
+
+Keep Karma points
+कर्मा अंक गिनें
+
+Keep notifications and sync running when no window is open
+कोई विंडो खुली न हो तब भी सूचनाएँ और सिंक चालू रखें
+
+Labels:
+लेबल:
+
+Laptop
+लैपटॉप
+
+Last 4 Weeks
+पिछले 4 सप्ताह
+
+Last 7 Days
+पिछले 7 दिन
+
+Leave Project
+प्रोजेक्ट छोड़ें
+
+Leave Project…
+प्रोजेक्ट छोड़ें…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+“{}” छोड़ें? यह आपकी सूची से हट जाएगा, और लौटने के लिए नया निमंत्रण चाहिए होगा।
+
+Leaving {}
+{} से निकलने पर
+
+Light Bulb
+बल्ब
+
+Location…
+स्थान…
+
+Made It
+बनाने वाला
+
+Mail Address…
+ईमेल पता…
+
+Mail to a Project
+प्रोजेक्ट को ईमेल
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+इस पते पर भेजा ईमेल “{}” में कार्य बन जाता है। ईमेल का विषय उसका शीर्षक होता है।
+
+Make Filter
+फ़िल्टर बनाएँ
+
+Make It Your Own
+अपने लेबल में जोड़ें
+
+Me
+मैं
+
+Me or Nobody
+मैं या कोई नहीं
+
+Meal
+भोजन
+
+Money
+पैसा
+
+Moon
+चाँद
+
+My Projects
+मेरे प्रोजेक्ट
+
+New Filter
+नया फ़िल्टर
+
+New Filter…
+नया फ़िल्टर…
+
+New Folder…
+नया फ़ोल्डर…
+
+New Tasks
+नए कार्य
+
+New filter
+नया फ़िल्टर
+
+New project in:
+नया प्रोजेक्ट कहाँ:
+
+Next layout
+अगला लेआउट
+
+No Icon
+कोई चिह्न नहीं
+
+No Label
+कोई लेबल नहीं
+
+No notifications.
+कोई सूचना नहीं।
+
+No place has that name.
+इस नाम का कोई स्थान नहीं है।
+
+No status
+कोई स्थिति नहीं
+
+No tasks fit what Display is set to show.
+दृश्य विकल्पों से कोई कार्य मेल नहीं खाता।
+
+No tasks match it now.
+अभी कोई कार्य इससे मेल नहीं खाता।
+
+No tasks match “{}”.
+“{}” से कोई कार्य मेल नहीं खाता।
+
+No templates of your own. Save as Template… in a project's menu makes one.
+आपका अपना कोई टेम्पलेट नहीं है। प्रोजेक्ट के मेनू में “टेम्पलेट के रूप में सहेजें…” से एक बनता है।
+
+Nobody
+कोई नहीं
+
+Nobody in the project has that name.
+प्रोजेक्ट में इस नाम का कोई नहीं है।
+
+Nothing found.
+कुछ नहीं मिला।
+
+Nothing in this period.
+इस अवधि में कुछ नहीं है।
+
+Nothing is assigned to you.
+आपको कुछ नहीं सौंपा गया है।
+
+Notifications for:
+इनकी सूचनाएँ:
+
+Notify
+किसे सूचित करें
+
+Notify…
+सूचित करें…
+
+On Arriving
+पहुँचने पर
+
+On Leaving
+निकलने पर
+
+On holiday: missed days don't count
+छुट्टी पर: छूटे हुए दिन नहीं गिने जाते
+
+Only the project's administrators can invite people.
+केवल प्रोजेक्ट के व्यवस्थापक लोगों को निमंत्रण दे सकते हैं।
+
+Only you are in this project.
+इस प्रोजेक्ट में केवल आप हैं।
+
+Only “{}”
+केवल “{}”
+
+Others
+दूसरे लोग
+
+Paintbrush
+ब्रश
+
+Palette
+रंग-पट्टिका
+
+Party
+पार्टी
+
+Pills
+गोलियाँ
+
+Pizza
+पिज़्ज़ा
+
+Place:
+स्थान:
+
+Places you used before:
+पहले इस्तेमाल किए गए स्थान:
+
+Plan
+योजना बनाएँ
+
+Plane
+हवाई जहाज़
+
+Printing…
+छप रहा है…
+
+Priority:
+प्राथमिकता:
+
+Productivity
+उत्पादकता
+
+Project added
+प्रोजेक्ट जोड़ा गया
+
+Project archived
+प्रोजेक्ट संग्रहित किया गया
+
+Project deleted
+प्रोजेक्ट मिटाया गया
+
+Project unarchived
+प्रोजेक्ट संग्रह से निकाला गया
+
+Puzzle Piece
+पहेली का टुकड़ा
+
+Query
+क्वेरी
+
+Query:
+क्वेरी:
+
+Reaction
+प्रतिक्रिया
+
+Remove Address
+पता हटाएँ
+
+Remove from Tasks…
+कार्यों से हटाएँ…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+{} को “{}” से हटाएँ? लौटने के लिए नया निमंत्रण चाहिए होगा।
+
+Remove {}…
+{} को हटाएँ…
+
+Rename Folder
+फ़ोल्डर का नाम बदलें
+
+Rename Shared Label
+साझा लेबल का नाम बदलें
+
+Renamed from “{}”
+नाम बदला गया, पहले “{}”
+
+Save Backup
+बैकअप सहेजें
+
+Save as Template
+टेम्पलेट के रूप में सहेजें
+
+Save as Template…
+टेम्पलेट के रूप में सहेजें…
+
+Save for Everyone
+सबके लिए सहेजें
+
+Section added
+सेक्शन जोड़ा गया
+
+Section archived
+सेक्शन संग्रहित किया गया
+
+Section deleted
+सेक्शन मिटाया गया
+
+Section unarchived
+सेक्शन संग्रह से निकाला गया
+
+Set Status…
+स्थिति तय करें…
+
+Share {}
+{} साझा करें
+
+Shared Labels
+साझा लेबल
+
+Show only
+केवल दिखाएँ
+
+Smile
+मुस्कान
+
+Sofa
+सोफ़ा
+
+Somebody left
+कोई चला गया
+
+Somebody was invited
+किसी को निमंत्रण दिया गया
+
+Something is missing at its end.
+आख़िर में कुछ छूट गया है।
+
+Sparkles
+चमक
+
+Stethoscope
+स्टेथोस्कोप
+
+Target
+निशाना
+
+Tasks each day
+हर दिन के कार्य
+
+Tasks each week
+हर सप्ताह के कार्य
+
+Tasks given to you
+आपको सौंपे गए कार्य
+
+Team
+टीम
+
+Team:
+टीम:
+
+Telescope
+दूरबीन
+
+Templates
+टेम्पलेट
+
+Templates…
+टेम्पलेट…
+
+The activity log isn't in your plan.
+गतिविधि लॉग आपके प्लान में नहीं है।
+
+The address is removed. Mail to it no longer arrives.
+पता हटा दिया गया है। इस पर भेजे ईमेल अब नहीं पहुँचेंगे।
+
+The file can't be read: {}
+फ़ाइल पढ़ी नहीं जा सकती: {}
+
+The file can't be written: {}
+फ़ाइल लिखी नहीं जा सकती: {}
+
+The file is too large for a list of tasks.
+कार्यों की सूची के लिए फ़ाइल बहुत बड़ी है।
+
+The query is empty.
+क्वेरी ख़ाली है।
+
+The search for places didn't answer.
+स्थानों की खोज से जवाब नहीं मिला।
+
+The task has as many places as your plan allows.
+इस कार्य में उतने स्थान हैं जितने आपके प्लान में हो सकते हैं।
+
+This Week
+इस सप्ताह
+
+Three Days
+तीन दिन
+
+Todoist has no copies yet.
+Todoist में अभी कोई बैकअप नहीं है।
+
+Todoist is reading the file…
+Todoist फ़ाइल पढ़ रहा है…
+
+Todoist is writing the file…
+Todoist फ़ाइल लिख रहा है…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoist हर दिन आपके खाते का बैकअप बनाता है। यह एक ZIP फ़ाइल है जिसमें हर प्रोजेक्ट की एक CSV फ़ाइल होती है।
+
+Todoist sends the invitation by e-mail.
+Todoist निमंत्रण ईमेल से भेजता है।
+
+Todoist sends {} an e-mail.
+Todoist {} को ईमेल भेजता है।
+
+Todoist sent no templates.
+Todoist ने कोई टेम्पलेट नहीं भेजा।
+
+Todoist takes at most 1024 characters.
+Todoist ज़्यादा से ज़्यादा 1024 अक्षर लेता है।
+
+Todoist's
+Todoist के
+
+Week of {}
+{} का सप्ताह
+
+Weekly goal:
+साप्ताहिक लक्ष्य:
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+आप यहाँ जो लिखते हैं वह Photon को जाता है, जो OpenStreetMap में खोज करता है। ये रिमाइंडर आपके फ़ोन का Todoist ऐप देता है, यह कंप्यूटर नहीं।
+
+With a Date
+तारीख के साथ
+
+With a Deadline
+अंतिम तिथि के साथ
+
+Without a name
+बिना नाम का
+
+Words
+बातचीत
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+today, overdue, p1, #प्रोजेक्ट और @लेबल जैसे शब्द; & यानी “और”, | यानी “या” और ! यानी “नहीं”।
+
+You reached this week's goal
+आपने इस सप्ताह का लक्ष्य पूरा किया
+
+You reached today's goal
+आपने आज का लक्ष्य पूरा किया
+
+Your plan has no calendar and table.
+आपके प्लान में कैलेंडर और तालिका नहीं हैं।
+
+Your plan has no filters.
+आपके प्लान में फ़िल्टर नहीं हैं।
+
+Your plan has {} filters.
+आपके प्लान में {} फ़िल्टर हो सकते हैं।
+
+Yours
+आपके
+
+a task
+एक कार्य
+
+by {}
+{} द्वारा
+
+day off
+छुट्टी का दिन
+
+p1 & overdue
+p1 & overdue
+
+repeats
+दोहराता है
+
+tasks
+कार्य
+
+{} (you)
+{} (आप)
+
+{} archived {}
+{} ने {} संग्रहित किया
+
+{} commented on {}
+{} ने {} पर टिप्पणी की
+
+{} completed {}
+{} ने {} पूरा किया
+
+{} declined your invitation to the team {}
+{} ने टीम {} का आपका निमंत्रण अस्वीकार किया
+
+{} declined your invitation to {}
+{} ने {} का आपका निमंत्रण अस्वीकार किया
+
+{} gave you a task
+{} ने आपको एक कार्य सौंपा
+
+{} invites you to the team {}
+{} आपको टीम {} में बुला रहे हैं
+
+{} invites you to {}
+{} आपको {} में बुला रहे हैं
+
+{} joined the team {}
+{} टीम {} में शामिल हुए
+
+{} joined {}
+{} {} में शामिल हुए
+
+{} left {}
+{} ने {} छोड़ा
+
+{} removed you from the team {}
+{} ने आपको टीम {} से हटाया
+
+{} removed {} from {}
+{} ने {} को {} से हटाया
+
+{} reopened {}
+{} ने {} फिर से खोला
+
+{} to {}
+{} से {}
+
+{}, at most {}
+{}, अधिकतम {}
+
+{}, going down
+{}, घट रहा है
+
+{}, going up
+{}, बढ़ रहा है
+
+“{}” can't stand there.
+“{}” वहाँ नहीं आ सकता।
+
+“{}” means nothing in a filter.
+फ़िल्टर में “{}” का कोई मतलब नहीं है।
+
+Filter
+फ़िल्टर
+
+Table
+तालिका
+
+Any
+कोई भी
+
+from {}
+{} से
+
+You
+आप
+
+Clear Status
+स्थिति हटाएँ
+
+Don't count these days for my goals
+इन दिनों को मेरे लक्ष्यों में न गिनें
+
+For 30 minutes
+30 मिनट
+
+For an hour
+एक घंटा
+
+In a meeting, on leave
+मीटिंग में, छुट्टी पर
+
+Pause notifications about what others do
+दूसरों के कामों की सूचनाएँ रोकें
+
+People you share projects with see it.
+जिनके साथ आप प्रोजेक्ट साझा करते हैं, वे इसे देखते हैं।
+
+Sign:
+चिह्न:
+
+Until I change it
+जब तक मैं न बदलूँ
+
+{} until {}
+{}, {} तक
+
+Status
+स्थिति
+
+all day
+पूरा दिन
+
+Now
+अब
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+केवल पढ़ें। यह दृश्य Todoist को नहीं भेजा जाता। यह Tickbox बंद करने तक रहता है।
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+one: {n} बदलाव Todoist तक नहीं पहुँचा। अभी साइन आउट करने पर वह खो जाएगा।
+other: {n} बदलाव Todoist तक नहीं पहुँचे। अभी साइन आउट करने पर वे खो जाएँगे।
+
+{n} too many
+one: {n} अधिक
+other: {n} अधिक
+
+{n} characters left
+one: {n} अक्षर बाकी
+other: {n} अक्षर बाकी
+
+Its {n} tasks go too.
+one: इसका कार्य भी मिट जाएगा।
+other: इसके {n} कार्य भी मिट जाएँगे।
+
+{n} tasks
+one: {n} कार्य
+other: {n} कार्य
+
+{n} comments
+one: {n} टिप्पणी
+other: {n} टिप्पणियाँ
+
+{n} characters too many
+one: {n} अक्षर अधिक
+other: {n} अक्षर अधिक
+
+{n} reminders while you were away
+one: आपकी अनुपस्थिति में {n} रिमाइंडर
+other: आपकी अनुपस्थिति में {n} रिमाइंडर
+
+So do the {n} projects under it.
+one: इसके अंदर का प्रोजेक्ट भी मिट जाएगा।
+other: इसके अंदर के {n} प्रोजेक्ट भी मिट जाएँगे।
+
+It is taken off its {n} tasks.
+one: यह अपने कार्य से हट जाएगा।
+other: यह अपने {n} कार्यों से हट जाएगा।
+
+Todoist no longer accepts the token. {n} changes are waiting.
+one: Todoist अब टोकन स्वीकार नहीं करता। {n} बदलाव प्रतीक्षा में है।
+other: Todoist अब टोकन स्वीकार नहीं करता। {n} बदलाव प्रतीक्षा में हैं।
+
+Todoist refused {n} changes.
+one: Todoist ने {n} बदलाव अस्वीकार किया।
+other: Todoist ने {n} बदलाव अस्वीकार किए।
+
+Can't reach Todoist. Trying again in {n} minutes.
+one: Todoist से संपर्क नहीं हो रहा। {n} मिनट में फिर कोशिश होगी।
+other: Todoist से संपर्क नहीं हो रहा। {n} मिनट में फिर कोशिश होगी।
+
+Offline. {n} changes go to Todoist when you're back.
+one: ऑफ़लाइन। नेटवर्क लौटने पर {n} बदलाव Todoist को जाएगा।
+other: ऑफ़लाइन। नेटवर्क लौटने पर {n} बदलाव Todoist को जाएँगे।
+
+Its {n} subtasks go too.
+one: इसका उप-कार्य भी मिट जाएगा।
+other: इसके {n} उप-कार्य भी मिट जाएँगे।
+
+{n} weeks before
+one: {n} सप्ताह पहले
+other: {n} सप्ताह पहले
+
+{n} days before
+one: {n} दिन पहले
+other: {n} दिन पहले
+
+{n} hours before
+one: {n} घंटा पहले
+other: {n} घंटे पहले
+
+{n} minutes before
+one: {n} मिनट पहले
+other: {n} मिनट पहले
+
+{n} to do
+one: {n} बाकी
+other: {n} बाकी
+
+{n} days
+one: {n} दिन
+other: {n} दिन
+
+{n} bytes
+one: {n} बाइट
+other: {n} बाइट
+
+Take the label “{}” off its {n} tasks?
+one: {n} कार्य से लेबल “{}” हटाएँ?
+other: {n} कार्यों से लेबल “{}” हटाएँ?
+
+Your plan has room for {n} people in a project.
+one: आपके प्लान में एक प्रोजेक्ट में {n} व्यक्ति हो सकता है।
+other: आपके प्लान में एक प्रोजेक्ट में {n} लोग हो सकते हैं।
+
+Your plan shows {n} days.
+one: आपका प्लान {n} दिन दिखाता है।
+other: आपका प्लान {n} दिन दिखाता है।
+
+{n} days in a row
+one: लगातार {n} दिन
+other: लगातार {n} दिन
+
+{n} sections
+one: {n} सेक्शन
+other: {n} सेक्शन
+
+{n} tasks completed
+one: {n} कार्य पूरा हुआ
+other: {n} कार्य पूरे हुए
+
+{n} unread
+one: {n} अपठित
+other: {n} अपठित
+
+{n} weeks in a row
+one: लगातार {n} सप्ताह
+other: लगातार {n} सप्ताह

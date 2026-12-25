@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Makes changes in one project of a real Todoist account, made for this,
+# and says where Todoist answers otherwise than Tickbox expects.
+#
+#   tools/first-writes PROJECT-ID "ITS NAME" [--only=protocol,dates,views,engine] [--dates=FILE]
+#
+# It refuses a project with another name, and its guard lets out changes
+# to that project alone. What it makes has "tickbox-check" in its name and
+# is deleted at the end. Completing tasks counts in the account's
+# productivity: about five in a whole run.
+#
+# The token comes from the login keyring where Tickbox keeps it (--ask:
+# from standard input). It isn't shown or written anywhere. Run it on a
+# real account only when its owner says so. engine/examples/first_writes.rs
+# has the rest.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+TREE=${OLO_TREE:-$(ls -d "$REPO"/work/olo-v* | sort -V | tail -1)}
+BIN=$TREE/target/debug/examples/first_writes
+[ -x "$BIN" ] || { echo "first-writes: build it first: cargo build -p tickbox-core --example first_writes, in $TREE" >&2; exit 2; }
+"$BIN" "$@" | tee "$REPO/work/first-writes.txt"

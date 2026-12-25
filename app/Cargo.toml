@@ -1,0 +1,31 @@
+[package]
+name = "tickbox"
+description = "Tickbox for Todoist: a Todoist client for Olo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "tickbox"
+path = "src/main.rs"
+
+[dependencies]
+jiff = "0.2"
+olo-crash.workspace = true
+olo-kit.workspace = true
+olo-net.workspace = true
+olo-print = { workspace = true, features = ["kit"] }
+olo-protocol.workspace = true
+olo-sync.workspace = true
+olo-theme.workspace = true
+olo-xdg.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tickbox-core = { path = "../../crates/tickbox-core" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+libc = "0.2"
+olo-kit = { workspace = true, features = ["lint"] }
+tempfile = "3"

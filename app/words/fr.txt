@@ -1,0 +1,1861 @@
+# Tickbox in fr: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+Terminer
+
+Display
+Options d’affichage
+
+Section
+Section
+
+No Section
+Aucune section
+
+New Section
+Nouvelle section
+
+New Section…
+Nouvelle section…
+
+Inbox
+Boîte de réception
+
+Comment
+Commentaire
+
+As chosen in Todoist
+Selon le choix fait dans Todoist
+
+Last synced {}.
+Dernière synchronisation : {}.
+
+Not synced yet.
+Pas encore synchronisé.
+
+Todoist no longer accepts the token.
+Todoist n’accepte plus le jeton.
+
+The login keyring is locked, so the app can't sign in.
+Le trousseau de session est verrouillé. L’application ne peut pas se connecter.
+
+The copy on this computer can't be used: {}
+La copie sur cet ordinateur est inutilisable : {}
+
+Todoist asked to wait until {}.
+Todoist a demandé d’attendre jusqu’à {}.
+
+Offline. Last synced {}.
+Hors ligne. Dernière synchronisation : {}.
+
+Offline.
+Hors ligne.
+
+Can't reach Todoist. Last synced {}.
+Todoist est injoignable. Dernière synchronisation : {}.
+
+Can't reach Todoist.
+Todoist est injoignable.
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+Se déconnecter ? La copie de vos tâches est supprimée de cet ordinateur. Todoist les conserve.
+
+Sign Out Anyway
+Se déconnecter quand même
+
+Sync First
+Synchroniser d’abord
+
+Manage in Todoist
+Gérer dans Todoist
+
+Read-Only
+Lecture seule
+
+Nothing you change here is sent to Todoist.
+Rien de ce que vous modifiez ici n’est envoyé à Todoist.
+
+Open with:
+Ouvrir avec :
+
+Week starts on:
+La semaine commence le :
+
+“Next week” is:
+« Semaine prochaine » signifie :
+
+“Weekend” is:
+« Week-end » signifie :
+
+Automatic reminder:
+Rappel automatique :
+
+Reopen subtasks when a repeating task is completed
+Rouvrir les sous-tâches quand une tâche répétitive est terminée
+
+In your Todoist account
+Dans votre compte Todoist
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoist ne reconnaît pas ce jeton. Copiez-le de nouveau depuis les paramètres de Todoist.
+
+Can't reach Todoist. Check the network and try again.
+Todoist est injoignable. Vérifiez le réseau et réessayez.
+
+The login keyring is locked. Unlock it to store the token.
+Le trousseau de session est verrouillé. Déverrouillez-le pour y garder le jeton.
+
+The login keyring can't be used: {}
+Le trousseau de session est inutilisable : {}
+
+This token is for another account. Sign out of {} first.
+Ce jeton appartient à un autre compte. Déconnectez-vous d’abord de {}.
+
+Sign In to Todoist
+Se connecter à Todoist
+
+API Token
+Jeton d’API
+
+API Token:
+Jeton d’API :
+
+Asking Todoist…
+Interrogation de Todoist…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+Todoist affiche votre jeton d’API dans Paramètres ▸ Intégrations ▸ Développeur.
+
+It is kept in this computer's login keyring.
+Il est gardé dans le trousseau de session de cet ordinateur.
+
+Open Todoist's Settings
+Ouvrir les paramètres de Todoist
+
+This app is not created by, affiliated with, or supported by Todoist.
+Cette application n’est ni créée, ni affiliée, ni prise en charge par Todoist.
+
+New Task
+Nouvelle tâche
+
+Reopen
+Rouvrir
+
+Deadline
+Date limite
+
+Duration
+Durée
+
+Labels
+Étiquettes
+
+Reorder
+Réorganiser
+
+Fold
+Replier
+
+Label
+Étiquette
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+Votre formule comprend {} projets. Archivez-en un ou changez de formule dans Todoist.
+
+{} has {} sections, the most Todoist allows.
+{} contient {} sections, le maximum de Todoist.
+
+{} has {} open tasks, the most Todoist allows.
+{} contient {} tâches ouvertes, le maximum de Todoist.
+
+Sorted by {}. Choose Manual in Display to reorder.
+Trié par {}. Choisissez Manuel dans Options d’affichage pour réorganiser.
+
+New Subtask
+Nouvelle sous-tâche
+
+{} is {}. Your plan allows {}.
+{} fait {}. Votre formule autorise {}.
+
+Delete this comment? This can't be undone.
+Supprimer ce commentaire ? Cette action est irréversible.
+
+The Task Before
+La tâche précédente
+
+The Task After
+La tâche suivante
+
+It isn't known whether Todoist got the last change.
+On ne sait pas si Todoist a reçu la dernière modification.
+
+Todoist refused the last change: {}
+Todoist a refusé la dernière modification : {}
+
+Discard Change
+Abandonner la modification
+
+Subtasks
+Sous-tâches
+
+Comments
+Commentaires
+
+Not sent yet
+Pas encore envoyé
+
+{}, click to stop
+{}, cliquez pour arrêter
+
+Getting it…
+Récupération…
+
+Attach a File…
+Joindre un fichier…
+
+Leave the File Out
+Retirer le fichier
+
+Add Comment
+Ajouter un commentaire
+
+⌘Return
+⌘Return
+
+Not in your plan
+Pas dans votre formule
+
+No Duration
+Aucune durée
+
+Reschedule
+Reprogrammer
+
+“fri 9:00”, “every 2 weeks”
+“fri 9:00”, “every 2 weeks”
+
+“fri”, “15 jan”
+“fri”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+Une date limite est un seul jour, sans heure ni répétition.
+
+Tickbox can't read “{}” as a date.
+Tickbox ne peut pas lire « {} » comme une date.
+
+Every Week on {}
+Chaque semaine, le {}
+
+Every Month on Day {}
+Chaque mois, le {}
+
+Every Year on {}
+Chaque année, le {}
+
+Every
+Tous les
+
+Until
+Jusqu’au
+
+Type how many, from 1 to 999.
+Tapez un nombre de 1 à 999.
+
+Tickbox can't read that time. Try “9:00”.
+Tickbox ne peut pas lire cette heure. Essayez « 9:00 ».
+
+No deadline
+Aucune date limite
+
+For each of the tasks
+Pour chacune des tâches
+
+No date
+Aucune date
+
+Todoist will read this when it syncs.
+Todoist lira ceci à la synchronisation.
+
+No Deadline
+Aucune date limite
+
+No Date
+Aucune date
+
+In This Time Zone
+Dans ce fuseau horaire
+
+Duration:
+Durée :
+
+Custom…
+Personnalisée…
+
+Repeat:
+Répéter :
+
+days
+jours
+
+weekdays
+jours ouvrés
+
+weeks
+semaines
+
+months
+mois
+
+years
+ans
+
+Every:
+Tous les :
+
+Unit
+Unité
+
+The date
+La date
+
+The day it was completed
+Le jour où elle a été terminée
+
+Count from:
+Compter depuis :
+
+Set Date
+Définir la date
+
+Set Deadline
+Définir la date limite
+
+Manual
+Manuel
+
+Smart
+Intelligent
+
+Sort by:
+Trier par :
+
+Ascending
+Croissant
+
+Descending
+Décroissant
+
+Completed Tasks
+Tâches terminées
+
+Read-only. Changes are off.
+Lecture seule. Les modifications sont désactivées.
+
+Edit Project
+Modifier le projet
+
+Edit Section
+Modifier la section
+
+Edit Label
+Modifier l’étiquette
+
+New Label
+Nouvelle étiquette
+
+You have a label “{}” already.
+Vous avez déjà une étiquette « {} ».
+
+Under:
+Sous :
+
+Favourite
+Favori
+
+Make Project
+Créer le projet
+
+Make Section
+Créer la section
+
+Make Label
+Créer l’étiquette
+
+Todoist doesn't have it any more.
+Todoist ne l’a plus.
+
+Todoist refused it: {}
+Todoist l’a refusé : {}
+
+The app is busy with another sync.
+L’application est occupée par une autre synchronisation.
+
+Tasks
+Tâches
+
+Sections
+Sections
+
+New task
+Nouvelle tâche
+
+New title
+Nouveau titre
+
+New date
+Nouvelle date
+
+New deadline
+Nouvelle date limite
+
+New priority
+Nouvelle priorité
+
+Other labels
+Autres étiquettes
+
+New duration
+Nouvelle durée
+
+Moved
+Déplacée
+
+Completed
+Terminées
+
+Reopened
+Rouverte
+
+Deleted
+Supprimée
+
+New order
+Nouvel ordre
+
+New comment
+Nouveau commentaire
+
+Changed comment
+Commentaire modifié
+
+New reminder
+Nouveau rappel
+
+Changed reminder
+Rappel modifié
+
+New project
+Nouveau projet
+
+New section
+Nouvelle section
+
+New label
+Nouvelle étiquette
+
+Changed project
+Projet modifié
+
+Changed section
+Section modifiée
+
+Changed label
+Étiquette modifiée
+
+Changed settings
+Paramètres modifiés
+
+{}: “{}”
+{} : « {} »
+
+Getting the archived projects…
+Récupération des projets archivés…
+
+Getting completed tasks…
+Récupération des tâches terminées…
+
+New Label…
+Nouvelle étiquette…
+
+New Task in {}
+Nouvelle tâche dans {}
+
+{}, favourite
+{}, favori
+
+{}. Todoist refused it: {}
+{}. Todoist l’a refusé : {}
+
+{}. Waits for the next sync.
+{}. En attente de la prochaine synchronisation.
+
+{}. It isn't known whether Todoist got it.
+{}. On ne sait pas si Todoist l’a reçu.
+
+Copy as Text
+Copier comme texte
+
+not sent yet
+pas encore envoyé
+
+Nothing in the Inbox. Press ⌘N to add a task.
+La boîte de réception est vide. Appuyez sur ⌘N pour ajouter une tâche.
+
+Nothing left for today.
+Plus rien pour aujourd’hui.
+
+Nothing planned. Give a task a date and it shows here.
+Rien de prévu. Donnez une date à une tâche et elle apparaîtra ici.
+
+No tasks in {}. Press ⌘N to add one.
+Aucune tâche dans {}. Appuyez sur ⌘N pour en ajouter une.
+
+No tasks have the label “{}”.
+Aucune tâche ne porte l’étiquette « {} ».
+
+Nothing completed yet.
+Rien de terminé pour l’instant.
+
+No labels. New Label… makes one.
+Aucune étiquette. « Nouvelle étiquette… » en crée une.
+
+No archived projects.
+Aucun projet archivé.
+
+Type a word from a title, a description, a comment or a name.
+Tapez un mot d’un titre, d’une description, d’un commentaire ou d’un nom.
+
+Nothing found for “{}”.
+Aucun résultat pour « {} ».
+
+Search Completed Tasks
+Rechercher dans les tâches terminées
+
+Task, “fri 9:00”, #project, @label, p1
+Tâche, “fri 9:00”, #projet, @étiquette, p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+Abandonner cette modification ? Todoist ne la recevra jamais, et cette action est irréversible.
+
+Move to Project…
+Déplacer vers le projet…
+
+Copy of {}
+Copie de {}
+
+Delete the section “{}”?
+Supprimer la section « {} » ?
+
+This can't be undone.
+Cette action est irréversible.
+
+Next date comes with the next sync
+La prochaine date arrive avec la prochaine synchronisation
+
+Todoist refused the last change
+Todoist a refusé la dernière modification
+
+{}, repeats
+{}, se répète
+
+Deadline {}
+Date limite {}
+
+{} of {} subtasks done
+{} sous-tâches terminées sur {}
+
+These keys work while you aren't typing.
+Ces touches fonctionnent quand vous n’écrivez pas.
+
+Single Keys
+Touches seules
+
+No project or section has that name.
+Aucun projet ni aucune section ne porte ce nom.
+
+Move Section To
+Déplacer la section vers
+
+Type a name to make a label.
+Tapez un nom pour créer une étiquette.
+
+Labels of {} Tasks
+Étiquettes de {} tâches
+
+Go To
+Aller à
+
+Nothing has that name.
+Rien ne porte ce nom.
+
+Quick Add
+Ajout rapide
+
+Task
+Tâche
+
+Leave without adding this task?
+Quitter sans ajouter cette tâche ?
+
+Leave
+Quitter
+
+No Reminder
+Aucun rappel
+
+You are signed out. Open Tickbox to sign in.
+Vous êtes déconnecté. Ouvrez Tickbox pour vous connecter.
+
+Add Task
+Ajouter la tâche
+
+Date and Time
+Date et heure
+
+“tomorrow 9:00”
+“tomorrow 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+Tapez aussi une heure, comme dans “tomorrow 9:00”.
+
+This task has no reminders.
+Cette tâche n’a aucun rappel.
+
+Remove: {}
+Retirer : {}
+
+Give the task a time to be reminded before it.
+Donnez une heure à la tâche pour recevoir un rappel avant.
+
+At:
+Quand :
+
+Remind again:
+Rappeler de nouveau :
+
+In 10 Minutes
+Dans 10 minutes
+
+In 1 Hour
+Dans 1 heure
+
+Tomorrow Morning
+Demain matin
+
+Snooze…
+Plus tard…
+
+Favourites
+Favoris
+
+New Project Under It…
+Nouveau projet en dessous…
+
+Delete the project “{}”?
+Supprimer le projet « {} » ?
+
+Delete the label “{}”?
+Supprimer l’étiquette « {} » ?
+
+Try Now
+Essayer maintenant
+
+This project is archived. Its tasks can't be changed.
+Ce projet est archivé. Ses tâches ne peuvent pas être modifiées.
+
+Your plan allows {} projects, so this one is locked.
+Votre formule permet {} projets. Celui-ci est verrouillé.
+
+Changes are sent only in the project “{}”.
+Seules les modifications du projet « {} » sont envoyées.
+
+Reminders aren't running.
+Les rappels ne sont pas actifs.
+
+Your Todoist tasks, on this computer
+Vos tâches Todoist, sur cet ordinateur
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+Connectez-vous avec votre compte Todoist pour les voir ici. L’application en garde une copie et fonctionne donc aussi hors ligne.
+
+{}, {} overdue
+{}, {} en retard
+
+Getting your tasks…
+Récupération de vos tâches…
+
+Your tasks aren't on this computer yet.
+Vos tâches ne sont pas encore sur cet ordinateur.
+
+Show the Sidebar
+Afficher la barre latérale
+
+The Week Before
+La semaine précédente
+
+The Week After
+La semaine suivante
+
+Display… ({})
+Options d’affichage… ({})
+
+Display…
+Options d’affichage…
+
+Date…
+Date…
+
+Move To…
+Déplacer vers…
+
+Labels…
+Étiquettes…
+
+Filters & Labels
+Filtres et étiquettes
+
+Archived Projects
+Projets archivés
+
+Unsent Changes
+Modifications non envoyées
+
+No Longer in Todoist
+Plus dans Todoist
+
+Search tasks, projects, labels and comments
+Rechercher des tâches, projets, étiquettes et commentaires
+
+Add {} tasks?
+Ajouter {} tâches ?
+
+Add {} Tasks
+Ajouter {} tâches
+
+Add as One
+Ajouter comme une seule
+
+Delete “{}”?
+Supprimer « {} » ?
+
+Delete {} tasks?
+Supprimer {} tâches ?
+
+Quick Add…
+Ajout rapide…
+
+Show Completed
+Afficher les tâches terminées
+
+Fold All
+Tout replier
+
+Edit Project…
+Modifier le projet…
+
+Complete for Good
+Terminer définitivement
+
+Postpone
+Reporter
+
+Deadline…
+Date limite…
+
+Reminders…
+Rappels…
+
+New Task Above
+Nouvelle tâche au-dessus
+
+New Task Below
+Nouvelle tâche en dessous
+
+Open in Todoist
+Ouvrir dans Todoist
+
+You are signed out. Sign in to change tasks.
+Vous êtes déconnecté. Connectez-vous pour modifier des tâches.
+
+Couldn't save the change. The disk is full.
+Impossible d’enregistrer la modification. Le disque est plein.
+
+When it's due
+À l’heure prévue
+
+Priority 1
+Priorité 1
+
+Priority 2
+Priorité 2
+
+Priority 3
+Priorité 3
+
+Priority 4
+Priorité 4
+
+a newer version of Tickbox made it
+une version plus récente de Tickbox l’a créée
+
+the disk is full
+le disque est plein
+
+Berry Red
+Rouge baie
+
+Olive Green
+Vert olive
+
+Lime Green
+Vert citron
+
+Mint Green
+Vert menthe
+
+Sky Blue
+Bleu ciel
+
+Light Blue
+Bleu clair
+
+Grape
+Raisin
+
+Violet
+Violet
+
+Lavender
+Lavande
+
+Salmon
+Saumon
+
+Charcoal
+Anthracite
+
+Grey
+Gris
+
+Taupe
+Taupe
+
+Choose the task, for several at once
+Sélectionner la tâche, pour en prendre plusieurs
+
+Set the priority
+Définir la priorité
+
+Show or hide the sidebar
+Afficher ou masquer la barre latérale
+
+Up, down
+Vers le haut, vers le bas
+
+Make it a subtask, or stop it being one
+En faire une sous-tâche, ou l’inverse
+
+New Task Here
+Nouvelle tâche ici
+
+Go To…
+Aller à…
+
+Layout:
+Affichage :
+
+Syncing…
+Synchronisation…
+
+Edit
+Modifier
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+Retirer « {} » de cet ordinateur ? Todoist ne l’a plus : c’est la dernière copie.
+
+Nothing in the Inbox.
+La boîte de réception est vide.
+
+This computer has no tasks of {}.
+Cet ordinateur n’a aucune tâche de {}.
+
+No tasks in {}.
+Aucune tâche dans {}.
+
+Single Keys…
+Touches seules…
+
+A Day
+Un jour
+
+A Month
+Un mois
+
+A Week
+Une semaine
+
+A parenthesis is missing.
+Il manque une parenthèse.
+
+A street, a shop, a station
+Rue, magasin, gare
+
+Accepted
+Acceptée
+
+Add and Edit
+Ajouter et modifier
+
+Add to {}
+Ajouter à {}
+
+Added by
+Ajouté par
+
+Aeroplane
+Avion
+
+All Projects
+Tous les projets
+
+Answer to an invitation
+Réponse à une invitation
+
+Apple
+Pomme
+
+Arriving at {}
+En arrivant : {}
+
+Assign
+Assigner
+
+Assign To
+Assigner à
+
+Assign To…
+Assigner à…
+
+Assigned to Me
+Assignées à moi
+
+Assigned to nobody
+Assignée à personne
+
+Assigned to {}
+Assignée à {}
+
+Assignee
+Responsable
+
+Assignee:
+Responsable :
+
+Backups…
+Sauvegardes…
+
+Ball
+Ballon
+
+Beach
+Plage
+
+Beach Umbrella
+Parasol
+
+Book
+Livre
+
+Briefcase
+Porte-documents
+
+Broom
+Balai
+
+Cake
+Gâteau
+
+Change Status…
+Modifier l’état…
+
+Changed
+Modifié
+
+Changed Tasks
+Tâches modifiées
+
+Changed filter
+Filtre modifié
+
+Changed folder
+Dossier modifié
+
+Changed sharing
+Partage modifié
+
+Chart
+Graphique
+
+Checklist
+Liste à cocher
+
+Colour by:
+Couleur selon :
+
+Columns:
+Colonnes :
+
+Comment added
+Commentaire ajouté
+
+Comment changed
+Commentaire modifié
+
+Comment deleted
+Commentaire supprimé
+
+Complete Tasks
+Terminer des tâches
+
+Completed tasks
+Tâches terminées
+
+Completed:
+Terminées :
+
+Cup
+Tasse
+
+Daily goal:
+Objectif du jour :
+
+Date changed to {}
+Nouvelle date : {}
+
+Date removed
+Date retirée
+
+Date:
+Date :
+
+Days off:
+Jours de repos :
+
+Deadline:
+Date limite :
+
+Declined
+Refusée
+
+Delete Template
+Supprimer le modèle
+
+Delete the filter “{}”? Its tasks stay.
+Supprimer le filtre « {} » ? Ses tâches restent.
+
+Delete the folder “{}”? Its projects stay.
+Supprimer le dossier « {} » ? Ses projets restent.
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+Supprimer le modèle « {} » ? Cette action est irréversible. Les projets créés avec lui restent.
+
+Deleted Tasks
+Tâches supprimées
+
+Description changed
+Description modifiée
+
+Diagram
+Schéma
+
+Dog
+Chien
+
+E-mail address
+Adresse e-mail
+
+Each day:
+Par jour :
+
+Each week:
+Par semaine :
+
+Edit Filter
+Modifier le filtre
+
+Edit Filter…
+Modifier le filtre…
+
+Edit Tasks
+Modifier des tâches
+
+Envelope
+Enveloppe
+
+Every task has a date.
+Chaque tâche a une date.
+
+Everybody in the team can use it
+Toute l’équipe peut l’utiliser
+
+Export as CSV
+Exporter en CSV
+
+Export as CSV…
+Exporter en CSV…
+
+Filters
+Filtres
+
+Filters of {}
+Filtres de {}
+
+Flag
+Drapeau
+
+Flask
+Fiole
+
+Getting the activity…
+Chargement de l’activité…
+
+Gift
+Cadeau
+
+Goal: {}
+Objectif : {}
+
+Goals
+Objectifs
+
+Graduation Cap
+Toque de diplômé
+
+Group by:
+Grouper par :
+
+Headset
+Casque audio
+
+Heart
+Cœur
+
+House
+Maison
+
+Icon:
+Icône :
+
+Ill
+Malade
+
+Import from CSV
+Importer depuis un CSV
+
+Import from CSV…
+Importer depuis un CSV…
+
+Invitation
+Invitation
+
+Invitations
+Invitations
+
+Invite
+Inviter
+
+Invited
+Invitation envoyée
+
+Invited, {}
+Invitation envoyée, {}
+
+Karma:
+Karma :
+
+Keep Karma points
+Compter les points Karma
+
+Keep notifications and sync running when no window is open
+Garder les notifications et la synchronisation actives sans fenêtre ouverte
+
+Labels:
+Étiquettes :
+
+Laptop
+Ordinateur portable
+
+Last 4 Weeks
+4 dernières semaines
+
+Last 7 Days
+7 derniers jours
+
+Leave Project
+Quitter le projet
+
+Leave Project…
+Quitter le projet…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+Quitter « {} » ? Il disparaît de votre liste, et il faut une nouvelle invitation pour revenir.
+
+Leaving {}
+En partant : {}
+
+Light Bulb
+Ampoule
+
+Location…
+Lieu…
+
+Made It
+Créateur du projet
+
+Mail Address…
+Adresse e-mail…
+
+Mail to a Project
+E-mail vers un projet
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+Un e-mail envoyé à cette adresse devient une tâche dans « {} ». L’objet en est le titre.
+
+Make Filter
+Créer le filtre
+
+Make It Your Own
+Ajouter à vos étiquettes
+
+Me
+Moi
+
+Me or Nobody
+Moi ou personne
+
+Meal
+Repas
+
+Money
+Argent
+
+Moon
+Lune
+
+My Projects
+Mes projets
+
+New Filter
+Nouveau filtre
+
+New Filter…
+Nouveau filtre…
+
+New Folder…
+Nouveau dossier…
+
+New Tasks
+Nouvelles tâches
+
+New filter
+Nouveau filtre
+
+New project in:
+Nouveau projet dans :
+
+Next layout
+Disposition suivante
+
+No Icon
+Aucune icône
+
+No Label
+Sans étiquette
+
+No notifications.
+Aucune notification.
+
+No place has that name.
+Aucun lieu ne porte ce nom.
+
+No status
+Aucun état
+
+No tasks fit what Display is set to show.
+Aucune tâche ne correspond aux options d’affichage.
+
+No tasks match it now.
+Aucune tâche n’y correspond pour l’instant.
+
+No tasks match “{}”.
+Aucune tâche ne correspond à « {} ».
+
+No templates of your own. Save as Template… in a project's menu makes one.
+Aucun modèle à vous. « Enregistrer comme modèle… » dans le menu d’un projet en crée un.
+
+Nobody
+Personne
+
+Nobody in the project has that name.
+Personne dans le projet ne porte ce nom.
+
+Nothing found.
+Rien trouvé.
+
+Nothing in this period.
+Rien pendant cette période.
+
+Nothing is assigned to you.
+Rien ne vous est assigné.
+
+Notifications for:
+Notifications pour :
+
+Notify
+Notifier
+
+Notify…
+Notifier…
+
+On Arriving
+En arrivant
+
+On Leaving
+En partant
+
+On holiday: missed days don't count
+En vacances : les jours manqués ne comptent pas
+
+Only the project's administrators can invite people.
+Seuls les administrateurs du projet peuvent inviter des personnes.
+
+Only you are in this project.
+Vous êtes la seule personne dans ce projet.
+
+Only “{}”
+Seulement « {} »
+
+Others
+D’autres
+
+Paintbrush
+Pinceau
+
+Palette
+Palette
+
+Party
+Fête
+
+Pills
+Pilules
+
+Pizza
+Pizza
+
+Place:
+Lieu :
+
+Places you used before:
+Lieux déjà utilisés :
+
+Plan
+Planifier
+
+Plane
+Avion
+
+Printing…
+Impression…
+
+Priority:
+Priorité :
+
+Productivity
+Productivité
+
+Project added
+Projet ajouté
+
+Project archived
+Projet archivé
+
+Project deleted
+Projet supprimé
+
+Project unarchived
+Projet désarchivé
+
+Puzzle Piece
+Pièce de puzzle
+
+Query
+Requête
+
+Query:
+Requête :
+
+Reaction
+Réaction
+
+Remove Address
+Retirer l’adresse
+
+Remove from Tasks…
+Retirer des tâches…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+Retirer {} de « {} » ? Il faudra une nouvelle invitation pour revenir.
+
+Remove {}…
+Retirer {}…
+
+Rename Folder
+Renommer le dossier
+
+Rename Shared Label
+Renommer l’étiquette partagée
+
+Renamed from “{}”
+Renommé, avant « {} »
+
+Save Backup
+Enregistrer la sauvegarde
+
+Save as Template
+Enregistrer comme modèle
+
+Save as Template…
+Enregistrer comme modèle…
+
+Save for Everyone
+Enregistrer pour tout le monde
+
+Section added
+Section ajoutée
+
+Section archived
+Section archivée
+
+Section deleted
+Section supprimée
+
+Section unarchived
+Section désarchivée
+
+Set Status…
+Définir l’état…
+
+Share {}
+Partager {}
+
+Shared Labels
+Étiquettes partagées
+
+Show only
+Afficher seulement
+
+Smile
+Sourire
+
+Sofa
+Canapé
+
+Somebody left
+Quelqu’un est parti
+
+Somebody was invited
+Quelqu’un a été invité
+
+Something is missing at its end.
+Il manque quelque chose à la fin.
+
+Sparkles
+Étincelles
+
+Stethoscope
+Stéthoscope
+
+Target
+Cible
+
+Tasks each day
+Tâches par jour
+
+Tasks each week
+Tâches par semaine
+
+Tasks given to you
+Tâches qu’on vous confie
+
+Team
+Équipe
+
+Team:
+Équipe :
+
+Telescope
+Télescope
+
+Templates
+Modèles
+
+Templates…
+Modèles…
+
+The activity log isn't in your plan.
+Le journal d’activité n’est pas dans votre formule.
+
+The address is removed. Mail to it no longer arrives.
+L’adresse est retirée. Les e-mails n’y arrivent plus.
+
+The file can't be read: {}
+Impossible de lire le fichier : {}
+
+The file can't be written: {}
+Impossible d’écrire le fichier : {}
+
+The file is too large for a list of tasks.
+Le fichier est trop volumineux pour une liste de tâches.
+
+The query is empty.
+La requête est vide.
+
+The search for places didn't answer.
+La recherche de lieux n’a pas répondu.
+
+The task has as many places as your plan allows.
+La tâche a autant de lieux que votre formule le permet.
+
+This Week
+Cette semaine
+
+Three Days
+Trois jours
+
+Todoist has no copies yet.
+Todoist n’a pas encore de sauvegarde.
+
+Todoist is reading the file…
+Todoist lit le fichier…
+
+Todoist is writing the file…
+Todoist écrit le fichier…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoist fait chaque jour une sauvegarde de votre compte. C’est un fichier ZIP avec un fichier CSV par projet.
+
+Todoist sends the invitation by e-mail.
+Todoist envoie l’invitation par e-mail.
+
+Todoist sends {} an e-mail.
+Todoist envoie un e-mail à {}.
+
+Todoist sent no templates.
+Todoist n’a envoyé aucun modèle.
+
+Todoist takes at most 1024 characters.
+Todoist accepte 1024 caractères au maximum.
+
+Todoist's
+De Todoist
+
+Week of {}
+Semaine du {}
+
+Weekly goal:
+Objectif de la semaine :
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+Ce que vous tapez ici est envoyé à Photon, une recherche dans OpenStreetMap. L’app Todoist de votre téléphone affiche ces rappels, pas cet ordinateur.
+
+With a Date
+Avec une date
+
+With a Deadline
+Avec une date limite
+
+Without a name
+Sans nom
+
+Words
+Bulle
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+Des mots comme today, overdue, p1, #projet et @étiquette, avec & pour « et », | pour « ou » et ! pour « pas ».
+
+You reached this week's goal
+Vous avez atteint l’objectif de la semaine
+
+You reached today's goal
+Vous avez atteint l’objectif du jour
+
+Your plan has no calendar and table.
+Votre formule n’a ni calendrier ni grille.
+
+Your plan has no filters.
+Votre formule n’a pas de filtres.
+
+Your plan has {} filters.
+Votre formule autorise {} filtres.
+
+Yours
+Les vôtres
+
+a task
+une tâche
+
+by {}
+par {}
+
+day off
+jour de repos
+
+p1 & overdue
+p1 & overdue
+
+repeats
+se répète
+
+tasks
+tâches
+
+{} (you)
+{} (vous)
+
+{} archived {}
+{} a archivé {}
+
+{} commented on {}
+{} a commenté {}
+
+{} completed {}
+{} a terminé {}
+
+{} declined your invitation to the team {}
+{} a refusé votre invitation à l’équipe {}
+
+{} declined your invitation to {}
+{} a refusé votre invitation à {}
+
+{} gave you a task
+{} vous a confié une tâche
+
+{} invites you to the team {}
+{} vous invite dans l’équipe {}
+
+{} invites you to {}
+{} vous invite à {}
+
+{} joined the team {}
+{} a rejoint l’équipe {}
+
+{} joined {}
+{} a rejoint {}
+
+{} left {}
+{} a quitté {}
+
+{} removed you from the team {}
+{} vous a retiré de l’équipe {}
+
+{} removed {} from {}
+{} a retiré {} de {}
+
+{} reopened {}
+{} a rouvert {}
+
+{} to {}
+{} au {}
+
+{}, at most {}
+{}, au plus {}
+
+{}, going down
+{}, en baisse
+
+{}, going up
+{}, en hausse
+
+“{}” can't stand there.
+« {} » ne peut pas se trouver là.
+
+“{}” means nothing in a filter.
+« {} » ne veut rien dire dans un filtre.
+
+Filter
+Filtre
+
+Table
+Grille
+
+Any
+Indifférent
+
+from {}
+à partir de {}
+
+You
+Vous
+
+Clear Status
+Effacer l’état
+
+Don't count these days for my goals
+Ne pas compter ces jours pour mes objectifs
+
+For 30 minutes
+30 minutes
+
+For an hour
+Une heure
+
+In a meeting, on leave
+En réunion, en congé
+
+Pause notifications about what others do
+Suspendre les notifications sur ce que font les autres
+
+People you share projects with see it.
+Les personnes avec qui vous partagez des projets le voient.
+
+Sign:
+Signe :
+
+Until I change it
+Jusqu’à ce que je le change
+
+{} until {}
+{} jusqu’à {}
+
+Status
+État
+
+all day
+jour entier
+
+Now
+En cours
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+Lecture seule. Todoist ne reçoit pas cette vue. Elle dure jusqu’à ce que vous fermiez Tickbox.
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+one: {n} modification n’est pas parvenue à Todoist. Elle sera perdue si vous vous déconnectez maintenant.
+other: {n} modifications ne sont pas parvenues à Todoist. Elles seront perdues si vous vous déconnectez maintenant.
+
+{n} too many
+one: {n} de trop
+other: {n} de trop
+
+{n} characters left
+one: {n} caractère restant
+other: {n} caractères restants
+
+Its {n} tasks go too.
+one: Sa tâche est supprimée aussi.
+other: Ses {n} tâches sont supprimées aussi.
+
+{n} tasks
+one: {n} tâche
+other: {n} tâches
+
+{n} comments
+one: {n} commentaire
+other: {n} commentaires
+
+{n} characters too many
+one: {n} caractère de trop
+other: {n} caractères de trop
+
+{n} reminders while you were away
+one: {n} rappel pendant votre absence
+other: {n} rappels pendant votre absence
+
+So do the {n} projects under it.
+one: Le projet en dessous est supprimé aussi.
+other: Les {n} projets en dessous sont supprimés aussi.
+
+It is taken off its {n} tasks.
+one: Elle est retirée de sa tâche.
+other: Elle est retirée de ses {n} tâches.
+
+Todoist no longer accepts the token. {n} changes are waiting.
+one: Todoist n’accepte plus le jeton. {n} modification attend.
+other: Todoist n’accepte plus le jeton. {n} modifications attendent.
+
+Todoist refused {n} changes.
+one: Todoist a refusé {n} modification.
+other: Todoist a refusé {n} modifications.
+
+Can't reach Todoist. Trying again in {n} minutes.
+one: Todoist est injoignable. Nouvel essai dans {n} minute.
+other: Todoist est injoignable. Nouvel essai dans {n} minutes.
+
+Offline. {n} changes go to Todoist when you're back.
+one: Hors ligne. {n} modification partira vers Todoist à votre retour en ligne.
+other: Hors ligne. {n} modifications partiront vers Todoist à votre retour en ligne.
+
+Its {n} subtasks go too.
+one: Sa sous-tâche est supprimée aussi.
+other: Ses {n} sous-tâches sont supprimées aussi.
+
+{n} weeks before
+one: {n} semaine avant
+other: {n} semaines avant
+
+{n} days before
+one: {n} jour avant
+other: {n} jours avant
+
+{n} hours before
+one: {n} heure avant
+other: {n} heures avant
+
+{n} minutes before
+one: {n} minute avant
+other: {n} minutes avant
+
+{n} to do
+one: {n} à faire
+other: {n} à faire
+
+{n} days
+one: {n} jour
+other: {n} jours
+
+{n} bytes
+one: {n} octet
+other: {n} octets
+
+Take the label “{}” off its {n} tasks?
+one: Retirer l’étiquette « {} » de {n} tâche ?
+other: Retirer l’étiquette « {} » de {n} tâches ?
+
+Your plan has room for {n} people in a project.
+one: Votre formule autorise {n} personne par projet.
+other: Votre formule autorise {n} personnes par projet.
+
+Your plan shows {n} days.
+one: Votre formule montre {n} jour.
+other: Votre formule montre {n} jours.
+
+{n} days in a row
+one: {n} jour d’affilée
+other: {n} jours d’affilée
+
+{n} sections
+one: {n} section
+other: {n} sections
+
+{n} tasks completed
+one: {n} tâche terminée
+other: {n} tâches terminées
+
+{n} unread
+one: {n} non lue
+other: {n} non lues
+
+{n} weeks in a row
+one: {n} semaine d’affilée
+other: {n} semaines d’affilée

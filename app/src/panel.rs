@@ -1,0 +1,499 @@
+//! What the small windows share: how they open, their buttons, and the
+//! list with a field over it that finds a project, a section or a label.
+
+use olo_kit::{
+    Bounds, Child, ClickEvent, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels,
+    ScrollHandle, SharedString, Styled as _, View, WindowHandle, WindowOptions, agent, div, metrics as m, open_window, point, px, size, style, theme,
+    widgets::{Button, ScrollView, StringView, TextControl, TextField, TextFieldEvent, button_width, open_alert, text_field},
+};
+use olo_sync::Mutex;
+use tickbox_core::when::fold;
+
+use crate::{
+    marks::{self, Mark},
+    words::w,
+};
+
+/// Closes the small window a view has open.
+pub type Closer = Box<dyn Fn()>;
+
+type Open = Box<dyn Fn() -> bool + Send>;
+
+/// The small windows that keep nothing of what is typed in them.
+static FORMS: Mutex<Vec<Open>> = Mutex::new(Vec::new());
+
+/// Counts a window among the forms while it is open.
+pub fn form_opened<V: View>(window: &WindowHandle<V>) {
+    let window = window.clone();
+    FORMS.lock().unwrap().push(Box::new(move || window.is_open()));
+}
+
+/// Whether someone is filling in a form: the app becomes a newer one
+/// once they are done.
+pub fn form_open() -> bool {
+    let mut forms = FORMS.lock().unwrap();
+    forms.retain(|open| open());
+    !forms.is_empty()
+}
+
+/// Opens a small window for some tasks. One that was open for others
+/// closes.
+pub fn open<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, wide: f32, build: impl FnOnce(&mut Cx<V>) -> V + Send + 'static) {
+    if let Some(close) = kept.take() {
+        close();
+    }
+    let window = open_window(small(title, wide).child(), build);
+    form_opened(&window);
+    *kept = Some(Box::new(move || window.with(|cx| cx.close_window())));
+}
+
+/// Cancel and the verb, at the foot of a form.
+pub fn buttons<V: View>(verb: SharedString, enabled: bool, cx: &mut Cx<V>, cancel: impl Fn(&mut V, &mut Cx<V>) + 'static, done: impl Fn(&mut V, &mut Cx<V>) + 'static) -> Element {
+    let least = button_width(&verb, false).max(button_width(&w("Cancel"), false));
+    div()
+        .mt(px(m::SPACING))
+        .flex()
+        .justify_end()
+        .gap(px(m::SPACING))
+        .child(Button::new(w("Cancel")).id("cancel").min_width(least).on_click(cx.listener(move |v: &mut V, _: &ClickEvent, cx| cancel(v, cx))))
+        .child(Button::new(verb).id("done").default(true).enabled(enabled).min_width(least).on_click(cx.listener(move |v: &mut V, _: &ClickEvent, cx| done(v, cx))))
+        .into_element()
+}
+
+/// A small window as tall as what it shows, which grows and shrinks with
+/// it.
+pub fn small(title: impl Into<SharedString>, wide: f32) -> WindowOptions {
+    WindowOptions { fixed: true, ..WindowOptions::new(title, wide, 60.0).dialog() }
+}
+
+/// How wide a column of labels is: `least`, or what the widest needs.
+pub fn labels(least: f32, all: &[SharedString]) -> f32 {
+    let font = style::ui_font(olo_kit::FontWeight::NORMAL);
+    (all.iter().map(|l| style::text_width_app(l, style::PLAIN_SIZE, &font)).fold(0.0, f32::max).ceil() + m::LABEL_GAP).max(least)
+}
+
+/// The frame of a form: its inset, its gaps, and Escape.
+pub fn form<V: View>(cx: &mut Cx<V>) -> olo_kit::Element {
+    div().w_full().p(px(m::WINDOW_INSET)).flex().flex_col().gap(px(m::STACK)).on_key_down(cx.listener(|_: &mut V, e: &KeyDownEvent, cx| {
+        if e.keystroke.key == "escape" {
+            cx.stop_propagation();
+            cx.close_window();
+        }
+    }))
+}
+
+/// The frame of a form in which no field has the keyboard when it opens.
+/// It has the keyboard itself then: without it Escape goes nowhere.
+pub fn bare_form<V: View>(frame: &FocusHandle, cx: &mut Cx<V>) -> olo_kit::Element {
+    frame.focus_if_none(cx);
+    form(cx).track_focus(frame)
+}
+
+/// A quiet line that says something under a field.
+pub fn note(said: impl Into<SharedString>, trouble: bool) -> Element {
+    let p = theme::palette();
+    let text = StringView::new(said).small(true).wrap(true);
+    let text = if trouble { text.color(style::c(p.hue_text(olo_theme::Hue::Red))) } else { text.dim(true) };
+    div().min_h(px(16.0)).child(text).into_element()
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sign {
+    None,
+    Label(String),
+    Icon(&'static str),
+    /// Its picture, if it has one, and its colour.
+    Project(Option<String>, String),
+    Funnel(String),
+    Person(String),
+}
+
+impl Sign {
+    pub fn of(p: &tickbox_core::model::Project) -> Sign {
+        if p.inbox { Sign::Icon("folder") } else { Sign::Project(p.icon.clone(), p.color.clone()) }
+    }
+
+    /// In a square of 16 round `(x + 8, cy)`, on this ground.
+    pub fn paint(&self, g: &mut Painter, x: Pixels, cy: Pixels, ground: olo_theme::Rgba) {
+        let middle = point(x + px(8.0), cy);
+        let r = style::snap_centred(g, middle, 16.0, 16.0);
+        match self {
+            Sign::None => {}
+            Sign::Label(c) => marks::tag(g, x + px(1.0), cy, 14.0, marks::colour(c, ground), ground),
+            Sign::Project(None, c) => marks::dot(g, middle, marks::colour(c, ground)),
+            Sign::Project(Some(i), c) => {
+                if !crate::signs::paint(g, r, i, style::c(marks::colour(c, ground)), ground) {
+                    marks::dot(g, middle, marks::colour(c, ground));
+                }
+            }
+            Sign::Icon(name) => _ = olo_kit::icons::paint(g, r, name),
+            Sign::Funnel(c) => crate::signs::funnel(g, r, style::c(marks::colour(c, ground))),
+            Sign::Person(name) => marks::person(g, middle, 16.0, name, name, ground),
+        }
+    }
+}
+
+/// A row of a list to pick from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    pub key: String,
+    pub name: String,
+    pub depth: usize,
+    pub sign: Sign,
+    /// Where it is, dim at the right.
+    pub more: String,
+    /// A check mark, in a list to choose several from.
+    pub on: Option<bool>,
+    pub heading: bool,
+}
+
+impl Item {
+    pub fn new(key: impl Into<String>, name: impl Into<String>, sign: Sign) -> Item {
+        Item { key: key.into(), name: name.into(), depth: 0, sign, more: String::new(), on: None, heading: false }
+    }
+}
+
+const ROW: f32 = 24.0;
+const MOST: usize = 12;
+/// The key of the row that makes a new one of what was typed.
+pub const NEW: &str = "+";
+
+type Done = Box<dyn Fn(&str, bool)>;
+
+pub struct Pick {
+    field: Child<TextField>,
+    all: Vec<Item>,
+    shown: Vec<Item>,
+    at: usize,
+    hover: Option<usize>,
+    scroll: ScrollHandle,
+    empty: SharedString,
+    /// Several can be chosen: the window stays.
+    several: bool,
+    /// What the row says that makes a new one, "New Label “{}”".
+    new: Option<&'static str>,
+    done: Done,
+}
+
+pub struct List {
+    pub name: SharedString,
+    pub items: Vec<Item>,
+    pub empty: SharedString,
+    pub several: bool,
+    pub new: Option<&'static str>,
+}
+
+impl Pick {
+    /// `done` hears the key of what was picked, and in a list of several
+    /// whether it is on now. For a new one it hears `+` and the name.
+    pub fn new(cx: &mut Cx<Pick>, l: List, done: impl Fn(&str, bool) + 'static) -> Pick {
+        let field = text_field(cx, |f| f.name(l.name.clone()).hint(w("Find")).no_controls().pass_empty_up_down());
+        cx.subscribe(&field, |v: &mut Pick, e: &TextFieldEvent, cx| match e {
+            TextFieldEvent::Entered => v.take(cx),
+            TextFieldEvent::Changed => {
+                v.at = 0;
+                v.find(cx);
+            }
+            _ => {}
+        });
+        field.focus(cx);
+        let mut v = Pick { field, all: l.items, shown: Vec::new(), at: 0, hover: None, scroll: ScrollHandle::new(), empty: l.empty, several: l.several, new: l.new, done: Box::new(done) };
+        v.find(cx);
+        v
+    }
+
+    fn find(&mut self, cx: &mut Cx<Self>) {
+        let typed = self.field.read(cx).text().trim().to_owned();
+        let sought = fold(&typed);
+        if sought.is_empty() {
+            self.shown = self.all.clone();
+        } else {
+            // (Those that begin with it first, then a word in them, then
+            // anywhere.)
+            let mut found: Vec<(u8, Item)> = self
+                .all
+                .iter()
+                .filter(|i| !i.heading)
+                .filter_map(|i| {
+                    let name = fold(&i.name);
+                    let rank = if name.starts_with(&sought) {
+                        0
+                    } else if name.split_whitespace().any(|w| w.starts_with(&sought)) {
+                        1
+                    } else if name.contains(&sought) {
+                        2
+                    } else {
+                        return None;
+                    };
+                    Some((rank, Item { depth: 0, ..i.clone() }))
+                })
+                .collect();
+            found.sort_by_key(|f| f.0);
+            self.shown = found.into_iter().map(|f| f.1).collect();
+            if let Some(new) = self.new
+                && !self.all.iter().any(|i| fold(&i.name) == sought)
+            {
+                self.shown.push(Item::new(format!("{NEW}{typed}"), crate::words::fill(w(new), &[&typed]), Sign::None));
+            }
+        }
+        self.at = self.at.min(self.shown.len().saturating_sub(1));
+        if self.shown.get(self.at).is_some_and(|i| i.heading) {
+            self.at += 1;
+        }
+        cx.invalidate();
+    }
+
+    fn take(&mut self, cx: &mut Cx<Self>) {
+        let Some(i) = self.shown.get(self.at).filter(|i| !i.heading).cloned() else { return };
+        let on = !i.on.unwrap_or(false);
+        (self.done)(&i.key, on);
+        if !self.several {
+            cx.close_window();
+            return;
+        }
+        if let Some(name) = i.key.strip_prefix(NEW) {
+            let mut made = Item::new(name, name, Sign::Label("charcoal".into()));
+            made.on = Some(true);
+            self.all.insert(0, made);
+        } else {
+            for x in self.all.iter_mut().filter(|x| x.key == i.key) {
+                x.on = Some(on);
+            }
+        }
+        if self.field.read(cx).text().is_empty() {
+            self.find(cx);
+        } else {
+            self.field.update(cx, |f, cx| f.set_text("", cx));
+            self.find(cx);
+        }
+    }
+
+    fn step(&mut self, by: isize, cx: &mut Cx<Self>) {
+        let mut i = self.at;
+        while let Some(n) = i.checked_add_signed(by).filter(|n| *n < self.shown.len()) {
+            i = n;
+            if !self.shown[i].heading {
+                self.at = i;
+                self.scroll.reveal_span(px(i as f32 * ROW), px((i + 1) as f32 * ROW));
+                break;
+            }
+        }
+        cx.invalidate();
+    }
+
+    fn paint(&self, g: &mut Painter, b: Bounds<Pixels>) {
+        olo_kit::review::own_grid(g, b);
+        let p = theme::palette();
+        for (i, item) in self.shown.iter().enumerate() {
+            let r = Bounds { origin: point(b.left(), b.top() + px(ROW * i as f32)), size: size(b.size.width, px(ROW)) };
+            let cy = r.center().y;
+            if item.heading {
+                style::label_fit(g, r.left() + px(8.0), cy, style::Align::Left, item.name.clone(), style::DETAIL_SIZE, marks::bold(), style::secondary_text(&p), r.size.width - px(16.0));
+                continue;
+            }
+            let on = i == self.at;
+            let mut ground = p.document_background;
+            if on {
+                ground = style::selection_ground(&p, ground, true);
+            } else if self.hover == Some(i) {
+                ground = style::hovered_ground(&p, ground);
+            }
+            if on || self.hover == Some(i) {
+                style::fill_rect(g, style::snap(g, r), style::c(ground));
+            }
+            let ink = if on { style::selection_text(&p, p.document_text, true) } else { p.document_text };
+            let mut x = r.left() + px(8.0 + 14.0 * item.depth as f32);
+            if let Some(checked) = item.on {
+                if checked {
+                    style::check_mark(g, Bounds { origin: point(x + px(2.0), cy - px(4.0)), size: size(px(9.0), px(8.0)) }, style::c(ink));
+                }
+                x += px(20.0);
+            }
+            match &item.sign {
+                Sign::None if item.key.starts_with(NEW) => {
+                    marks::mark(g, Mark::Plus, x + px(3.0), cy, style::c(ink));
+                    x += px(22.0);
+                }
+                // (In line with the names that have a dot, when under one.)
+                Sign::None if item.depth > 0 => x += px(22.0),
+                Sign::None => {}
+                sign => {
+                    sign.paint(g, x, cy, ground);
+                    x += px(22.0);
+                }
+            }
+            // (In the whole list its place says where it is.)
+            let more_w = if item.more.is_empty() || item.depth > 0 { 0.0 } else { style::text_width_app(&item.more, style::DETAIL_SIZE, &marks::plain()).min(f32::from(r.size.width) * 0.4) };
+            let end = r.right() - px(8.0);
+            if more_w > 0.0 {
+                let quiet = if on { style::c(ink) } else { style::secondary_text(&p) };
+                style::label_fit(g, end - px(more_w), cy, style::Align::Left, item.more.clone(), style::DETAIL_SIZE, marks::plain(), quiet, px(more_w));
+            }
+            style::label_fit(g, x, cy, style::Align::Left, item.name.clone(), style::PLAIN_SIZE, marks::plain(), style::c(ink), end - px(more_w + if more_w > 0.0 { 10.0 } else { 0.0 }) - x);
+            g.agent(agent::Node {
+                role: "ListItem",
+                name: Some(item.name.clone().into()),
+                value: (!item.more.is_empty()).then(|| item.more.clone().into()),
+                bounds: r,
+                enabled: true,
+                clickable: true,
+                selected: Some(on),
+                checked: item.on,
+                ..Default::default()
+            });
+        }
+    }
+}
+
+impl View for Pick {
+    type Message = ();
+
+    fn command(&mut self, command: &str, cx: &mut Cx<Self>) -> bool {
+        match command {
+            "close" => cx.close_window(),
+            _ => return false,
+        }
+        true
+    }
+
+    fn body(&mut self, cx: &mut Cx<Self>) -> Element {
+        let p = theme::palette();
+        let n = self.shown.len();
+        let high = (n.clamp(3, MOST) as f32) * ROW + 4.0;
+        let rows = div().relative().w_full().h(px(n as f32 * ROW)).child(
+            olo_kit::view_canvas::<Pick>(|v, g, b| v.paint(g, b))
+                .key_by::<Pick>(|v| {
+                    let rows: Vec<_> = v.shown.iter().map(|i| (&i.key, &i.name, i.on, i.depth, &i.more)).collect();
+                    style::key((rows, v.at, v.hover))
+                })
+                .absolute()
+                .inset_0(),
+        );
+        let area = self.scroll.clone();
+        let row_at = move |y: Pixels| usize::try_from((f32::from(y - area.bounds().top() - area.offset().y) / ROW).floor() as i32).ok();
+        let row_over = row_at.clone();
+        let list: Element = if n == 0 {
+            div().size_full().flex().items_center().justify_center().child(StringView::new(self.empty.clone()).dim(true)).into_element()
+        } else {
+            ScrollView::new(&self.scroll).auto_hide(true).background(p.document_background).child(rows).into_element()
+        };
+        div()
+            .w_full()
+            .p(px(m::SPACING))
+            .flex()
+            .flex_col()
+            .gap(px(m::STACK))
+            .capture_key_down(cx.listener(|v: &mut Pick, e: &KeyDownEvent, cx| {
+                match e.keystroke.key.as_str() {
+                    "up" => v.step(-1, cx),
+                    "down" => v.step(1, cx),
+                    "escape" => cx.close_window(),
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }))
+            .child(TextControl::new(cx, &self.field))
+            .child(
+                div()
+                    .w_full()
+                    .h(px(high))
+                    .on_mouse_move(cx.listener(move |v: &mut Pick, e: &MouseMoveEvent, cx| {
+                        let over = row_over(e.position.y).filter(|i| v.shown.get(*i).is_some_and(|x| !x.heading));
+                        if v.hover != over {
+                            v.hover = over;
+                            cx.invalidate();
+                        }
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |v: &mut Pick, e: &MouseDownEvent, cx| {
+                            if let Some(i) = row_at(e.position.y).filter(|i| v.shown.get(*i).is_some_and(|x| !x.heading)) {
+                                v.at = i;
+                                v.take(cx);
+                            }
+                        }),
+                    )
+                    .child(list),
+            )
+            .into_element()
+    }
+}
+
+/// The single letters, which no menu shows.
+pub const LETTERS: [(&str, &str); 28] = [
+    ("Q", "Quick Add"),
+    ("A", "New Task"),
+    ("/", "Search"),
+    ("E", "Complete"),
+    ("X", "Choose the task, for several at once"),
+    ("T", "Date"),
+    ("⇧T", "No Date"),
+    ("D", "Deadline"),
+    ("Y", "Priority"),
+    ("1, 2, 3, 4", "Set the priority"),
+    ("L", "Labels"),
+    ("V", "Move To"),
+    ("⇧R", "Assign To"),
+    ("C", "Comment"),
+    ("S", "New Section"),
+    ("M", "Show or hide the sidebar"),
+    ("⇧V", "Next layout"),
+    ("K, J", "Up, down"),
+    ("Space", "Complete"),
+    ("⇧Return", "Open in New Window"),
+    ("⌃], ⌃[", "Make it a subtask, or stop it being one"),
+    ("G I", "Inbox"),
+    ("G T", "Today"),
+    ("G U", "Upcoming"),
+    ("G V", "Filters & Labels"),
+    ("G A", "Activity"),
+    ("G N", "Notifications"),
+    ("G P", "Go To"),
+];
+
+pub struct Letters;
+
+/// A key as it is on the keyboard. (Olo's catalogs read an E alone as
+/// East.)
+fn key_name(key: &'static str) -> SharedString {
+    if key == "Space" { w("Space") } else { SharedString::from(key.to_owned()) }
+}
+
+impl View for Letters {
+    type Message = ();
+
+    fn command(&mut self, command: &str, cx: &mut Cx<Self>) -> bool {
+        if command == "close" {
+            cx.close_window();
+        }
+        command == "close"
+    }
+
+    fn body(&mut self, cx: &mut Cx<Self>) -> Element {
+        let half = |some: &[(&'static str, &'static str)]| {
+            div().flex_1().min_w_0().flex().flex_col().gap(px(4.0)).children(some.iter().map(|(key, what)| {
+                div()
+                    .flex()
+                    .flex_row()
+                    .child(div().w(px(72.0)).flex_shrink_0().child(StringView::new(key_name(key)).bold(true).wrap(true)))
+                    .child(div().flex_1().min_w_0().child(StringView::new(w(what)).wrap(true)))
+            }))
+        };
+        let (a, b) = LETTERS.split_at(LETTERS.len() / 2);
+        form(cx)
+            .child(StringView::new(w("These keys work while you aren't typing.")).wrap(true))
+            .child(div().mt(px(m::TIGHT)).flex().flex_row().gap(px(m::WINDOW_INSET)).child(half(a)).child(half(b)))
+            .child(div().mt(px(m::SPACING)).flex().justify_end().child(Button::new(w("Done")).id("done").default(true).on_click(cx.listener(|_: &mut Letters, _: &ClickEvent, cx| cx.close_window()))))
+            .into_element()
+    }
+}
+
+/// About Tickbox, over the window that asked.
+pub fn about(cx: &mut olo_kit::WindowCx) {
+    let said = format!("Tickbox {}\n\n{}", crate::version(), w("This app is not created by, affiliated with, or supported by Todoist."));
+    open_alert(cx, &crate::say!("About {}", "Tickbox"), crate::APP_ID, &said, &[&w("OK")], |_, _| {});
+}
+
+pub fn shortcuts(kept: &mut Option<Closer>) {
+    open(kept, w("Single Keys"), 560.0, |_| Letters);
+}

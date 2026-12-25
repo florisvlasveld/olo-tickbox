@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Tickbox
+GenericName=Todoist Client
+Comment=Your Todoist tasks and projects
+Comment[de]=Ihre Aufgaben und Projekte aus Todoist
+Comment[es]=Tus tareas y proyectos de Todoist
+Comment[fr]=Vos tâches et projets Todoist
+Comment[hi]=आपके Todoist कार्य और प्रोजेक्ट
+Comment[it]=Le tue attività e i tuoi progetti di Todoist
+Comment[ja]=Todoistのタスクとプロジェクト
+Comment[ko]=Todoist 작업과 프로젝트
+Comment[nl]=Uw taken en projecten uit Todoist
+Comment[pt_BR]=Suas tarefas e projetos do Todoist
+Comment[ru]=Ваши задачи и проекты Todoist
+Comment[zh_CN]=您的 Todoist 任务和项目
+Comment[zh_TW]=您的 Todoist 任務和專案
+Exec=tickbox
+Icon=io.github.florisvlasveld.Tickbox
+Categories=Office;ProjectManagement;
+Keywords=todoist;tasks;to-do;todo;reminders;
+OnlyShowIn=Olo;

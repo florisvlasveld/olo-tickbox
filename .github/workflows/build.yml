@@ -1,0 +1,206 @@
+# Builds Tickbox for Olo's releases (benmyles/olo), for x86_64 and
+# aarch64, in Olo's own Fedora 44 build image (ci/Dockerfile), and
+# publishes one Tickbox release for each Olo release.
+#
+# - Every 6 hours, once the repository variable PUBLISH_RELEASES is
+#   "true" (Settings > Secrets and variables > Actions > Variables): if
+#   Olo has a release Tickbox has none for, it is built and published
+#   as vTAG-1 ("Tickbox for Olo 2026.12.13"). A build that fails means Olo
+#   changed something Tickbox uses: no release, and an issue "Doesn't
+#   build for Olo TAG", after which that tag isn't tried again until the
+#   issue is closed or a build is started by hand.
+# - By hand (Run workflow): built for the tag given (the newest unless
+#   given), and published as that tag's next Tickbox release unless
+#   "publish" is cleared. That is how a fix to Tickbox goes out.
+# - On a push to main or a pull request: built and tested for the newest
+#   Olo release, nothing published.
+name: Build
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      olo_tag:
+        description: "Olo release tag, such as v2026.12.13 (empty: the newest)"
+        required: false
+        default: ""
+      publish:
+        description: "Publish a Tickbox release"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      newest: ${{ steps.plan.outputs.newest }}
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      release: ${{ steps.plan.outputs.release }}
+      toolchain: ${{ steps.plan.outputs.toolchain }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULED_PUBLISHING: ${{ vars.PUBLISH_RELEASES }}
+          WANT_TAG: ${{ inputs.olo_tag }}
+          WANT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          newest=$(gh release view -R benmyles/olo --json tagName -q .tagName)
+          tag=${WANT_TAG:-$newest}
+          [[ $tag =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] || { echo "::error::not an Olo release tag: $tag"; exit 1; }
+          # Tickbox's releases for this tag are vTAG-1, vTAG-2…
+          n=$(gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName -q '.[].tagName' | sed -n "s/^${tag//./\\.}-\([0-9][0-9]*\)$/\1/p" | sort -n | tail -1)
+          build=true publish=false
+          case $EVENT in
+            schedule)
+              open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"Doesn't build for Olo $tag\"" --json number -q length)
+              if [ "$SCHEDULED_PUBLISHING" != true ] || [ -n "$n" ] || [ "$open" != 0 ]; then build=false; else publish=true; fi ;;
+            workflow_dispatch) publish=$WANT_PUBLISH ;;
+          esac
+          toolchain=$(gh api "repos/benmyles/olo/contents/rust-toolchain.toml?ref=$tag" -q .content | base64 -d | sed -n 's/^channel *= *"\(.*\)"/\1/p')
+          [ -n "$toolchain" ] || { echo "::error::no toolchain in Olo $tag's rust-toolchain.toml"; exit 1; }
+          {
+            echo "tag=$tag"
+            echo "newest=$newest"
+            echo "build=$build"
+            echo "publish=$publish"
+            echo "release=$tag-$(( ${n:-0} + 1 ))"
+            echo "toolchain=$toolchain"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room for the build
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - id: ids
+        run: echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"; echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: The build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ci
+          load: true
+          tags: tickbox-build
+          build-args: |
+            TOOLCHAIN=${{ needs.plan.outputs.toolchain }}
+            UID=${{ steps.ids.outputs.uid }}
+            GID=${{ steps.ids.outputs.gid }}
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }}
+      # (Cargo's downloads only: a build folder for each architecture and
+      # the image's layers would pass the repository's 10 GB of cache.)
+      - uses: actions/cache@v4
+        with:
+          path: .cache/cargo-registry
+          key: registry-${{ matrix.arch }}-${{ env.TAG }}
+          restore-keys: registry-${{ matrix.arch }}-
+      - name: Build and test
+        env:
+          TICKBOX_RELEASE: ${{ needs.plan.outputs.release }}
+        run: |
+          set -o pipefail
+          mkdir -p .cache/cargo-registry work/target
+          docker run --rm -v "$PWD:/w" -w /w \
+            -v "$PWD/.cache/cargo-registry:/home/builder/.cargo/registry" \
+            -e CARGO_TARGET_DIR=/w/work/target -e CARGO_TERM_COLOR=always -e TICKBOX_RELEASE \
+            tickbox-build tools/build "$TAG" --tree /w/work/olo --release --test 2>&1 | tee build.log
+      - name: Package
+        run: tools/package work/target/release/tickbox work/olo "${{ needs.plan.outputs.release }}" "${{ matrix.arch }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tickbox-${{ matrix.arch }}
+          path: dist/*
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ matrix.arch }}
+          path: build.log
+          if-no-files-found: ignore
+
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      REL: ${{ needs.plan.outputs.release }}
+      NEWEST: ${{ needs.plan.outputs.newest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tickbox-*
+          merge-multiple: true
+          path: dist
+      - name: Release
+        run: |
+          set -euo pipefail
+          commit=$(gh api "repos/benmyles/olo/commits/$TAG" -q .sha)
+          cat > notes.md <<EOF
+          Tickbox for Olo ${TAG#v}, built against Olo [$TAG](https://github.com/benmyles/olo/releases/tag/$TAG) (commit \`${commit:0:9}\`), for x86_64 and aarch64.
+
+          Use the archive for your computer with Olo $TAG. A Tickbox built for another Olo release may not work with this one.
+
+          \`\`\`
+          tar --zstd -xf tickbox-${REL#v}-\$(uname -m).tar.zst
+          tickbox/install.sh
+          \`\`\`
+          EOF
+          latest=false
+          [ "$TAG" = "$NEWEST" ] && latest=true
+          gh release create "$REL" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tickbox for Olo ${TAG#v}" --notes-file notes.md --latest=$latest dist/*
+      - name: Close the build failure issue for this tag
+        run: |
+          for n in $(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"Doesn't build for Olo $TAG\"" --json number -q '.[].number'); do
+            gh issue close "$n" -R "$GITHUB_REPOSITORY" --comment "Built and published as $REL."
+          done
+
+  report:
+    needs: [plan, build]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open an issue
+        run: |
+          gh issue create -R "$GITHUB_REPOSITORY" --title "Doesn't build for Olo $TAG" --body "Tickbox didn't build for Olo $TAG: $RUN
+
+          Olo changed something Tickbox uses. The build log is attached to the run. Once it is fixed, run the workflow by hand for $TAG to publish Tickbox for it; that closes this issue."

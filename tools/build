@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Builds Tickbox inside a checkout of an Olo release, with Olo's own
+# toolchain, cargo settings and lock file (a separate Cargo project would
+# get none of them: Olo's root Cargo.toml swaps in its own copies of a
+# dozen crates and unifies features across its workspace).
+#
+#   tools/build TAG [--tree DIR] [--release] [--test] [--clippy] [--no-app]
+#
+# TAG    an Olo release tag, such as v2026.12.23.
+# DIR    where the checkout goes: work/olo-TAG in this repository unless
+#        given. A checkout there already is reused, its target folder
+#        too.
+#
+# The Olo source comes from $OLO_SRC when set (a local clone, shared with
+# it: no objects copied), else from GitHub (benmyles/olo, that tag
+# alone). Git LFS's files are left out: Tickbox needs none of them.
+#
+# What it does:
+#   1. Checks the tree out at TAG. Nothing of Olo's is patched.
+#   2. Copies engine/ in as crates/tickbox-core and app/ as apps/tickbox,
+#      with their files' times, so that cargo rebuilds only what changed.
+#   3. Runs `cargo build`, then the tests with --test and clippy with
+#      --clippy, for these two alone. With --no-app only the engine.
+#
+# TICKBOX_RELEASE, when set, is the release that About and --version name
+# (v2026.12.23-1). Without it they name TAG and "dev".
+#
+# CARGO_BUILD_JOBS says how many compilers run at once (8 unless set).
+# Its last line names the program it built.
+set -euo pipefail
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+TAG="" TREE="" PROFILE=() TEST=0 CLIPPY=0 PACKAGES=(-p tickbox-core -p tickbox)
+while (($#)); do
+    case "$1" in
+        --tree) TREE=${2:?--tree needs a folder}; shift ;;
+        --release) PROFILE=(--release) ;;
+        --test) TEST=1 ;;
+        --clippy) CLIPPY=1 ;;
+        --no-app) PACKAGES=(-p tickbox-core) ;;
+        -h | --help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+        -*) echo "build: unknown option $1" >&2; exit 2 ;;
+        *) [ -z "$TAG" ] || { echo "build: one tag only" >&2; exit 2; }; TAG=$1 ;;
+    esac
+    shift
+done
+[[ $TAG =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] || { echo "usage: tools/build TAG [--tree DIR] [--release] [--test] [--clippy] [--no-app] (TAG: an Olo release tag, such as v2026.12.23)" >&2; exit 2; }
+TREE=${TREE:-$REPO/work/olo-$TAG}
+say() { echo "build: $*" >&2; }
+
+if [ ! -d "$TREE/.git" ]; then
+    mkdir -p "$(dirname "$TREE")"
+    if [ -n "${OLO_SRC:-}" ]; then
+        say "cloning $OLO_SRC into $TREE (shared)"
+        git clone -q --shared --no-checkout "$OLO_SRC" "$TREE"
+    else
+        say "fetching Olo $TAG from GitHub into $TREE"
+        git clone -q --depth 1 --branch "$TAG" --no-checkout https://github.com/benmyles/olo "$TREE"
+    fi
+fi
+if ! git -C "$TREE" rev-parse -q --verify "refs/tags/$TAG^{commit}" > /dev/null; then
+    git -C "$TREE" fetch -q --depth 1 origin tag "$TAG"
+fi
+if [ "$(cat "$TREE/.git/tickbox-prepared" 2> /dev/null)" != "$TAG" ]; then
+    GIT_LFS_SKIP_SMUDGE=1 git -C "$TREE" -c advice.detachedHead=false checkout -q -f --detach "$TAG"
+    git -C "$TREE" clean -q -fd
+    echo "$TAG" > "$TREE/.git/tickbox-prepared"
+fi
+
+rm -rf "$TREE/crates/tickbox-core" "$TREE/apps/tickbox"
+cp -a "$REPO/engine" "$TREE/crates/tickbox-core"
+[ "${#PACKAGES[@]}" -eq 2 ] || cp -a "$REPO/app" "$TREE/apps/tickbox"
+
+export TICKBOX_OLO_TAG=$TAG CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
+# (Smaller and faster to build while working on it; a release has Olo's
+# own settings.)
+if [ ${#PROFILE[@]} -eq 0 ]; then
+    export CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-0} CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-0} CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-0}
+fi
+cd "$TREE"
+say "cargo build ${PACKAGES[*]} ${PROFILE[*]:-} in $TREE"
+cargo build "${PACKAGES[@]}" "${PROFILE[@]}"
+if [ "$TEST" = 1 ]; then
+    cargo test "${PACKAGES[@]}" "${PROFILE[@]}"
+fi
+if [ "$CLIPPY" = 1 ]; then
+    # (--no-deps: Olo's own crates have warnings on this kind of computer
+    # that aren't ours to mend.)
+    cargo clippy "${PACKAGES[@]}" --no-deps --all-targets "${PROFILE[@]}" -- -D warnings
+fi
+DIR=debug
+[ ${#PROFILE[@]} -eq 0 ] || DIR=release
+echo "${CARGO_TARGET_DIR:-$TREE/target}/$DIR/tickbox"

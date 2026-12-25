@@ -1,0 +1,1861 @@
+# Tickbox in nl: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+Voltooien
+
+Display
+Weergaveopties
+
+Section
+Sectie
+
+No Section
+Geen sectie
+
+New Section
+Nieuwe sectie
+
+New Section…
+Nieuwe sectie…
+
+Inbox
+Inbox
+
+Comment
+Opmerking
+
+As chosen in Todoist
+Zoals gekozen in Todoist
+
+Last synced {}.
+Laatst gesynchroniseerd: {}.
+
+Not synced yet.
+Nog niet gesynchroniseerd.
+
+Todoist no longer accepts the token.
+Todoist accepteert het token niet meer.
+
+The login keyring is locked, so the app can't sign in.
+De aanmeldsleutelbos is vergrendeld. De app kan niet aanmelden.
+
+The copy on this computer can't be used: {}
+De kopie op deze computer kan niet worden gebruikt: {}
+
+Todoist asked to wait until {}.
+Todoist vroeg te wachten tot {}.
+
+Offline. Last synced {}.
+Offline. Laatst gesynchroniseerd: {}.
+
+Offline.
+Offline.
+
+Can't reach Todoist. Last synced {}.
+Todoist is niet bereikbaar. Laatst gesynchroniseerd: {}.
+
+Can't reach Todoist.
+Todoist is niet bereikbaar.
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+Afmelden? De kopie van uw taken op deze computer wordt verwijderd. Todoist bewaart ze.
+
+Sign Out Anyway
+Toch afmelden
+
+Sync First
+Eerst synchroniseren
+
+Manage in Todoist
+Beheren in Todoist
+
+Read-Only
+Alleen lezen
+
+Nothing you change here is sent to Todoist.
+Niets wat u hier wijzigt, gaat naar Todoist.
+
+Open with:
+Openen met:
+
+Week starts on:
+Week begint op:
+
+“Next week” is:
+‘Volgende week’ is:
+
+“Weekend” is:
+‘Weekend’ is:
+
+Automatic reminder:
+Automatische herinnering:
+
+Reopen subtasks when a repeating task is completed
+Subtaken heropenen als een herhalende taak is voltooid
+
+In your Todoist account
+In uw Todoist-account
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoist kent dit token niet. Kopieer het opnieuw uit de instellingen van Todoist.
+
+Can't reach Todoist. Check the network and try again.
+Todoist is niet bereikbaar. Controleer het netwerk en probeer het opnieuw.
+
+The login keyring is locked. Unlock it to store the token.
+De aanmeldsleutelbos is vergrendeld. Ontgrendel hem om het token te bewaren.
+
+The login keyring can't be used: {}
+De aanmeldsleutelbos kan niet worden gebruikt: {}
+
+This token is for another account. Sign out of {} first.
+Dit token is van een ander account. Meld u eerst af bij {}.
+
+Sign In to Todoist
+Aanmelden bij Todoist
+
+API Token
+API-token
+
+API Token:
+API-token:
+
+Asking Todoist…
+Todoist wordt gevraagd…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+Todoist toont uw API-token onder Instellingen ▸ Integraties ▸ Ontwikkelaar.
+
+It is kept in this computer's login keyring.
+Het wordt bewaard in de aanmeldsleutelbos van deze computer.
+
+Open Todoist's Settings
+Instellingen van Todoist openen
+
+This app is not created by, affiliated with, or supported by Todoist.
+Deze app is niet gemaakt door, gelieerd aan of ondersteund door Todoist.
+
+New Task
+Nieuwe taak
+
+Reopen
+Heropenen
+
+Deadline
+Deadline
+
+Duration
+Duur
+
+Labels
+Labels
+
+Reorder
+Volgorde wijzigen
+
+Fold
+Inklappen
+
+Label
+Label
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+Uw abonnement heeft {} projecten. Archiveer er een of wijzig het abonnement in Todoist.
+
+{} has {} sections, the most Todoist allows.
+{} heeft {} secties, het maximum van Todoist.
+
+{} has {} open tasks, the most Todoist allows.
+{} heeft {} open taken, het maximum van Todoist.
+
+Sorted by {}. Choose Manual in Display to reorder.
+Gesorteerd op {}. Kies Handmatig in Weergaveopties om de volgorde te wijzigen.
+
+New Subtask
+Nieuwe subtaak
+
+{} is {}. Your plan allows {}.
+{} is {}. Uw abonnement staat {} toe.
+
+Delete this comment? This can't be undone.
+Deze opmerking verwijderen? Dit kan niet ongedaan worden gemaakt.
+
+The Task Before
+De vorige taak
+
+The Task After
+De volgende taak
+
+It isn't known whether Todoist got the last change.
+Het is niet bekend of Todoist de laatste wijziging heeft ontvangen.
+
+Todoist refused the last change: {}
+Todoist weigerde de laatste wijziging: {}
+
+Discard Change
+Wijziging weggooien
+
+Subtasks
+Subtaken
+
+Comments
+Opmerkingen
+
+Not sent yet
+Nog niet verzonden
+
+{}, click to stop
+{}, klik om te stoppen
+
+Getting it…
+Wordt opgehaald…
+
+Attach a File…
+Bestand bijvoegen…
+
+Leave the File Out
+Bestand weglaten
+
+Add Comment
+Opmerking toevoegen
+
+⌘Return
+⌘Return
+
+Not in your plan
+Niet in uw abonnement
+
+No Duration
+Geen duur
+
+Reschedule
+Verzetten
+
+“fri 9:00”, “every 2 weeks”
+“vr 9:00”, “elke 2 weken”
+
+“fri”, “15 jan”
+“vr”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+Een deadline is één dag, zonder tijd of herhaling.
+
+Tickbox can't read “{}” as a date.
+Tickbox kan ‘{}’ niet als datum lezen.
+
+Every Week on {}
+Elke week op {}
+
+Every Month on Day {}
+Elke maand op dag {}
+
+Every Year on {}
+Elk jaar op {}
+
+Every
+Elke
+
+Until
+Tot
+
+Type how many, from 1 to 999.
+Typ hoeveel, van 1 tot 999.
+
+Tickbox can't read that time. Try “9:00”.
+Tickbox kan die tijd niet lezen. Probeer ‘9:00’.
+
+No deadline
+Geen deadline
+
+For each of the tasks
+Voor elk van de taken
+
+No date
+Geen datum
+
+Todoist will read this when it syncs.
+Todoist leest dit bij de volgende synchronisatie.
+
+No Deadline
+Geen deadline
+
+No Date
+Geen datum
+
+In This Time Zone
+In deze tijdzone
+
+Duration:
+Duur:
+
+Custom…
+Aangepast…
+
+Repeat:
+Herhalen:
+
+days
+dagen
+
+weekdays
+werkdagen
+
+weeks
+weken
+
+months
+maanden
+
+years
+jaar
+
+Every:
+Elke:
+
+Unit
+Eenheid
+
+The date
+De datum
+
+The day it was completed
+De dag waarop de taak is voltooid
+
+Count from:
+Tellen vanaf:
+
+Set Date
+Datum instellen
+
+Set Deadline
+Deadline instellen
+
+Manual
+Handmatig
+
+Smart
+Slim
+
+Sort by:
+Sorteren op:
+
+Ascending
+Oplopend
+
+Descending
+Aflopend
+
+Completed Tasks
+Voltooide taken
+
+Read-only. Changes are off.
+Alleen lezen. Wijzigen staat uit.
+
+Edit Project
+Project bewerken
+
+Edit Section
+Sectie bewerken
+
+Edit Label
+Label bewerken
+
+New Label
+Nieuw label
+
+You have a label “{}” already.
+U hebt al een label ‘{}’.
+
+Under:
+Onder:
+
+Favourite
+Favoriet
+
+Make Project
+Project maken
+
+Make Section
+Sectie maken
+
+Make Label
+Label maken
+
+Todoist doesn't have it any more.
+Todoist heeft dit niet meer.
+
+Todoist refused it: {}
+Todoist weigerde het: {}
+
+The app is busy with another sync.
+De app is bezig met een andere synchronisatie.
+
+Tasks
+Taken
+
+Sections
+Secties
+
+New task
+Nieuwe taak
+
+New title
+Nieuwe titel
+
+New date
+Nieuwe datum
+
+New deadline
+Nieuwe deadline
+
+New priority
+Nieuwe prioriteit
+
+Other labels
+Andere labels
+
+New duration
+Nieuwe duur
+
+Moved
+Verplaatst
+
+Completed
+Voltooid
+
+Reopened
+Heropend
+
+Deleted
+Verwijderd
+
+New order
+Nieuwe volgorde
+
+New comment
+Nieuwe opmerking
+
+Changed comment
+Opmerking gewijzigd
+
+New reminder
+Nieuwe herinnering
+
+Changed reminder
+Herinnering gewijzigd
+
+New project
+Nieuw project
+
+New section
+Nieuwe sectie
+
+New label
+Nieuw label
+
+Changed project
+Project gewijzigd
+
+Changed section
+Sectie gewijzigd
+
+Changed label
+Label gewijzigd
+
+Changed settings
+Instellingen gewijzigd
+
+{}: “{}”
+{}: ‘{}’
+
+Getting the archived projects…
+Gearchiveerde projecten worden opgehaald…
+
+Getting completed tasks…
+Voltooide taken worden opgehaald…
+
+New Label…
+Nieuw label…
+
+New Task in {}
+Nieuwe taak in {}
+
+{}, favourite
+{}, favoriet
+
+{}. Todoist refused it: {}
+{}. Todoist weigerde het: {}
+
+{}. Waits for the next sync.
+{}. Wacht op de volgende synchronisatie.
+
+{}. It isn't known whether Todoist got it.
+{}. Het is niet bekend of Todoist het heeft ontvangen.
+
+Copy as Text
+Kopiëren als tekst
+
+not sent yet
+nog niet verzonden
+
+Nothing in the Inbox. Press ⌘N to add a task.
+Niets in de Inbox. Druk op ⌘N om een taak toe te voegen.
+
+Nothing left for today.
+Niets meer voor vandaag.
+
+Nothing planned. Give a task a date and it shows here.
+Niets gepland. Geef een taak een datum en ze staat hier.
+
+No tasks in {}. Press ⌘N to add one.
+Geen taken in {}. Druk op ⌘N om er een toe te voegen.
+
+No tasks have the label “{}”.
+Geen taken met het label ‘{}’.
+
+Nothing completed yet.
+Nog niets voltooid.
+
+No labels. New Label… makes one.
+Geen labels. Met ‘Nieuw label…’ maakt u er een.
+
+No archived projects.
+Geen gearchiveerde projecten.
+
+Type a word from a title, a description, a comment or a name.
+Typ een woord uit een titel, beschrijving, opmerking of naam.
+
+Nothing found for “{}”.
+Niets gevonden voor ‘{}’.
+
+Search Completed Tasks
+Voltooide taken doorzoeken
+
+Task, “fri 9:00”, #project, @label, p1
+Taak, “vr 9:00”, #project, @label, p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+Deze wijziging weggooien? Todoist krijgt haar nooit en dit kan niet ongedaan worden gemaakt.
+
+Move to Project…
+Verplaatsen naar project…
+
+Copy of {}
+Kopie van {}
+
+Delete the section “{}”?
+De sectie ‘{}’ verwijderen?
+
+This can't be undone.
+Dit kan niet ongedaan worden gemaakt.
+
+Next date comes with the next sync
+De volgende datum komt bij de volgende synchronisatie
+
+Todoist refused the last change
+Todoist weigerde de laatste wijziging
+
+{}, repeats
+{}, herhaalt
+
+Deadline {}
+Deadline {}
+
+{} of {} subtasks done
+{} van {} subtaken voltooid
+
+These keys work while you aren't typing.
+Deze toetsen werken zolang u niet typt.
+
+Single Keys
+Losse toetsen
+
+No project or section has that name.
+Geen project of sectie heeft die naam.
+
+Move Section To
+Sectie verplaatsen naar
+
+Type a name to make a label.
+Typ een naam om een label te maken.
+
+Labels of {} Tasks
+Labels van {} taken
+
+Go To
+Ga naar
+
+Nothing has that name.
+Niets heeft die naam.
+
+Quick Add
+Snel toevoegen
+
+Task
+Taak
+
+Leave without adding this task?
+Sluiten zonder deze taak toe te voegen?
+
+Leave
+Sluiten
+
+No Reminder
+Geen herinnering
+
+You are signed out. Open Tickbox to sign in.
+U bent afgemeld. Open Tickbox om u aan te melden.
+
+Add Task
+Taak toevoegen
+
+Date and Time
+Datum en tijd
+
+“tomorrow 9:00”
+“morgen 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+Typ er ook een tijd bij, zoals in “morgen 9:00”.
+
+This task has no reminders.
+Deze taak heeft geen herinneringen.
+
+Remove: {}
+Verwijderen: {}
+
+Give the task a time to be reminded before it.
+Geef de taak een tijd om er vooraf aan herinnerd te worden.
+
+At:
+Om:
+
+Remind again:
+Opnieuw herinneren:
+
+In 10 Minutes
+Over 10 minuten
+
+In 1 Hour
+Over 1 uur
+
+Tomorrow Morning
+Morgenochtend
+
+Snooze…
+Uitstellen…
+
+Favourites
+Favorieten
+
+New Project Under It…
+Nieuw project hieronder…
+
+Delete the project “{}”?
+Het project ‘{}’ verwijderen?
+
+Delete the label “{}”?
+Het label ‘{}’ verwijderen?
+
+Try Now
+Nu proberen
+
+This project is archived. Its tasks can't be changed.
+Dit project is gearchiveerd. De taken kunnen niet worden gewijzigd.
+
+Your plan allows {} projects, so this one is locked.
+Uw abonnement staat {} projecten toe. Dit project is vergrendeld.
+
+Changes are sent only in the project “{}”.
+Alleen wijzigingen in het project ‘{}’ worden verzonden.
+
+Reminders aren't running.
+De herinneringen zijn niet actief.
+
+Your Todoist tasks, on this computer
+Uw Todoist-taken op deze computer
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+Meld u aan met uw Todoist-account om ze hier te zien. De app bewaart een kopie en werkt dus ook offline.
+
+{}, {} overdue
+{}, {} te laat
+
+Getting your tasks…
+Uw taken worden opgehaald…
+
+Your tasks aren't on this computer yet.
+Uw taken staan nog niet op deze computer.
+
+Show the Sidebar
+Zijbalk tonen
+
+The Week Before
+De vorige week
+
+The Week After
+De volgende week
+
+Display… ({})
+Weergaveopties… ({})
+
+Display…
+Weergaveopties…
+
+Date…
+Datum…
+
+Move To…
+Verplaatsen naar…
+
+Labels…
+Labels…
+
+Filters & Labels
+Filters en labels
+
+Archived Projects
+Gearchiveerde projecten
+
+Unsent Changes
+Niet-verzonden wijzigingen
+
+No Longer in Todoist
+Niet meer in Todoist
+
+Search tasks, projects, labels and comments
+Taken, projecten, labels en opmerkingen doorzoeken
+
+Add {} tasks?
+{} taken toevoegen?
+
+Add {} Tasks
+{} taken toevoegen
+
+Add as One
+Als één taak toevoegen
+
+Delete “{}”?
+‘{}’ verwijderen?
+
+Delete {} tasks?
+{} taken verwijderen?
+
+Quick Add…
+Snel toevoegen…
+
+Show Completed
+Voltooide taken tonen
+
+Fold All
+Alles inklappen
+
+Edit Project…
+Project bewerken…
+
+Complete for Good
+Definitief voltooien
+
+Postpone
+Uitstellen
+
+Deadline…
+Deadline…
+
+Reminders…
+Herinneringen…
+
+New Task Above
+Nieuwe taak erboven
+
+New Task Below
+Nieuwe taak eronder
+
+Open in Todoist
+Openen in Todoist
+
+You are signed out. Sign in to change tasks.
+U bent afgemeld. Meld u aan om taken te wijzigen.
+
+Couldn't save the change. The disk is full.
+De wijziging kon niet worden bewaard. De schijf is vol.
+
+When it's due
+Op het tijdstip zelf
+
+Priority 1
+Prioriteit 1
+
+Priority 2
+Prioriteit 2
+
+Priority 3
+Prioriteit 3
+
+Priority 4
+Prioriteit 4
+
+a newer version of Tickbox made it
+een nieuwere versie van Tickbox heeft haar gemaakt
+
+the disk is full
+de schijf is vol
+
+Berry Red
+Bessenrood
+
+Olive Green
+Olijfgroen
+
+Lime Green
+Limoengroen
+
+Mint Green
+Mintgroen
+
+Sky Blue
+Hemelsblauw
+
+Light Blue
+Lichtblauw
+
+Grape
+Druif
+
+Violet
+Violet
+
+Lavender
+Lavendel
+
+Salmon
+Zalm
+
+Charcoal
+Houtskool
+
+Grey
+Grijs
+
+Taupe
+Taupe
+
+Choose the task, for several at once
+De taak selecteren, voor meer taken tegelijk
+
+Set the priority
+De prioriteit instellen
+
+Show or hide the sidebar
+De zijbalk tonen of verbergen
+
+Up, down
+Omhoog, omlaag
+
+Make it a subtask, or stop it being one
+Er een subtaak van maken, of juist niet meer
+
+New Task Here
+Nieuwe taak hier
+
+Go To…
+Ga naar…
+
+Layout:
+Weergave:
+
+Syncing…
+Synchroniseren…
+
+Edit
+Bewerken
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+“{}” van deze computer verwijderen? Todoist heeft dit niet meer, dus dit is de laatste kopie.
+
+Nothing in the Inbox.
+Niets in de Inbox.
+
+This computer has no tasks of {}.
+Op deze computer staan geen taken van {}.
+
+No tasks in {}.
+Geen taken in {}.
+
+Single Keys…
+Losse toetsen…
+
+A Day
+Een dag
+
+A Month
+Een maand
+
+A Week
+Een week
+
+A parenthesis is missing.
+Er ontbreekt een haakje.
+
+A street, a shop, a station
+Straat, winkel, station
+
+Accepted
+Geaccepteerd
+
+Add and Edit
+Toevoegen en bewerken
+
+Add to {}
+Toevoegen aan {}
+
+Added by
+Toegevoegd door
+
+Aeroplane
+Vliegtuig
+
+All Projects
+Alle projecten
+
+Answer to an invitation
+Antwoord op een uitnodiging
+
+Apple
+Appel
+
+Arriving at {}
+Bij aankomst: {}
+
+Assign
+Toewijzen
+
+Assign To
+Toewijzen aan
+
+Assign To…
+Toewijzen aan…
+
+Assigned to Me
+Aan mij toegewezen
+
+Assigned to nobody
+Aan niemand toegewezen
+
+Assigned to {}
+Toegewezen aan {}
+
+Assignee
+Toegewezen aan
+
+Assignee:
+Toegewezen aan:
+
+Backups…
+Back-ups…
+
+Ball
+Bal
+
+Beach
+Strand
+
+Beach Umbrella
+Parasol
+
+Book
+Boek
+
+Briefcase
+Aktetas
+
+Broom
+Bezem
+
+Cake
+Taart
+
+Change Status…
+Status wijzigen…
+
+Changed
+Gewijzigd
+
+Changed Tasks
+Gewijzigde taken
+
+Changed filter
+Gewijzigd filter
+
+Changed folder
+Gewijzigde map
+
+Changed sharing
+Gewijzigd delen
+
+Chart
+Grafiek
+
+Checklist
+Checklist
+
+Colour by:
+Kleuren op:
+
+Columns:
+Kolommen:
+
+Comment added
+Opmerking toegevoegd
+
+Comment changed
+Opmerking gewijzigd
+
+Comment deleted
+Opmerking verwijderd
+
+Complete Tasks
+Taken voltooien
+
+Completed tasks
+Voltooide taken
+
+Completed:
+Voltooid:
+
+Cup
+Kopje
+
+Daily goal:
+Dagdoel:
+
+Date changed to {}
+Datum gewijzigd in {}
+
+Date removed
+Datum verwijderd
+
+Date:
+Datum:
+
+Days off:
+Vrije dagen:
+
+Deadline:
+Deadline:
+
+Declined
+Geweigerd
+
+Delete Template
+Sjabloon verwijderen
+
+Delete the filter “{}”? Its tasks stay.
+Het filter “{}” verwijderen? De taken blijven staan.
+
+Delete the folder “{}”? Its projects stay.
+De map “{}” verwijderen? De projecten blijven staan.
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+Het sjabloon “{}” verwijderen? Dit kan niet ongedaan worden gemaakt. Projecten die ermee zijn gemaakt, blijven staan.
+
+Deleted Tasks
+Verwijderde taken
+
+Description changed
+Beschrijving gewijzigd
+
+Diagram
+Schema
+
+Dog
+Hond
+
+E-mail address
+E-mailadres
+
+Each day:
+Per dag:
+
+Each week:
+Per week:
+
+Edit Filter
+Filter bewerken
+
+Edit Filter…
+Filter bewerken…
+
+Edit Tasks
+Taken bewerken
+
+Envelope
+Envelop
+
+Every task has a date.
+Elke taak heeft een datum.
+
+Everybody in the team can use it
+Iedereen in het team kan het gebruiken
+
+Export as CSV
+Exporteren als CSV
+
+Export as CSV…
+Exporteren als CSV…
+
+Filters
+Filters
+
+Filters of {}
+Filters van {}
+
+Flag
+Vlag
+
+Flask
+Kolf
+
+Getting the activity…
+Activiteit ophalen…
+
+Gift
+Cadeau
+
+Goal: {}
+Doel: {}
+
+Goals
+Doelen
+
+Graduation Cap
+Afstudeerhoed
+
+Group by:
+Groeperen op:
+
+Headset
+Koptelefoon
+
+Heart
+Hart
+
+House
+Huis
+
+Icon:
+Pictogram:
+
+Ill
+Ziek
+
+Import from CSV
+Importeren uit CSV
+
+Import from CSV…
+Importeren uit CSV…
+
+Invitation
+Uitnodiging
+
+Invitations
+Uitnodigingen
+
+Invite
+Uitnodigen
+
+Invited
+Uitgenodigd
+
+Invited, {}
+Uitgenodigd, {}
+
+Karma:
+Karma:
+
+Keep Karma points
+Karmapunten bijhouden
+
+Keep notifications and sync running when no window is open
+Meldingen en synchronisatie laten doorlopen als er geen venster open is
+
+Labels:
+Labels:
+
+Laptop
+Laptop
+
+Last 4 Weeks
+Laatste 4 weken
+
+Last 7 Days
+Laatste 7 dagen
+
+Leave Project
+Project verlaten
+
+Leave Project…
+Project verlaten…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+“{}” verlaten? Het verdwijnt uit uw lijst en terugkomen kan alleen met een nieuwe uitnodiging.
+
+Leaving {}
+Bij vertrek: {}
+
+Light Bulb
+Gloeilamp
+
+Location…
+Locatie…
+
+Made It
+Maker
+
+Mail Address…
+E-mailadres…
+
+Mail to a Project
+E-mail naar een project
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+E-mail naar dit adres wordt een taak in “{}”. Het onderwerp is de titel.
+
+Make Filter
+Filter maken
+
+Make It Your Own
+Aan uw labels toevoegen
+
+Me
+Ik
+
+Me or Nobody
+Ik of niemand
+
+Meal
+Maaltijd
+
+Money
+Geld
+
+Moon
+Maan
+
+My Projects
+Mijn projecten
+
+New Filter
+Nieuw filter
+
+New Filter…
+Nieuw filter…
+
+New Folder…
+Nieuwe map…
+
+New Tasks
+Nieuwe taken
+
+New filter
+Nieuw filter
+
+New project in:
+Nieuw project in:
+
+Next layout
+Volgende indeling
+
+No Icon
+Geen pictogram
+
+No Label
+Geen label
+
+No notifications.
+Geen meldingen.
+
+No place has that name.
+Er is geen plaats met die naam.
+
+No status
+Geen status
+
+No tasks fit what Display is set to show.
+Geen taak past bij wat Weergaveopties laat zien.
+
+No tasks match it now.
+Er past nu geen taak bij.
+
+No tasks match “{}”.
+Geen taken voldoen aan “{}”.
+
+No templates of your own. Save as Template… in a project's menu makes one.
+U hebt nog geen eigen sjablonen. U maakt er een met Opslaan als sjabloon… in het menu van een project.
+
+Nobody
+Niemand
+
+Nobody in the project has that name.
+Niemand in het project heet zo.
+
+Nothing found.
+Niets gevonden.
+
+Nothing in this period.
+Niets in deze periode.
+
+Nothing is assigned to you.
+Er is niets aan u toegewezen.
+
+Notifications for:
+Meldingen bij:
+
+Notify
+Melden aan
+
+Notify…
+Melden aan…
+
+On Arriving
+Bij aankomst
+
+On Leaving
+Bij vertrek
+
+On holiday: missed days don't count
+Op vakantie: gemiste dagen tellen niet mee
+
+Only the project's administrators can invite people.
+Alleen beheerders van het project kunnen mensen uitnodigen.
+
+Only you are in this project.
+Alleen u zit in dit project.
+
+Only “{}”
+Alleen “{}”
+
+Others
+Anderen
+
+Paintbrush
+Kwast
+
+Palette
+Palet
+
+Party
+Feest
+
+Pills
+Pillen
+
+Pizza
+Pizza
+
+Place:
+Locatie:
+
+Places you used before:
+Eerder gebruikte locaties:
+
+Plan
+Plannen
+
+Plane
+Vliegtuig
+
+Printing…
+Afdrukken…
+
+Priority:
+Prioriteit:
+
+Productivity
+Productiviteit
+
+Project added
+Project toegevoegd
+
+Project archived
+Project gearchiveerd
+
+Project deleted
+Project verwijderd
+
+Project unarchived
+Project gedearchiveerd
+
+Puzzle Piece
+Puzzelstukje
+
+Query
+Zoekopdracht
+
+Query:
+Zoekopdracht:
+
+Reaction
+Reactie
+
+Remove Address
+Adres verwijderen
+
+Remove from Tasks…
+Van taken halen…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+{} uit “{}” verwijderen? Terugkomen kan alleen met een nieuwe uitnodiging.
+
+Remove {}…
+{} verwijderen…
+
+Rename Folder
+Map hernoemen
+
+Rename Shared Label
+Gedeeld label hernoemen
+
+Renamed from “{}”
+Heette eerst “{}”
+
+Save Backup
+Back-up opslaan
+
+Save as Template
+Opslaan als sjabloon
+
+Save as Template…
+Opslaan als sjabloon…
+
+Save for Everyone
+Voor iedereen opslaan
+
+Section added
+Sectie toegevoegd
+
+Section archived
+Sectie gearchiveerd
+
+Section deleted
+Sectie verwijderd
+
+Section unarchived
+Sectie gedearchiveerd
+
+Set Status…
+Status instellen…
+
+Share {}
+{} delen
+
+Shared Labels
+Gedeelde labels
+
+Show only
+Alleen tonen
+
+Smile
+Lach
+
+Sofa
+Bank
+
+Somebody left
+Iemand is vertrokken
+
+Somebody was invited
+Iemand is uitgenodigd
+
+Something is missing at its end.
+Aan het eind ontbreekt iets.
+
+Sparkles
+Sterretjes
+
+Stethoscope
+Stethoscoop
+
+Target
+Doelwit
+
+Tasks each day
+Taken per dag
+
+Tasks each week
+Taken per week
+
+Tasks given to you
+Aan u gegeven taken
+
+Team
+Team
+
+Team:
+Team:
+
+Telescope
+Telescoop
+
+Templates
+Sjablonen
+
+Templates…
+Sjablonen…
+
+The activity log isn't in your plan.
+Het activiteitenlogboek zit niet in uw abonnement.
+
+The address is removed. Mail to it no longer arrives.
+Het adres is verwijderd. E-mail ernaartoe komt niet meer aan.
+
+The file can't be read: {}
+Het bestand kan niet worden gelezen: {}
+
+The file can't be written: {}
+Het bestand kan niet worden geschreven: {}
+
+The file is too large for a list of tasks.
+Het bestand is te groot voor een takenlijst.
+
+The query is empty.
+De zoekopdracht is leeg.
+
+The search for places didn't answer.
+De zoekdienst voor plaatsen gaf geen antwoord.
+
+The task has as many places as your plan allows.
+De taak heeft zoveel locaties als uw abonnement toestaat.
+
+This Week
+Deze week
+
+Three Days
+Drie dagen
+
+Todoist has no copies yet.
+Todoist heeft nog geen back-ups.
+
+Todoist is reading the file…
+Todoist leest het bestand…
+
+Todoist is writing the file…
+Todoist schrijft het bestand…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoist maakt elke dag een back-up van uw account. Dat is een ZIP-bestand met een CSV-bestand per project.
+
+Todoist sends the invitation by e-mail.
+Todoist verstuurt de uitnodiging per e-mail.
+
+Todoist sends {} an e-mail.
+Todoist stuurt {} een e-mail.
+
+Todoist sent no templates.
+Todoist stuurde geen sjablonen.
+
+Todoist takes at most 1024 characters.
+Todoist accepteert hoogstens 1024 tekens.
+
+Todoist's
+Van Todoist
+
+Week of {}
+Week van {}
+
+Weekly goal:
+Weekdoel:
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+Wat u hier typt, gaat naar Photon, een zoekdienst voor OpenStreetMap. Deze herinneringen krijgt u van de Todoist-app op uw telefoon, niet van deze computer.
+
+With a Date
+Met een datum
+
+With a Deadline
+Met een deadline
+
+Without a name
+Zonder naam
+
+Words
+Tekstballon
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+Woorden als today, overdue, p1, #project en @label, met & voor “en”, | voor “of” en ! voor “niet”.
+
+You reached this week's goal
+U hebt het doel van deze week gehaald
+
+You reached today's goal
+U hebt het doel van vandaag gehaald
+
+Your plan has no calendar and table.
+Agenda en tabel zitten niet in uw abonnement.
+
+Your plan has no filters.
+Filters zitten niet in uw abonnement.
+
+Your plan has {} filters.
+Uw abonnement staat {} filters toe.
+
+Yours
+Van u
+
+a task
+een taak
+
+by {}
+door {}
+
+day off
+vrije dag
+
+p1 & overdue
+p1 & overdue
+
+repeats
+herhaalt
+
+tasks
+taken
+
+{} (you)
+{} (u)
+
+{} archived {}
+{} archiveerde {}
+
+{} commented on {}
+{} plaatste een opmerking bij {}
+
+{} completed {}
+{} voltooide {}
+
+{} declined your invitation to the team {}
+{} sloeg uw uitnodiging voor het team {} af
+
+{} declined your invitation to {}
+{} sloeg uw uitnodiging voor {} af
+
+{} gave you a task
+{} gaf u een taak
+
+{} invites you to the team {}
+{} nodigt u uit voor het team {}
+
+{} invites you to {}
+{} nodigt u uit voor {}
+
+{} joined the team {}
+{} zit nu in het team {}
+
+{} joined {}
+{} doet nu mee aan {}
+
+{} left {}
+{} verliet {}
+
+{} removed you from the team {}
+{} verwijderde u uit het team {}
+
+{} removed {} from {}
+{} verwijderde {} uit {}
+
+{} reopened {}
+{} heropende {}
+
+{} to {}
+{} t/m {}
+
+{}, at most {}
+{}, hoogstens {}
+
+{}, going down
+{}, dalend
+
+{}, going up
+{}, stijgend
+
+“{}” can't stand there.
+“{}” kan daar niet staan.
+
+“{}” means nothing in a filter.
+“{}” betekent niets in een filter.
+
+Filter
+Filter
+
+Table
+Tabel
+
+Any
+Alle
+
+from {}
+vanaf {}
+
+You
+U
+
+Clear Status
+Status wissen
+
+Don't count these days for my goals
+Deze dagen niet meetellen voor mijn doelen
+
+For 30 minutes
+30 minuten
+
+For an hour
+Een uur
+
+In a meeting, on leave
+In overleg, met verlof
+
+Pause notifications about what others do
+Meldingen over wat anderen doen pauzeren
+
+People you share projects with see it.
+Mensen met wie u projecten deelt, zien dit.
+
+Sign:
+Teken:
+
+Until I change it
+Tot ik het wijzig
+
+{} until {}
+{} tot {}
+
+Status
+Status
+
+all day
+hele dag
+
+Now
+Nu
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+Alleen lezen. Todoist krijgt deze weergave niet. Ze blijft tot u Tickbox sluit.
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+one: {n} wijziging heeft Todoist niet bereikt. Die gaat verloren als u zich nu afmeldt.
+other: {n} wijzigingen hebben Todoist niet bereikt. Die gaan verloren als u zich nu afmeldt.
+
+{n} too many
+one: {n} te veel
+other: {n} te veel
+
+{n} characters left
+one: Nog {n} teken
+other: Nog {n} tekens
+
+Its {n} tasks go too.
+one: De taak erin verdwijnt ook.
+other: De {n} taken erin verdwijnen ook.
+
+{n} tasks
+one: {n} taak
+other: {n} taken
+
+{n} comments
+one: {n} opmerking
+other: {n} opmerkingen
+
+{n} characters too many
+one: {n} teken te veel
+other: {n} tekens te veel
+
+{n} reminders while you were away
+one: {n} herinnering tijdens uw afwezigheid
+other: {n} herinneringen tijdens uw afwezigheid
+
+So do the {n} projects under it.
+one: Het project eronder verdwijnt ook.
+other: De {n} projecten eronder verdwijnen ook.
+
+It is taken off its {n} tasks.
+one: Het wordt van de taak gehaald.
+other: Het wordt van {n} taken gehaald.
+
+Todoist no longer accepts the token. {n} changes are waiting.
+one: Todoist accepteert het token niet meer. {n} wijziging wacht.
+other: Todoist accepteert het token niet meer. {n} wijzigingen wachten.
+
+Todoist refused {n} changes.
+one: Todoist weigerde {n} wijziging.
+other: Todoist weigerde {n} wijzigingen.
+
+Can't reach Todoist. Trying again in {n} minutes.
+one: Todoist is niet bereikbaar. Nieuwe poging over {n} minuut.
+other: Todoist is niet bereikbaar. Nieuwe poging over {n} minuten.
+
+Offline. {n} changes go to Todoist when you're back.
+one: Offline. {n} wijziging gaat naar Todoist zodra u weer verbinding hebt.
+other: Offline. {n} wijzigingen gaan naar Todoist zodra u weer verbinding hebt.
+
+Its {n} subtasks go too.
+one: De subtaak verdwijnt ook.
+other: De {n} subtaken verdwijnen ook.
+
+{n} weeks before
+one: {n} week van tevoren
+other: {n} weken van tevoren
+
+{n} days before
+one: {n} dag van tevoren
+other: {n} dagen van tevoren
+
+{n} hours before
+one: {n} uur van tevoren
+other: {n} uur van tevoren
+
+{n} minutes before
+one: {n} minuut van tevoren
+other: {n} minuten van tevoren
+
+{n} to do
+one: {n} te doen
+other: {n} te doen
+
+{n} days
+one: {n} dag
+other: {n} dagen
+
+{n} bytes
+one: {n} byte
+other: {n} bytes
+
+Take the label “{}” off its {n} tasks?
+one: Het label “{}” van {n} taak halen?
+other: Het label “{}” van {n} taken halen?
+
+Your plan has room for {n} people in a project.
+one: In uw abonnement past {n} persoon in een project.
+other: In uw abonnement passen {n} mensen in een project.
+
+Your plan shows {n} days.
+one: Uw abonnement toont {n} dag.
+other: Uw abonnement toont {n} dagen.
+
+{n} days in a row
+one: {n} dag op rij
+other: {n} dagen op rij
+
+{n} sections
+one: {n} sectie
+other: {n} secties
+
+{n} tasks completed
+one: {n} taak voltooid
+other: {n} taken voltooid
+
+{n} unread
+one: {n} ongelezen
+other: {n} ongelezen
+
+{n} weeks in a row
+one: {n} week op rij
+other: {n} weken op rij

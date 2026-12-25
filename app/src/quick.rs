@@ -1,0 +1,730 @@
+//! Quick Add: a line that is read as it is typed, and under it the fields
+//! its words set. What the line in the list shares with it is here too:
+//! how a task is made of a line, and the names a sign offers.
+
+use std::{ops::Range, rc::Rc, sync::Arc};
+
+use jiff::Zoned;
+use olo_kit::{
+    Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseUpEvent, ParentElement as _, SharedString, Styled as _, View, WindowCx,
+    WindowHandle, div, metrics as m, open_window, px, style, theme,
+    widgets::{StringView, TextControl, TextField, TextFieldEvent, control, open_alert, text_field},
+};
+use olo_sync::Mutex;
+use serde::{Deserialize, Serialize};
+use tickbox_core::{
+    Book, Id, World,
+    edit::{self, New, Step, To},
+    model::Remind,
+    places::nearness,
+    quick::{self, Kind, Mark, Quick},
+    when::{Context, fold},
+};
+
+use crate::{
+    acts::{self, Act},
+    card::{Before, Value, field},
+    hub::{Ear, Not, Told, hub, now},
+    marks::{self, Fact},
+    panel::{self, Item, List, Pick, Sign},
+    say,
+    words::{self, count, w},
+};
+
+/// What the kit's field colours its text by.
+type Colors = Rc<dyn Fn(&str, &olo_theme::Palette) -> Vec<(Range<usize>, Hsla)>>;
+
+const WIDE: f32 = 460.0;
+const MOST: usize = 6;
+
+/// The ink of the words that were understood.
+pub fn colors(marks: &[Mark]) -> Option<Colors> {
+    if marks.is_empty() {
+        return None;
+    }
+    let spans: Vec<Range<usize>> = marks.iter().map(|m| m.span.clone()).collect();
+    Some(Rc::new(move |text: &str, p: &olo_theme::Palette| -> Vec<(Range<usize>, Hsla)> {
+        let ink = style::c(p.hue_text(olo_theme::Hue::Blue));
+        spans.iter().filter(|s| s.end <= text.len()).map(|s| (s.clone(), ink)).collect()
+    }))
+}
+
+/// The task a line describes, over what its place gives it.
+pub fn made(q: &Quick, into: &New, world: &World) -> New {
+    let mut n = into.clone();
+    n.title = q.title.clone();
+    n.due = if q.undated { None } else { q.due.clone().or(n.due) };
+    n.deadline = q.deadline.or(n.deadline);
+    n.minutes = q.minutes.or(n.minutes);
+    n.priority = q.priority.unwrap_or(n.priority.max(1));
+    if let Some(p) = &q.project
+        && n.project.as_ref() != Some(p)
+    {
+        (n.project, n.section, n.parent, n.before, n.after) = (Some(p.clone()), None, None, None, None);
+    }
+    if let Some(s) = &q.section {
+        if n.section.as_ref() != Some(s) {
+            (n.parent, n.before, n.after) = (None, None, None);
+        }
+        n.section = Some(s.clone());
+        n.project = world.sections.get(s).map(|s| s.project.clone()).or(n.project);
+    }
+    for l in &q.labels {
+        if !n.labels.contains(l) {
+            n.labels.push(l.clone());
+        }
+    }
+    if !q.reminders.is_empty() {
+        n.reminders = q.reminders.clone();
+    }
+    n.who = q.who.clone().or(n.who);
+    // (Nobody can be given a task of a project they aren't in.)
+    if let Some(who) = &n.who
+        && !n.project.as_ref().is_some_and(|p| world.projects.get(p).is_some_and(|p| p.assigns()) && world.assignable(p).iter().any(|x| x.id == *who))
+    {
+        n.who = None;
+    }
+    n
+}
+
+/// What the line in the list has read, for its second line.
+pub fn facts(q: &Quick, world: &World, now: &Zoned) -> Vec<Fact> {
+    let mut out = Vec::new();
+    if let Some(d) = &q.due {
+        let mut said = words::due(d, now);
+        if let Some(m) = q.minutes {
+            said = format!("{said} ({})", words::minutes(m));
+        }
+        out.push(Fact::Date { said, repeats: d.recurring, at: d.at.as_ref().map(|a| nearness(a, now)) });
+    } else if q.undated {
+        out.push(Fact::Date { said: w("No date").to_string(), repeats: false, at: None });
+    }
+    if let Some(d) = q.deadline {
+        out.push(Fact::Deadline { said: words::day(d, now.date()), late: d < now.date() });
+    }
+    if !q.reminders.is_empty() {
+        out.push(Fact::Reminder);
+    }
+    if let Some((name, color)) = q.project.as_ref().and_then(|p| marks::project_of(world, p)) {
+        let section = q.section.as_ref().and_then(|s| world.sections.get(s)).map(|s| format!(" / {}", s.name)).unwrap_or_default();
+        out.push(Fact::Project(format!("{name}{section}"), color));
+    } else if let Some(s) = q.section.as_ref().and_then(|s| world.sections.get(s)) {
+        out.push(Fact::Note(s.name.clone()));
+    }
+    if let Some(p) = q.who.as_ref().and_then(|w| world.person(w)) {
+        out.push(Fact::Note(say!("Assigned to {}", p.name)));
+    }
+    for l in &q.labels {
+        out.push(Fact::Label(l.clone(), world.label(l).map_or_else(|| "charcoal".into(), |l| l.color.clone())));
+    }
+    out
+}
+
+/// The names that go with a sign being typed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Suggest {
+    span: Range<usize>,
+    sign: char,
+    items: Vec<(String, Sign)>,
+    at: usize,
+}
+
+pub fn suggest(line: &str, cursor: usize, world: &World, into: Option<&str>, q: &Quick) -> Option<Suggest> {
+    let asked = quick::asking(line, cursor)?;
+    let sought = fold(&asked.so_far);
+    let (sign, all): (char, Vec<(String, Sign)>) = match asked.kind {
+        Kind::Project => ('#', crate::pick::places(world, false, &|_| true).into_iter().filter_map(|i| Some((world.projects.get(i.key.strip_prefix("project:")?)?.name.clone(), i.sign))).collect()),
+        Kind::Section => {
+            let p = q.project.as_deref().or(into).or(world.inbox().map(|i| &**i))?;
+            ('/', world.sections_of(p).iter().map(|s| (s.name.clone(), Sign::None)).collect())
+        }
+        Kind::Person => {
+            let p = q.project.as_deref().or(into).filter(|p| world.projects.get(*p).is_some_and(|p| p.assigns()))?;
+            ('+', world.assignable(p).into_iter().map(|p| (p.name.clone(), Sign::Person(p.name))).collect())
+        }
+        _ => ('@', world.labels_in_order().iter().map(|l| (l.name.clone(), Sign::Label(l.color.clone()))).collect()),
+    };
+    let mut items: Vec<_> =
+        all.iter().filter(|(n, _)| fold(n).starts_with(&sought)).chain(all.iter().filter(|(n, _)| !sought.is_empty() && !fold(n).starts_with(&sought) && fold(n).contains(&sought))).cloned().collect();
+    items.truncate(MOST);
+    // (A name typed in full needs no list, unless a longer one begins
+    // with it.)
+    if items.is_empty() || items.len() == 1 && fold(&items[0].0) == sought {
+        return None;
+    }
+    Some(Suggest { span: asked.span, sign, items, at: 0 })
+}
+
+/// The people an "@" in a comment can mean.
+pub fn mention(line: &str, cursor: usize, world: &World, project: &str) -> Option<Suggest> {
+    let asked = quick::asking(line, cursor).filter(|a| a.kind == Kind::Label)?;
+    let sought = fold(&asked.so_far);
+    let items: Vec<(String, Sign)> = world
+        .assignable(project)
+        .into_iter()
+        .filter(|p| p.id != world.user.id && fold(&p.name).split_whitespace().chain([fold(&p.name).as_str()]).any(|n| n.starts_with(&sought)))
+        .map(|p| (p.name.clone(), Sign::Person(p.name)))
+        .take(MOST)
+        .collect();
+    if items.is_empty() || items.len() == 1 && fold(&items[0].0) == sought { None } else { Some(Suggest { span: asked.span, sign: '@', items, at: 0 }) }
+}
+
+impl Suggest {
+    /// Up, Down, Tab and Return while the list is open. The name to put
+    /// in, when one was taken.
+    pub fn key(&mut self, key: &str) -> Option<Option<usize>> {
+        match key {
+            "up" => self.at = self.at.checked_sub(1).unwrap_or(self.items.len() - 1),
+            "down" => self.at = (self.at + 1) % self.items.len(),
+            "tab" | "enter" => return Some(Some(self.at)),
+            _ => return None,
+        }
+        Some(None)
+    }
+
+    /// The line with this name in it, and where the cursor goes.
+    pub fn take(&self, line: &str, i: usize) -> Option<(String, usize)> {
+        let name = &self.items.get(i)?.0;
+        let (before, after) = (line.get(..self.span.start)?, line.get(self.span.end..)?);
+        let word = format!("{}{name} ", self.sign);
+        let at = before.len() + word.len();
+        Some((format!("{before}{word}{}", after.trim_start()), at))
+    }
+
+    pub fn high(&self) -> f32 {
+        self.items.len() as f32 * 24.0 + 2.0
+    }
+
+    /// The list, as wide as it is given.
+    pub fn view(&self, wide: f32, on_pick: impl Fn(&usize, &mut WindowCx) + 'static) -> Element {
+        let on_pick = Rc::new(on_pick);
+        let mut col = div().w(px(wide)).flex().flex_col();
+        for (i, (name, sign)) in self.items.iter().enumerate() {
+            let on = i == self.at;
+            let (said, sign, pick) = (name.clone(), sign.clone(), on_pick.clone());
+            let row = control(SharedString::from(format!("name-{i}")), wide, 24.0, move |g, b, s| {
+                let p = theme::palette();
+                let b = style::snap(g, b);
+                let mut ground = p.document_background;
+                if on {
+                    ground = style::selection_ground(&p, ground, true);
+                } else if s.hovered {
+                    ground = style::hovered_ground(&p, ground);
+                }
+                style::fill_rect(g, b, style::c(ground));
+                let ink = style::c(if on { style::selection_text(&p, p.document_text, true) } else { p.document_text });
+                let mut x = b.left() + px(8.0);
+                match &sign {
+                    Sign::None => {}
+                    sign => {
+                        sign.paint(g, x - px(2.0), b.center().y, ground);
+                        x += px(20.0);
+                    }
+                }
+                style::label_fit(g, x, b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), ink, b.right() - x - px(8.0));
+            })
+            .look((name, on))
+            .agent("ListItem", name.clone(), None)
+            .on_click(move |_: &ClickEvent, cx| pick(&i, cx));
+            col = col.child(row);
+        }
+        let rim = olo_kit::canvas(|g, b| {
+            let p = theme::palette();
+            style::frame_rect(g, style::snap(g, b), marks::line(&p));
+        })
+        .paint_key(3)
+        .absolute()
+        .inset_0();
+        div().relative().w(px(wide)).p(px(1.0)).occlude().child(col).child(rim).into_element()
+    }
+}
+
+/// Puts a name into a field, the cursor after it.
+pub fn put<V: View>(f: &Child<TextField>, s: &Suggest, i: usize, cx: &mut Cx<V>) {
+    let line = f.read(cx).text().to_owned();
+    if let Some((line, at)) = s.take(&line, i) {
+        f.update(cx, |f, cx| {
+            f.replace_all(&line, cx);
+            f.set_selection(at..at, cx);
+        });
+    }
+}
+
+/// A click on a word that was read makes it ordinary text.
+pub fn toggled(text: &str, caret: Range<usize>, marks: &[Mark]) -> Option<String> {
+    let m = marks.iter().find(|m| caret.is_empty() && m.span.start < caret.start && caret.start < m.span.end)?;
+    text.get(m.span.clone()).map(str::to_owned)
+}
+
+pub enum Msg {
+    Told(Told),
+    Made(Result<Step, Not>, Id, bool),
+    Act(Act),
+    Changed,
+    Entered,
+}
+
+pub struct Add {
+    book: Arc<Book>,
+    signed_in: bool,
+    line: Child<TextField>,
+    read: Quick,
+    /// What was set in a field, or is the window's own project.
+    into: New,
+    /// Words that are to stay words.
+    plain: Vec<String>,
+    names: Option<Suggest>,
+    picker: Option<Box<dyn Fn()>>,
+    /// The window that asked for it hears of the new task.
+    from: Option<Messenger<crate::win::Msg>>,
+    trouble: Option<String>,
+    _ear: Ear,
+}
+
+static OPEN: Mutex<Option<WindowHandle<Add>>> = Mutex::new(None);
+
+/// What Quick Add keeps while the app becomes a newer one.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Saved {
+    text: String,
+    plain: Vec<String>,
+    into: serde_json::Value,
+}
+
+pub fn open(cx: &Cx<crate::win::Main>, into: Option<Id>) {
+    window(into, Some(cx.messenger()));
+}
+
+pub fn is_open() -> bool {
+    OPEN.lock().unwrap().as_ref().is_some_and(WindowHandle::is_open)
+}
+
+/// One Quick Add at a time: the one that is open comes forward.
+pub fn window(into: Option<Id>, from: Option<Messenger<crate::win::Msg>>) {
+    show(New { priority: 1, project: into, ..New::default() }, Saved::default(), from);
+}
+
+/// Quick Add as it was in the app this one replaced.
+pub fn restore(saved: Saved, from: Option<Messenger<crate::win::Msg>>) {
+    show(New::restore(&saved.into), saved, from);
+}
+
+fn show(into: New, saved: Saved, from: Option<Messenger<crate::win::Msg>>) {
+    let mut open = OPEN.lock().unwrap();
+    if olo_kit::raise(open.as_ref()) {
+        return;
+    }
+    *open = Some(open_window(panel::small(w("Quick Add"), WIDE), move |cx| Add::new(cx, into, saved, from)));
+}
+
+impl Add {
+    fn new(cx: &mut Cx<Self>, into: New, saved: Saved, from: Option<Messenger<crate::win::Msg>>) -> Add {
+        let line = text_field(cx, |f| f.name(w("Task")).hint(w("Task, “fri 9:00”, #project, @label, p1")));
+        cx.subscribe(&line, |_: &mut Add, e: &TextFieldEvent, cx| match e {
+            TextFieldEvent::Changed => cx.send(Msg::Changed),
+            TextFieldEvent::Entered => cx.send(Msg::Entered),
+            _ => {}
+        });
+        line.focus(cx);
+        let to = cx.messenger();
+        let ear = hub().listen(move |t| _ = to.send(Msg::Told(t)));
+        let mut v = Add {
+            book: hub().book(),
+            signed_in: !hub().loaded() || hub().account().is_some(),
+            line,
+            read: Quick::default(),
+            into,
+            plain: saved.plain,
+            names: None,
+            picker: None,
+            from,
+            trouble: None,
+            _ear: ear,
+        };
+        if !saved.text.is_empty() {
+            v.line.update(cx, |f, cx| {
+                f.replace_all(&saved.text, cx);
+                f.caret_to_end(cx);
+            });
+            v.reread(cx);
+        }
+        v
+    }
+
+    fn context(&self) -> Context {
+        crate::words::reads(now(), &self.book.shown.user)
+    }
+
+    fn reread(&mut self, cx: &mut Cx<Self>) {
+        let text = self.line.read(cx).text().to_owned();
+        let cursor = self.line.read(cx).selection().end;
+        let world = &self.book.shown;
+        self.read = quick::read(&text, world, &self.context(), self.into.project.as_deref(), &self.plain);
+        self.names = suggest(&text, cursor, world, self.into.project.as_deref(), &self.read);
+        let colors = colors(&self.read.marks);
+        self.line.update(cx, |f, cx| f.set_colors(colors, cx));
+        self.trouble = None;
+        cx.invalidate();
+    }
+
+    fn task(&self) -> New {
+        made(&self.read, &self.into, &self.book.shown)
+    }
+
+    fn may(&self) -> bool {
+        self.signed_in && !hub().read_only()
+    }
+
+    fn enter(&mut self, open: bool, cx: &mut Cx<Self>) {
+        self.reread(cx);
+        let n = self.task();
+        if n.title.is_empty() || n.title.chars().count() > edit::TITLE || !self.may() {
+            return;
+        }
+        let world = &self.book.shown;
+        if let Some(why) = n.project.as_ref().or(world.inbox()).and_then(|p| acts::no_room_for_task(world, p)) {
+            self.trouble = Some(why);
+            cx.invalidate();
+            return;
+        }
+        let (step, id) = edit::add(world, &n);
+        let to = cx.messenger();
+        hub().change(step, move |r| _ = to.send(Msg::Made(r, id, open)));
+    }
+
+    /// Takes the words of a kind out of the line: a field says it now.
+    fn unsay(&mut self, kinds: &[Kind], only: Option<&str>, cx: &mut Cx<Self>) {
+        let mut text = self.line.read(cx).text().to_owned();
+        for k in self.read.marks.clone().iter().rev() {
+            if kinds.contains(&k.kind) && only.is_none_or(|o| text.get(k.span.clone()).is_some_and(|w| w[1..].eq_ignore_ascii_case(o))) {
+                text.replace_range(k.span.clone(), "");
+            }
+        }
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        self.line.update(cx, |f, cx| {
+            f.replace_all(&text, cx);
+            f.caret_to_end(cx);
+        });
+        self.reread(cx);
+    }
+
+    fn act(&mut self, act: Act, cx: &mut Cx<Self>) {
+        let n = self.task();
+        match act {
+            Act::Due(d) => {
+                self.unsay(&[Kind::Date], None, cx);
+                self.into.due = d;
+            }
+            Act::Day(day) => {
+                let t = tickbox_core::model::Task { due: n.due, ..Default::default() };
+                self.unsay(&[Kind::Date], None, cx);
+                self.into.due = Some(acts::on_day(&t, day, &now()));
+            }
+            Act::Deadline(d) => {
+                self.unsay(&[Kind::Deadline], None, cx);
+                self.into.deadline = d;
+            }
+            Act::Duration(m) => {
+                self.unsay(&[Kind::Duration], None, cx);
+                self.into.minutes = m;
+            }
+            Act::Priority(p) => {
+                self.unsay(&[Kind::Priority], None, cx);
+                self.into.priority = 5 - p.clamp(1, 4);
+            }
+            Act::Move(to) => {
+                self.unsay(&[Kind::Project, Kind::Section], None, cx);
+                (self.into.project, self.into.section) = match to {
+                    To::Section(s) => (self.book.shown.sections.get(&s).map(|s| s.project.clone()), Some(s)),
+                    To::Project(p) => (Some(p), None),
+                    To::Under(_) => return,
+                };
+            }
+            Act::Label(l, true) => {
+                if !n.labels.contains(&l) {
+                    self.into.labels.push(l);
+                }
+            }
+            Act::Label(l, false) => {
+                self.unsay(&[Kind::Label], Some(&l), cx);
+                self.into.labels.retain(|x| *x != l);
+            }
+            Act::Assign(who) => {
+                self.unsay(&[Kind::Person], None, cx);
+                self.into.who = who;
+            }
+            Act::Remind(r) => {
+                self.unsay(&[Kind::Reminder], None, cx);
+                self.into.reminders = vec![r];
+            }
+            _ => {}
+        }
+        self.reread(cx);
+    }
+
+    /// Leaving asks only when there is more to lose than a title.
+    fn leave(&mut self, cx: &mut Cx<Self>) {
+        let n = self.task();
+        let more = !n.title.is_empty() && (!self.read.marks.is_empty() || self.into.due.is_some() || !self.into.labels.is_empty() || self.into.deadline.is_some());
+        if !more {
+            cx.close_window();
+            return;
+        }
+        open_alert(cx, &w("Quick Add"), "warning", &w("Leave without adding this task?"), &[&w("Cancel"), &w("Leave")], |c, cx| {
+            if *c == Some(1) {
+                cx.close_window();
+            }
+        });
+    }
+
+    fn menu(&mut self, menu: olo_kit::Menu, cx: &mut Cx<Self>) {
+        let (at, view) = (cx.listener_bounds(), cx.view_ref());
+        olo_kit::menu::popup(cx, menu, at, olo_kit::Corner::BottomLeft, move |cmd, cx| {
+            let cmd = cmd.to_owned();
+            view.update(cx, move |v: &mut Add, cx| _ = v.command(&cmd, cx));
+        });
+    }
+
+    fn fields(&mut self, cx: &mut Cx<Self>) -> Vec<Element> {
+        let p = theme::palette();
+        let (n, z) = (self.task(), now());
+        let world = self.book.shown.clone();
+        let wide = WIDE - 2.0 * m::WINDOW_INSET;
+        let mut out = Vec::new();
+        macro_rules! does {
+            ($command:literal, $cx:expr) => {
+                $cx.listener(move |v: &mut Add, _: &ClickEvent, cx| _ = v.command($command, cx))
+            };
+        }
+        // (Date, project, priority and labels are always there: the window
+        // stays as it is while the line is typed, and shows what can be
+        // said. The others come when they are named.)
+        out.push(field(w("Date"), n.due.as_ref().map(|d| Value::due(d, &z, &p)).unwrap_or_default(), wide, true, None, does!("date", cx)));
+        if let Some(d) = n.deadline {
+            out.push(field(w("Deadline"), vec![Value::new(Before::Mark(marks::Mark::Deadline), words::day(d, z.date()))], wide, true, None, does!("deadline", cx)));
+        }
+        if let Some(d) = n.minutes {
+            out.push(field(w("Duration"), vec![Value::new(Before::Mark(marks::Mark::Clock), words::minutes(d))], wide, true, None, does!("durations", cx)));
+        }
+        let project = n.project.as_ref().or(world.inbox()).and_then(|id| Value::project(&world, id));
+        let section = n.section.as_ref().and_then(|s| world.sections.get(s)).map(|s| Value::under(s.name.clone(), &p));
+        out.push(field(w("Project"), project.into_iter().chain(section).collect(), wide, true, None, does!("move", cx)));
+        if let Some(who) = n.who.as_ref().and_then(|w| world.person(w)) {
+            out.push(field(w("Assignee"), vec![Value::new(Before::Person(who.name.clone()), who.name)], wide, true, None, does!("assign", cx)));
+        }
+        let priority = (n.priority > 1).then(|| Value::priority(5 - n.priority, &p));
+        out.push(field(w("Priority"), priority.into_iter().collect(), wide, true, None, does!("priorities", cx)));
+        out.push(field(w("Labels"), Value::labels(&world, &n.labels), wide, true, None, does!("labels", cx)));
+        if !n.reminders.is_empty() {
+            let rows = n.reminders.iter().map(|r| Value::new(Before::Mark(marks::Mark::Bell), words::remind(r, &z))).collect();
+            out.push(field(w("Reminders"), rows, wide, true, None, does!("reminders", cx)));
+        }
+        out
+    }
+}
+
+impl View for Add {
+    type Message = Msg;
+
+    fn message(&mut self, message: Msg, cx: &mut Cx<Self>) {
+        match message {
+            Msg::Told(Told::Book(b)) => {
+                self.book = b;
+                self.reread(cx);
+            }
+            Msg::Told(Told::Account(a)) => self.signed_in = a.is_some(),
+            Msg::Told(Told::Face) => {}
+            Msg::Told(Told::Sync(..)) => {}
+            Msg::Changed => self.reread(cx),
+            Msg::Entered => self.enter(false, cx),
+            Msg::Act(a) => self.act(a, cx),
+            Msg::Made(Ok(_), id, open) => {
+                match &self.from {
+                    Some(to) if open => _ = to.send(crate::win::Msg::Open(id)),
+                    Some(to) => _ = to.send(crate::win::Msg::Command(format!("added:{id}"))),
+                    None if open => crate::win::window(&id, self.read.title.clone()),
+                    None => {}
+                }
+                cx.close_window();
+            }
+            Msg::Made(Err(why), ..) => self.trouble = crate::win::why_not(&why),
+        }
+        cx.invalidate();
+    }
+
+    fn command(&mut self, command: &str, cx: &mut Cx<Self>) -> bool {
+        let (name, rest) = command.split_once(':').unwrap_or((command, ""));
+        let n = self.task();
+        let to = cx.messenger();
+        match name {
+            "add" => {
+                if !rest.is_empty() {
+                    let rest = rest.to_owned();
+                    self.line.update(cx, |f, cx| f.set_text(rest, cx));
+                }
+                self.enter(false, cx);
+            }
+            "add-open" => self.enter(true, cx),
+            "type" => {
+                let rest = rest.to_owned();
+                self.line.update(cx, |f, cx| f.set_text(rest, cx));
+                self.reread(cx);
+            }
+            "close" => self.leave(cx),
+            "date" | "deadline" => {
+                let what = if name == "date" { crate::date::What::Date } else { crate::date::What::Deadline };
+                let t = tickbox_core::model::Task { due: n.due, deadline: n.deadline, duration: n.minutes.map(tickbox_core::model::Duration::minutes), ..Default::default() };
+                let ask = crate::date::Ask::new(what, &[&t], &self.book.shown, self.context());
+                crate::date::show(&mut self.picker, ask, move |a| _ = to.send(Msg::Act(a)));
+            }
+            "move" => {
+                let items = crate::pick::places(&self.book.shown, true, &|_| true);
+                panel::open(&mut self.picker, w("Project"), 300.0, move |cx| {
+                    Pick::new(cx, List { items, ..crate::pick::all_places() }, move |key, _| {
+                        if let Some(t) = crate::pick::target(key) {
+                            to.send(Msg::Act(Act::Move(t)));
+                        }
+                    })
+                });
+            }
+            "assign" => {
+                let Some(p) = n.project.clone() else { return false };
+                let items = crate::pick::people(&self.book.shown, &p, n.who.as_ref());
+                panel::open(&mut self.picker, w("Assign To"), 280.0, move |cx| {
+                    Pick::new(cx, crate::pick::people_list(items), move |key, _| {
+                        to.send(Msg::Act(Act::Assign((!key.is_empty()).then(|| key.into()))));
+                    })
+                });
+            }
+            "labels" => {
+                let items: Vec<Item> = crate::pick::label_items(&self.book.shown, &|l| n.labels.iter().any(|x| x == l));
+                panel::open(&mut self.picker, w("Labels"), 280.0, move |cx| {
+                    Pick::new(cx, crate::pick::label_list(items), move |key, on| {
+                        to.send(Msg::Act(Act::Label(key.strip_prefix(panel::NEW).unwrap_or(key).to_owned(), on)));
+                    })
+                });
+            }
+            "priorities" => {
+                let mut menu = olo_kit::Menu::new(w("Priority"));
+                for i in 1..=4u8 {
+                    menu = menu.item(words::priority(i), format!("priority:{i}")).checked(5 - n.priority == i);
+                }
+                self.menu(menu, cx);
+            }
+            "priority" => {
+                let Ok(p @ 1..=4) = rest.parse() else { return false };
+                self.act(Act::Priority(p), cx);
+            }
+            "durations" => {
+                let mut menu = olo_kit::Menu::new(w("Duration"));
+                for i in [15, 30, 45, 60, 120] {
+                    menu = menu.item(words::minutes(i), format!("duration:{i}")).checked(n.minutes == Some(i));
+                }
+                self.menu(menu.separator().item(w("No Duration"), "duration:0"), cx);
+            }
+            "duration" => self.act(Act::Duration(rest.parse().ok().filter(|m| *m > 0)), cx),
+            "reminders" => {
+                let mut menu = olo_kit::Menu::new(w("Reminder"));
+                for i in crate::remind::BEFORE {
+                    menu = menu.item(words::before(i), format!("remind:{i}")).checked(n.reminders == [Remind::Before(i)]);
+                }
+                self.menu(menu.separator().item(w("No Reminder"), "remind:none"), cx);
+            }
+            "remind" => match rest.parse() {
+                Ok(m) => self.act(Act::Remind(Remind::Before(m)), cx),
+                Err(_) => {
+                    self.unsay(&[Kind::Reminder], None, cx);
+                    self.into.reminders.clear();
+                }
+            },
+            _ => return false,
+        }
+        cx.invalidate();
+        true
+    }
+
+    fn body(&mut self, cx: &mut Cx<Self>) -> Element {
+        let p = theme::palette();
+        let wide = WIDE - 2.0 * m::WINDOW_INSET;
+        let may = self.may();
+        let left = self.read.title.chars().count();
+        let mut col = div()
+            .w_full()
+            .p(px(m::WINDOW_INSET))
+            .flex()
+            .flex_col()
+            .capture_key_down(cx.listener(|v: &mut Add, e: &KeyDownEvent, cx| {
+                let k = e.keystroke.key.as_str();
+                if k == "escape" {
+                    if v.names.take().is_none() {
+                        v.leave(cx);
+                    }
+                } else if k == "enter" && e.keystroke.modifiers.platform {
+                    v.enter(true, cx);
+                } else if let Some(n) = v.names.as_mut().filter(|_| v.line.is_focused(cx)) {
+                    match n.key(k) {
+                        Some(Some(i)) => {
+                            let n = v.names.take().expect("just used");
+                            put(&v.line, &n, i, cx);
+                            v.reread(cx);
+                        }
+                        Some(None) => {}
+                        None => return,
+                    }
+                } else {
+                    return;
+                }
+                cx.stop_propagation();
+                cx.invalidate();
+            }))
+            .child(
+                div()
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(|v: &mut Add, _: &MouseUpEvent, cx| {
+                            let (text, caret) = (v.line.read(cx).text().to_owned(), v.line.read(cx).selection());
+                            if let Some(word) = toggled(&text, caret, &v.read.marks) {
+                                v.plain.push(word);
+                                v.reread(cx);
+                            }
+                        }),
+                    )
+                    .child(TextControl::new(cx, &self.line)),
+            );
+        if let Some(n) = &self.names {
+            col = col.child(div().mt(px(2.0)).child(n.view(
+                wide,
+                cx.listener(|v: &mut Add, i: &usize, cx| {
+                    if let Some(n) = v.names.take() {
+                        put(&v.line, &n, *i, cx);
+                        v.line.focus(cx);
+                        v.reread(cx);
+                    }
+                }),
+            )));
+        }
+        let trouble = if left > edit::TITLE {
+            Some(count(left - edit::TITLE, "1 character too many", "{n} characters too many"))
+        } else if !self.signed_in {
+            Some(w("You are signed out. Open Tickbox to sign in.").into())
+        } else if !may {
+            Some(w("Read-only. Changes are off.").into())
+        } else {
+            self.trouble.clone()
+        };
+        if let Some(t) = trouble {
+            col = col.child(div().mt(px(m::TIGHT)).child(StringView::new(t).wrap(true).color(style::c(p.hue_text(olo_theme::Hue::Red)))));
+        }
+        let fields = self.fields(cx);
+        if !fields.is_empty() {
+            col = col.child(div().mt(px(m::STACK)).flex().flex_col().children(fields));
+        }
+        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx))).into_element()
+    }
+
+    fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {
+        let kept = Saved { text: self.line.read(cx).text().to_owned(), plain: self.plain.clone(), into: self.into.save() };
+        serde_json::to_string(&crate::win::Kept::QuickAdd(kept)).ok()
+    }
+}

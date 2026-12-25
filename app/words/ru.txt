@@ -1,0 +1,1891 @@
+# Tickbox in ru: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+Выполнить
+
+Display
+Параметры вида
+
+Section
+Раздел
+
+No Section
+Без раздела
+
+New Section
+Новый раздел
+
+New Section…
+Новый раздел…
+
+Inbox
+Входящие
+
+Comment
+Комментарий
+
+As chosen in Todoist
+Как выбрано в Todoist
+
+Last synced {}.
+Последняя синхронизация: {}.
+
+Not synced yet.
+Синхронизации ещё не было.
+
+Todoist no longer accepts the token.
+Todoist больше не принимает токен.
+
+The login keyring is locked, so the app can't sign in.
+Связка ключей для входа заблокирована. Приложение не может войти.
+
+The copy on this computer can't be used: {}
+Копию на этом компьютере нельзя использовать: {}
+
+Todoist asked to wait until {}.
+Todoist просит подождать до {}.
+
+Offline. Last synced {}.
+Нет сети. Последняя синхронизация: {}.
+
+Offline.
+Нет сети.
+
+Can't reach Todoist. Last synced {}.
+Todoist недоступен. Последняя синхронизация: {}.
+
+Can't reach Todoist.
+Todoist недоступен.
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+Выйти? Копия ваших задач на этом компьютере будет удалена. В Todoist они останутся.
+
+Sign Out Anyway
+Всё равно выйти
+
+Sync First
+Сначала синхронизировать
+
+Manage in Todoist
+Управлять в Todoist
+
+Read-Only
+Только чтение
+
+Nothing you change here is sent to Todoist.
+Ничего из того, что вы измените здесь, не отправляется в Todoist.
+
+Open with:
+Открывать на:
+
+Week starts on:
+Неделя начинается:
+
+“Next week” is:
+«Следующая неделя»:
+
+“Weekend” is:
+«Выходные»:
+
+Automatic reminder:
+Автоматическое напоминание:
+
+Reopen subtasks when a repeating task is completed
+Снова открывать подзадачи, когда выполнена повторяющаяся задача
+
+In your Todoist account
+В вашей учётной записи Todoist
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoist не знает этот токен. Скопируйте его ещё раз из настроек Todoist.
+
+Can't reach Todoist. Check the network and try again.
+Todoist недоступен. Проверьте сеть и попробуйте снова.
+
+The login keyring is locked. Unlock it to store the token.
+Связка ключей для входа заблокирована. Разблокируйте её, чтобы сохранить токен.
+
+The login keyring can't be used: {}
+Связку ключей для входа нельзя использовать: {}
+
+This token is for another account. Sign out of {} first.
+Этот токен от другой учётной записи. Сначала выйдите из {}.
+
+Sign In to Todoist
+Вход в Todoist
+
+API Token
+Токен API
+
+API Token:
+Токен API:
+
+Asking Todoist…
+Запрос к Todoist…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+Todoist показывает токен API в разделе Настройки ▸ Интеграции ▸ Для разработчиков.
+
+It is kept in this computer's login keyring.
+Он хранится в связке ключей для входа на этом компьютере.
+
+Open Todoist's Settings
+Открыть настройки Todoist
+
+This app is not created by, affiliated with, or supported by Todoist.
+Это приложение не создано Todoist, не связано с ним и не поддерживается им.
+
+New Task
+Новая задача
+
+Reopen
+Открыть снова
+
+Deadline
+Крайний срок
+
+Duration
+Длительность
+
+Labels
+Метки
+
+Reorder
+Изменение порядка
+
+Fold
+Свернуть
+
+Label
+Метка
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+Проектов в вашем тарифе: {}. Отправьте один в архив или смените тариф в Todoist.
+
+{} has {} sections, the most Todoist allows.
+{}: разделов {}, больше Todoist не допускает.
+
+{} has {} open tasks, the most Todoist allows.
+{}: открытых задач {}, больше Todoist не допускает.
+
+Sorted by {}. Choose Manual in Display to reorder.
+Сортировка: {}. Чтобы менять порядок, выберите «Вручную» в параметрах вида.
+
+New Subtask
+Новая подзадача
+
+{} is {}. Your plan allows {}.
+{}: {}. Ваш тариф допускает {}.
+
+Delete this comment? This can't be undone.
+Удалить этот комментарий? Это действие нельзя отменить.
+
+The Task Before
+Предыдущая задача
+
+The Task After
+Следующая задача
+
+It isn't known whether Todoist got the last change.
+Неизвестно, получил ли Todoist последнее изменение.
+
+Todoist refused the last change: {}
+Todoist отклонил последнее изменение: {}
+
+Discard Change
+Отбросить изменение
+
+Subtasks
+Подзадачи
+
+Comments
+Комментарии
+
+Not sent yet
+Ещё не отправлено
+
+{}, click to stop
+{}, нажмите, чтобы остановить
+
+Getting it…
+Загрузка…
+
+Attach a File…
+Прикрепить файл…
+
+Leave the File Out
+Убрать файл
+
+Add Comment
+Добавить комментарий
+
+⌘Return
+⌘Return
+
+Not in your plan
+Нет в вашем тарифе
+
+No Duration
+Без длительности
+
+Reschedule
+Перенести
+
+“fri 9:00”, “every 2 weeks”
+“fri 9:00”, “every 2 weeks”
+
+“fri”, “15 jan”
+“fri”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+Крайний срок занимает один день, без времени и повтора.
+
+Tickbox can't read “{}” as a date.
+Tickbox не может прочитать «{}» как дату.
+
+Every Week on {}
+Каждую неделю: {}
+
+Every Month on Day {}
+Каждый месяц, {}-го числа
+
+Every Year on {}
+Каждый год, {}
+
+Every
+Каждые
+
+Until
+До
+
+Type how many, from 1 to 999.
+Введите число от 1 до 999.
+
+Tickbox can't read that time. Try “9:00”.
+Tickbox не может прочитать это время. Попробуйте «9:00».
+
+No deadline
+Нет крайнего срока
+
+For each of the tasks
+Для каждой из задач
+
+No date
+Нет даты
+
+Todoist will read this when it syncs.
+Todoist прочитает это при синхронизации.
+
+No Deadline
+Без крайнего срока
+
+No Date
+Без даты
+
+In This Time Zone
+В этом часовом поясе
+
+Duration:
+Длительность:
+
+Custom…
+Другая…
+
+Repeat:
+Повтор:
+
+days
+дн.
+
+weekdays
+раб. дн.
+
+weeks
+нед.
+
+months
+мес.
+
+years
+г.
+
+Every:
+Каждые:
+
+Unit
+Единица
+
+The date
+Даты
+
+The day it was completed
+Дня выполнения
+
+Count from:
+Считать от:
+
+Set Date
+Задать дату
+
+Set Deadline
+Задать крайний срок
+
+Manual
+Вручную
+
+Smart
+Умная
+
+Sort by:
+Сортировка:
+
+Ascending
+По возрастанию
+
+Descending
+По убыванию
+
+Completed Tasks
+Выполненные задачи
+
+Read-only. Changes are off.
+Только чтение. Изменения отключены.
+
+Edit Project
+Изменение проекта
+
+Edit Section
+Изменение раздела
+
+Edit Label
+Изменение метки
+
+New Label
+Новая метка
+
+You have a label “{}” already.
+Метка «{}» у вас уже есть.
+
+Under:
+Внутри:
+
+Favourite
+Избранное
+
+Make Project
+Создать проект
+
+Make Section
+Создать раздел
+
+Make Label
+Создать метку
+
+Todoist doesn't have it any more.
+В Todoist этого больше нет.
+
+Todoist refused it: {}
+Todoist отклонил: {}
+
+The app is busy with another sync.
+Приложение занято другой синхронизацией.
+
+Tasks
+Задачи
+
+Sections
+Разделы
+
+New task
+Новая задача
+
+New title
+Новое название
+
+New date
+Новая дата
+
+New deadline
+Новый крайний срок
+
+New priority
+Новый приоритет
+
+Other labels
+Другие метки
+
+New duration
+Новая длительность
+
+Moved
+Перемещено
+
+Completed
+Выполненные
+
+Reopened
+Снова открыто
+
+Deleted
+Удалено
+
+New order
+Новый порядок
+
+New comment
+Новый комментарий
+
+Changed comment
+Изменён комментарий
+
+New reminder
+Новое напоминание
+
+Changed reminder
+Изменено напоминание
+
+New project
+Новый проект
+
+New section
+Новый раздел
+
+New label
+Новая метка
+
+Changed project
+Изменён проект
+
+Changed section
+Изменён раздел
+
+Changed label
+Изменена метка
+
+Changed settings
+Изменены настройки
+
+{}: “{}”
+{}: «{}»
+
+Getting the archived projects…
+Загрузка архивных проектов…
+
+Getting completed tasks…
+Загрузка выполненных задач…
+
+New Label…
+Новая метка…
+
+New Task in {}
+Новая задача: {}
+
+{}, favourite
+{}, избранное
+
+{}. Todoist refused it: {}
+{}. Todoist отклонил: {}
+
+{}. Waits for the next sync.
+{}. Ждёт следующей синхронизации.
+
+{}. It isn't known whether Todoist got it.
+{}. Неизвестно, получил ли это Todoist.
+
+Copy as Text
+Скопировать как текст
+
+not sent yet
+ещё не отправлено
+
+Nothing in the Inbox. Press ⌘N to add a task.
+Во «Входящих» пусто. Нажмите ⌘N, чтобы добавить задачу.
+
+Nothing left for today.
+На сегодня больше ничего.
+
+Nothing planned. Give a task a date and it shows here.
+Ничего не запланировано. Назначьте задаче дату, и она появится здесь.
+
+No tasks in {}. Press ⌘N to add one.
+{}: задач нет. Нажмите ⌘N, чтобы добавить.
+
+No tasks have the label “{}”.
+Нет задач с меткой «{}».
+
+Nothing completed yet.
+Пока ничего не выполнено.
+
+No labels. New Label… makes one.
+Меток нет. Создайте метку командой «Новая метка…».
+
+No archived projects.
+Нет архивных проектов.
+
+Type a word from a title, a description, a comment or a name.
+Введите слово из названия, описания, комментария или имени.
+
+Nothing found for “{}”.
+По запросу «{}» ничего не найдено.
+
+Search Completed Tasks
+Искать в выполненных задачах
+
+Task, “fri 9:00”, #project, @label, p1
+Задача, “fri 9:00”, #проект, @метка, p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+Отбросить это изменение? Todoist его не получит, и это действие нельзя отменить.
+
+Move to Project…
+Переместить в проект…
+
+Copy of {}
+Копия: {}
+
+Delete the section “{}”?
+Удалить раздел «{}»?
+
+This can't be undone.
+Это действие нельзя отменить.
+
+Next date comes with the next sync
+Следующая дата появится при следующей синхронизации
+
+Todoist refused the last change
+Todoist отклонил последнее изменение
+
+{}, repeats
+{}, повторяется
+
+Deadline {}
+Крайний срок: {}
+
+{} of {} subtasks done
+Подзадач выполнено: {} из {}
+
+These keys work while you aren't typing.
+Эти клавиши работают, пока вы не вводите текст.
+
+Single Keys
+Одиночные клавиши
+
+No project or section has that name.
+Нет проекта или раздела с таким именем.
+
+Move Section To
+Переместить раздел в
+
+Type a name to make a label.
+Введите имя, чтобы создать метку.
+
+Labels of {} Tasks
+Метки задач: {}
+
+Go To
+Переход
+
+Nothing has that name.
+Ничего с таким именем нет.
+
+Quick Add
+Быстрое добавление
+
+Task
+Задача
+
+Leave without adding this task?
+Закрыть, не добавив эту задачу?
+
+Leave
+Закрыть
+
+No Reminder
+Без напоминания
+
+You are signed out. Open Tickbox to sign in.
+Вы не вошли. Откройте Tickbox, чтобы войти.
+
+Add Task
+Добавить задачу
+
+Date and Time
+Дата и время
+
+“tomorrow 9:00”
+“tomorrow 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+Укажите и время, например “tomorrow 9:00”.
+
+This task has no reminders.
+У этой задачи нет напоминаний.
+
+Remove: {}
+Удалить: {}
+
+Give the task a time to be reminded before it.
+Укажите время задачи, чтобы получить напоминание заранее.
+
+At:
+Когда:
+
+Remind again:
+Напомнить снова:
+
+In 10 Minutes
+Через 10 минут
+
+In 1 Hour
+Через 1 час
+
+Tomorrow Morning
+Завтра утром
+
+Snooze…
+Отложить…
+
+Favourites
+Избранное
+
+New Project Under It…
+Новый вложенный проект…
+
+Delete the project “{}”?
+Удалить проект «{}»?
+
+Delete the label “{}”?
+Удалить метку «{}»?
+
+Try Now
+Повторить сейчас
+
+This project is archived. Its tasks can't be changed.
+Этот проект в архиве. Его задачи нельзя изменить.
+
+Your plan allows {} projects, so this one is locked.
+Проектов в вашем тарифе: {}. Этот заблокирован.
+
+Changes are sent only in the project “{}”.
+Отправляются только изменения в проекте «{}».
+
+Reminders aren't running.
+Напоминания не работают.
+
+Your Todoist tasks, on this computer
+Ваши задачи Todoist на этом компьютере
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+Войдите в учётную запись Todoist, чтобы увидеть их здесь. Приложение хранит копию и работает без сети.
+
+{}, {} overdue
+{}, просрочено: {}
+
+Getting your tasks…
+Загрузка ваших задач…
+
+Your tasks aren't on this computer yet.
+Ваших задач ещё нет на этом компьютере.
+
+Show the Sidebar
+Показать боковую панель
+
+The Week Before
+Предыдущая неделя
+
+The Week After
+Следующая неделя
+
+Display… ({})
+Параметры вида… ({})
+
+Display…
+Параметры вида…
+
+Date…
+Дата…
+
+Move To…
+Переместить в…
+
+Labels…
+Метки…
+
+Filters & Labels
+Фильтры и метки
+
+Archived Projects
+Архивные проекты
+
+Unsent Changes
+Неотправленные изменения
+
+No Longer in Todoist
+Больше нет в Todoist
+
+Search tasks, projects, labels and comments
+Поиск задач, проектов, меток и комментариев
+
+Add {} tasks?
+Добавить задачи ({})?
+
+Add {} Tasks
+Добавить задачи ({})
+
+Add as One
+Добавить как одну
+
+Delete “{}”?
+Удалить «{}»?
+
+Delete {} tasks?
+Удалить задачи ({})?
+
+Quick Add…
+Быстрое добавление…
+
+Show Completed
+Показать выполненные
+
+Fold All
+Свернуть все
+
+Edit Project…
+Изменить проект…
+
+Complete for Good
+Выполнить окончательно
+
+Postpone
+Отложить
+
+Deadline…
+Крайний срок…
+
+Reminders…
+Напоминания…
+
+New Task Above
+Новая задача выше
+
+New Task Below
+Новая задача ниже
+
+Open in Todoist
+Открыть в Todoist
+
+You are signed out. Sign in to change tasks.
+Вы не вошли. Войдите, чтобы изменять задачи.
+
+Couldn't save the change. The disk is full.
+Не удалось сохранить изменение. Диск заполнен.
+
+When it's due
+В момент срока
+
+Priority 1
+Приоритет 1
+
+Priority 2
+Приоритет 2
+
+Priority 3
+Приоритет 3
+
+Priority 4
+Приоритет 4
+
+a newer version of Tickbox made it
+её создала более новая версия Tickbox
+
+the disk is full
+диск заполнен
+
+Berry Red
+Ягодный
+
+Olive Green
+Оливковый
+
+Lime Green
+Лаймовый
+
+Mint Green
+Мятный
+
+Sky Blue
+Небесно-голубой
+
+Light Blue
+Светло-голубой
+
+Grape
+Виноградный
+
+Violet
+Фиолетовый
+
+Lavender
+Лавандовый
+
+Salmon
+Лососевый
+
+Charcoal
+Угольный
+
+Grey
+Серый
+
+Taupe
+Серо-коричневый
+
+Choose the task, for several at once
+Выбрать задачу, чтобы отметить несколько
+
+Set the priority
+Задать приоритет
+
+Show or hide the sidebar
+Показать или скрыть боковую панель
+
+Up, down
+Вверх, вниз
+
+Make it a subtask, or stop it being one
+Сделать подзадачей или обычной задачей
+
+New Task Here
+Новая задача здесь
+
+Go To…
+Перейти…
+
+Layout:
+Вид:
+
+Syncing…
+Синхронизация…
+
+Edit
+Изменить
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+Удалить «{}» с этого компьютера? В Todoist этого больше нет, так что это последняя копия.
+
+Nothing in the Inbox.
+Во «Входящих» пусто.
+
+This computer has no tasks of {}.
+На этом компьютере нет задач из проекта {}.
+
+No tasks in {}.
+{}: задач нет.
+
+Single Keys…
+Одиночные клавиши…
+
+A Day
+День
+
+A Month
+Месяц
+
+A Week
+Неделя
+
+A parenthesis is missing.
+Не хватает скобки.
+
+A street, a shop, a station
+Улица, магазин, вокзал
+
+Accepted
+Принято
+
+Add and Edit
+Добавление и изменение
+
+Add to {}
+Добавить в {}
+
+Added by
+Кто добавил
+
+Aeroplane
+Самолёт
+
+All Projects
+Все проекты
+
+Answer to an invitation
+Ответ на приглашение
+
+Apple
+Яблоко
+
+Arriving at {}
+По прибытии: {}
+
+Assign
+Назначить
+
+Assign To
+Кому назначить
+
+Assign To…
+Назначить…
+
+Assigned to Me
+Назначено мне
+
+Assigned to nobody
+Никому не назначено
+
+Assigned to {}
+Назначено: {}
+
+Assignee
+Исполнитель
+
+Assignee:
+Исполнитель:
+
+Backups…
+Резервные копии…
+
+Ball
+Мяч
+
+Beach
+Пляж
+
+Beach Umbrella
+Пляжный зонт
+
+Book
+Книга
+
+Briefcase
+Портфель
+
+Broom
+Метла
+
+Cake
+Торт
+
+Change Status…
+Изменить статус…
+
+Changed
+Изменено
+
+Changed Tasks
+Изменённые задачи
+
+Changed filter
+Изменённый фильтр
+
+Changed folder
+Изменённая папка
+
+Changed sharing
+Изменение доступа
+
+Chart
+График
+
+Checklist
+Список дел
+
+Colour by:
+Цвет по:
+
+Columns:
+Столбцы:
+
+Comment added
+Комментарий добавлен
+
+Comment changed
+Комментарий изменён
+
+Comment deleted
+Комментарий удалён
+
+Complete Tasks
+Выполнение задач
+
+Completed tasks
+Выполненные задачи
+
+Completed:
+Выполнено:
+
+Cup
+Чашка
+
+Daily goal:
+Цель на день:
+
+Date changed to {}
+Новая дата: {}
+
+Date removed
+Дата удалена
+
+Date:
+Дата:
+
+Days off:
+Выходные дни:
+
+Deadline:
+Крайний срок:
+
+Declined
+Отклонено
+
+Delete Template
+Удалить шаблон
+
+Delete the filter “{}”? Its tasks stay.
+Удалить фильтр «{}»? Его задачи останутся.
+
+Delete the folder “{}”? Its projects stay.
+Удалить папку «{}»? Её проекты останутся.
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+Удалить шаблон «{}»? Это нельзя отменить. Проекты, созданные по нему, останутся.
+
+Deleted Tasks
+Удалённые задачи
+
+Description changed
+Описание изменено
+
+Diagram
+Схема
+
+Dog
+Собака
+
+E-mail address
+Адрес эл. почты
+
+Each day:
+В день:
+
+Each week:
+В неделю:
+
+Edit Filter
+Изменить фильтр
+
+Edit Filter…
+Изменить фильтр…
+
+Edit Tasks
+Изменение задач
+
+Envelope
+Конверт
+
+Every task has a date.
+У каждой задачи есть дата.
+
+Everybody in the team can use it
+Доступен всей команде
+
+Export as CSV
+Экспорт в CSV
+
+Export as CSV…
+Экспорт в CSV…
+
+Filters
+Фильтры
+
+Filters of {}
+Фильтры: {}
+
+Flag
+Флаг
+
+Flask
+Колба
+
+Getting the activity…
+Загрузка активности…
+
+Gift
+Подарок
+
+Goal: {}
+Цель: {}
+
+Goals
+Цели
+
+Graduation Cap
+Шапка выпускника
+
+Group by:
+Группировать по:
+
+Headset
+Гарнитура
+
+Heart
+Сердце
+
+House
+Дом
+
+Icon:
+Значок:
+
+Ill
+Болезнь
+
+Import from CSV
+Импорт из CSV
+
+Import from CSV…
+Импорт из CSV…
+
+Invitation
+Приглашение
+
+Invitations
+Приглашения
+
+Invite
+Пригласить
+
+Invited
+Приглашение отправлено
+
+Invited, {}
+Приглашение отправлено, {}
+
+Karma:
+Карма:
+
+Keep Karma points
+Считать очки кармы
+
+Keep notifications and sync running when no window is open
+Уведомления и синхронизация работают без открытого окна
+
+Labels:
+Метки:
+
+Laptop
+Ноутбук
+
+Last 4 Weeks
+Последние 4 нед.
+
+Last 7 Days
+Последние 7 дней
+
+Leave Project
+Покинуть проект
+
+Leave Project…
+Покинуть проект…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+Покинуть «{}»? Проект исчезнет из вашего списка, а вернуться можно только по новому приглашению.
+
+Leaving {}
+При уходе: {}
+
+Light Bulb
+Лампочка
+
+Location…
+Место…
+
+Made It
+Создатель
+
+Mail Address…
+Адрес эл. почты…
+
+Mail to a Project
+Письмо в проект
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+Письмо на этот адрес становится задачей в «{}». Тема письма станет названием.
+
+Make Filter
+Создать фильтр
+
+Make It Your Own
+Добавить к своим меткам
+
+Me
+Я
+
+Me or Nobody
+Я или никто
+
+Meal
+Еда
+
+Money
+Деньги
+
+Moon
+Луна
+
+My Projects
+Мои проекты
+
+New Filter
+Новый фильтр
+
+New Filter…
+Новый фильтр…
+
+New Folder…
+Новая папка…
+
+New Tasks
+Новые задачи
+
+New filter
+Новый фильтр
+
+New project in:
+Новый проект в:
+
+Next layout
+Следующий вид
+
+No Icon
+Без значка
+
+No Label
+Без метки
+
+No notifications.
+Уведомлений нет.
+
+No place has that name.
+Места с таким названием нет.
+
+No status
+Нет статуса
+
+No tasks fit what Display is set to show.
+Ни одна задача не подходит под параметры вида.
+
+No tasks match it now.
+Сейчас под него не подходит ни одна задача.
+
+No tasks match “{}”.
+Под «{}» не подходит ни одна задача.
+
+No templates of your own. Save as Template… in a project's menu makes one.
+Своих шаблонов нет. Команда «Сохранить как шаблон…» в меню проекта создаст его.
+
+Nobody
+Никто
+
+Nobody in the project has that name.
+В проекте нет никого с таким именем.
+
+Nothing found.
+Ничего не найдено.
+
+Nothing in this period.
+За этот период ничего нет.
+
+Nothing is assigned to you.
+Вам ничего не назначено.
+
+Notifications for:
+Уведомлять о:
+
+Notify
+Кого уведомить
+
+Notify…
+Уведомить…
+
+On Arriving
+По прибытии
+
+On Leaving
+При уходе
+
+On holiday: missed days don't count
+В отпуске: пропущенные дни не считаются
+
+Only the project's administrators can invite people.
+Приглашать людей могут только администраторы проекта.
+
+Only you are in this project.
+В этом проекте только вы.
+
+Only “{}”
+Только «{}»
+
+Others
+Другие
+
+Paintbrush
+Кисть
+
+Palette
+Палитра
+
+Party
+Праздник
+
+Pills
+Таблетки
+
+Pizza
+Пицца
+
+Place:
+Место:
+
+Places you used before:
+Ранее использованные места:
+
+Plan
+Планирование
+
+Plane
+Самолёт
+
+Printing…
+Печать…
+
+Priority:
+Приоритет:
+
+Productivity
+Продуктивность
+
+Project added
+Проект добавлен
+
+Project archived
+Проект архивирован
+
+Project deleted
+Проект удалён
+
+Project unarchived
+Проект возвращён из архива
+
+Puzzle Piece
+Кусочек пазла
+
+Query
+Запрос
+
+Query:
+Запрос:
+
+Reaction
+Реакция
+
+Remove Address
+Удалить адрес
+
+Remove from Tasks…
+Убрать из задач…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+Удалить участника {} из «{}»? Вернуться можно только по новому приглашению.
+
+Remove {}…
+Удалить: {}…
+
+Rename Folder
+Переименовать папку
+
+Rename Shared Label
+Переименовать общую метку
+
+Renamed from “{}”
+Переименовано, было «{}»
+
+Save Backup
+Сохранить копию
+
+Save as Template
+Сохранить как шаблон
+
+Save as Template…
+Сохранить как шаблон…
+
+Save for Everyone
+Сохранить для всех
+
+Section added
+Раздел добавлен
+
+Section archived
+Раздел архивирован
+
+Section deleted
+Раздел удалён
+
+Section unarchived
+Раздел возвращён из архива
+
+Set Status…
+Задать статус…
+
+Share {}
+Доступ к {}
+
+Shared Labels
+Общие метки
+
+Show only
+Показывать только
+
+Smile
+Улыбка
+
+Sofa
+Диван
+
+Somebody left
+Кто-то вышел
+
+Somebody was invited
+Кого-то пригласили
+
+Something is missing at its end.
+В конце чего-то не хватает.
+
+Sparkles
+Блёстки
+
+Stethoscope
+Стетоскоп
+
+Target
+Мишень
+
+Tasks each day
+Задач в день
+
+Tasks each week
+Задач в неделю
+
+Tasks given to you
+Назначенные вам задачи
+
+Team
+Команда
+
+Team:
+Команда:
+
+Telescope
+Телескоп
+
+Templates
+Шаблоны
+
+Templates…
+Шаблоны…
+
+The activity log isn't in your plan.
+Журнала активности нет в вашем тарифе.
+
+The address is removed. Mail to it no longer arrives.
+Адрес удалён. Письма на него больше не приходят.
+
+The file can't be read: {}
+Не удаётся прочитать файл: {}
+
+The file can't be written: {}
+Не удаётся записать файл: {}
+
+The file is too large for a list of tasks.
+Файл слишком велик для списка задач.
+
+The query is empty.
+Запрос пуст.
+
+The search for places didn't answer.
+Поиск мест не ответил.
+
+The task has as many places as your plan allows.
+У задачи столько мест, сколько допускает ваш тариф.
+
+This Week
+На этой неделе
+
+Three Days
+Три дня
+
+Todoist has no copies yet.
+В Todoist пока нет резервных копий.
+
+Todoist is reading the file…
+Todoist читает файл…
+
+Todoist is writing the file…
+Todoist записывает файл…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoist каждый день делает резервную копию вашей учётной записи. Это ZIP-файл с CSV-файлом для каждого проекта.
+
+Todoist sends the invitation by e-mail.
+Todoist отправит приглашение по эл. почте.
+
+Todoist sends {} an e-mail.
+Todoist отправит письмо: {}.
+
+Todoist sent no templates.
+Todoist не прислал шаблонов.
+
+Todoist takes at most 1024 characters.
+Todoist принимает не больше 1024 символов.
+
+Todoist's
+От Todoist
+
+Week of {}
+Неделя с {}
+
+Weekly goal:
+Цель на неделю:
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+Введённый здесь текст отправляется в Photon, поиск по OpenStreetMap. Об этих местах напомнит приложение Todoist на телефоне, а не этот компьютер.
+
+With a Date
+С датой
+
+With a Deadline
+С крайним сроком
+
+Without a name
+Без названия
+
+Words
+Реплика
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+Слова today, overdue, p1, #проект и @метка; & значит «и», | значит «или», ! значит «не».
+
+You reached this week's goal
+Вы достигли цели на эту неделю
+
+You reached today's goal
+Вы достигли цели на сегодня
+
+Your plan has no calendar and table.
+В вашем тарифе нет календаря и таблицы.
+
+Your plan has no filters.
+В вашем тарифе нет фильтров.
+
+Your plan has {} filters.
+Фильтров в вашем тарифе: {}.
+
+Yours
+Ваши
+
+a task
+задача
+
+by {}
+автор: {}
+
+day off
+выходной
+
+p1 & overdue
+p1 & overdue
+
+repeats
+повторяется
+
+tasks
+задач
+
+{} (you)
+{} (вы)
+
+{} archived {}
+{}: в архиве {}
+
+{} commented on {}
+{}: комментарий к {}
+
+{} completed {}
+{}: выполнено {}
+
+{} declined your invitation to the team {}
+{}: отказ от приглашения в команду {}
+
+{} declined your invitation to {}
+{}: отказ от приглашения в {}
+
+{} gave you a task
+{}: вам назначена задача
+
+{} invites you to the team {}
+{}: приглашение в команду {}
+
+{} invites you to {}
+{}: приглашение в {}
+
+{} joined the team {}
+{} теперь в команде {}
+
+{} joined {}
+{} теперь в {}
+
+{} left {}
+{} больше не в {}
+
+{} removed you from the team {}
+{}: вы удалены из команды {}
+
+{} removed {} from {}
+{}: участник {} удалён из {}
+
+{} reopened {}
+{}: снова открыто {}
+
+{} to {}
+с {} по {}
+
+{}, at most {}
+{}, максимум {}
+
+{}, going down
+{}, снижается
+
+{}, going up
+{}, растёт
+
+“{}” can't stand there.
+«{}» не может стоять здесь.
+
+“{}” means nothing in a filter.
+«{}» ничего не значит в фильтре.
+
+Filter
+Фильтр
+
+Table
+Таблица
+
+Any
+Все
+
+from {}
+с {}
+
+You
+Вы
+
+Clear Status
+Убрать статус
+
+Don't count these days for my goals
+Не учитывать эти дни в моих целях
+
+For 30 minutes
+30 минут
+
+For an hour
+Один час
+
+In a meeting, on leave
+На встрече, в отпуске
+
+Pause notifications about what others do
+Приостановить уведомления о действиях других
+
+People you share projects with see it.
+Его видят люди, с которыми у вас общие проекты.
+
+Sign:
+Знак:
+
+Until I change it
+Пока я не изменю
+
+{} until {}
+{}, до: {}
+
+Status
+Статус
+
+all day
+весь день
+
+Now
+Сейчас
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+Только чтение. Todoist не получает этот вид. Он сохраняется, пока вы не закроете Tickbox.
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+one: {n} изменение не дошло до Todoist. Если выйти сейчас, оно пропадёт.
+few: {n} изменения не дошли до Todoist. Если выйти сейчас, они пропадут.
+many: {n} изменений не дошли до Todoist. Если выйти сейчас, они пропадут.
+
+{n} too many
+one: {n} лишний
+few: {n} лишних
+many: {n} лишних
+
+{n} characters left
+one: Остался {n} символ
+few: Осталось {n} символа
+many: Осталось {n} символов
+
+Its {n} tasks go too.
+one: Его задача ({n}) тоже будет удалена.
+few: Его {n} задачи тоже будут удалены.
+many: Его {n} задач тоже будут удалены.
+
+{n} tasks
+one: {n} задача
+few: {n} задачи
+many: {n} задач
+
+{n} comments
+one: {n} комментарий
+few: {n} комментария
+many: {n} комментариев
+
+{n} characters too many
+one: {n} лишний символ
+few: {n} лишних символа
+many: {n} лишних символов
+
+{n} reminders while you were away
+one: {n} напоминание, пока вас не было
+few: {n} напоминания, пока вас не было
+many: {n} напоминаний, пока вас не было
+
+So do the {n} projects under it.
+one: {n} вложенный проект тоже будет удалён.
+few: {n} вложенных проекта тоже будут удалены.
+many: {n} вложенных проектов тоже будут удалены.
+
+It is taken off its {n} tasks.
+one: Она будет снята с {n} задачи.
+few: Она будет снята с {n} задач.
+many: Она будет снята с {n} задач.
+
+Todoist no longer accepts the token. {n} changes are waiting.
+one: Todoist больше не принимает токен. Ожидает {n} изменение.
+few: Todoist больше не принимает токен. Ожидают {n} изменения.
+many: Todoist больше не принимает токен. Ожидает {n} изменений.
+
+Todoist refused {n} changes.
+one: Todoist отклонил {n} изменение.
+few: Todoist отклонил {n} изменения.
+many: Todoist отклонил {n} изменений.
+
+Can't reach Todoist. Trying again in {n} minutes.
+one: Todoist недоступен. Повтор через {n} минуту.
+few: Todoist недоступен. Повтор через {n} минуты.
+many: Todoist недоступен. Повтор через {n} минут.
+
+Offline. {n} changes go to Todoist when you're back.
+one: Нет сети. {n} изменение уйдёт в Todoist, когда сеть появится.
+few: Нет сети. {n} изменения уйдут в Todoist, когда сеть появится.
+many: Нет сети. {n} изменений уйдут в Todoist, когда сеть появится.
+
+Its {n} subtasks go too.
+one: Её подзадача ({n}) тоже будет удалена.
+few: Её {n} подзадачи тоже будут удалены.
+many: Её {n} подзадач тоже будут удалены.
+
+{n} weeks before
+one: За {n} неделю
+few: За {n} недели
+many: За {n} недель
+
+{n} days before
+one: За {n} день
+few: За {n} дня
+many: За {n} дней
+
+{n} hours before
+one: За {n} час
+few: За {n} часа
+many: За {n} часов
+
+{n} minutes before
+one: За {n} минуту
+few: За {n} минуты
+many: За {n} минут
+
+{n} to do
+one: {n} задача
+few: {n} задачи
+many: {n} задач
+
+{n} days
+one: {n} день
+few: {n} дня
+many: {n} дней
+
+{n} bytes
+one: {n} байт
+few: {n} байта
+many: {n} байт
+
+Take the label “{}” off its {n} tasks?
+one: Убрать метку «{}» из {n} задачи?
+few: Убрать метку «{}» из {n} задач?
+many: Убрать метку «{}» из {n} задач?
+
+Your plan has room for {n} people in a project.
+one: Ваш тариф допускает {n} участника в проекте.
+few: Ваш тариф допускает {n} участников в проекте.
+many: Ваш тариф допускает {n} участников в проекте.
+
+Your plan shows {n} days.
+one: Ваш тариф показывает {n} день.
+few: Ваш тариф показывает {n} дня.
+many: Ваш тариф показывает {n} дней.
+
+{n} days in a row
+one: {n} день подряд
+few: {n} дня подряд
+many: {n} дней подряд
+
+{n} sections
+one: {n} раздел
+few: {n} раздела
+many: {n} разделов
+
+{n} tasks completed
+one: {n} задача выполнена
+few: {n} задачи выполнены
+many: {n} задач выполнено
+
+{n} unread
+one: {n} непрочитанное
+few: {n} непрочитанных
+many: {n} непрочитанных
+
+{n} weeks in a row
+one: {n} неделя подряд
+few: {n} недели подряд
+many: {n} недель подряд

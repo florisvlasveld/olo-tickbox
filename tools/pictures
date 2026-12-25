@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# The pictures of docs/: the app itself, on test desktops, against the
+# stand-in. Run tools/build TAG first.
+set -eu
+cd "$(dirname "$0")/.."
+out=docs/pictures
+export TICKBOX_NOW='2026-12-23T14:20:00+01:00[Europe/Amsterdam]'
+desk() { tools/desk "$@" > /dev/null; }
+go() { desk do "$@"; sleep .6; }
+shot() { desk shot "$1" "$out/$2.png" "${@:3}"; }
+begin() { desk start "$@"; tools/desk app "$1"; sleep .5; }
+task() { tools/desk tell "$1" '{"all": "items"}' | /usr/bin/python3 -c "import json, sys; print(next(t['id'] for t in json.load(sys.stdin) if t['content'] == sys.argv[1]))" "$2"; }
+all=(30 24 950 620)
+
+lists() {
+    begin pic1 2560x1600 --light --scale 2
+    trap 'tools/desk stop pic1 > /dev/null' EXIT
+    go pic1 "show:#Kitchen"; shot pic1 list "${all[@]}"
+    go pic1 layout:board; shot pic1 board "${all[@]}"
+    go pic1 layout:table; shot pic1 table "${all[@]}"
+    go pic1 layout:list
+    go pic1 "show:$(task pic1 'Choose the worktop')"; shot pic1 task "${all[@]}"
+    desk theme pic1 dark; sleep .6; shot pic1 task-dark "${all[@]}"
+}
+others() {
+    begin pic2 2560x1600 --light --scale 2 --account shared
+    trap 'tools/desk stop pic2 > /dev/null' EXIT
+    go pic2 place:upcoming; go pic2 layout:calendar; shot pic2 week "${all[@]}"
+    go pic2 place:today; go pic2 quick-add
+    desk type pic2 'Call the plumber tomorrow at 9 #Kitchen @phone p1 '; sleep .6
+    shot pic2 quick-add "${all[@]}"
+}
+small() {
+    begin pic3 900x600 --light --scale 2
+    trap 'tools/desk stop pic3 > /dev/null' EXIT
+    desk ipc pic3 "{\"type\": \"maximize\", \"id\": $(tools/desk ipc pic3 '{"type": "list_windows"}' | /usr/bin/python3 -c "import json, sys; print(next(w['id'] for w in json.load(sys.stdin)['windows'] if w['title'] == 'Tickbox'))")}"
+    go pic3 "show:#Kitchen"; shot pic3 narrow 0 0 450 300
+}
+lists & a=$!
+others & b=$!
+small & c=$!
+wait $a; wait $b; wait $c

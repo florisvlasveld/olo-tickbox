@@ -1,0 +1,1831 @@
+# Tickbox in ko: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+완료하기
+
+Display
+보기 옵션
+
+Section
+섹션
+
+No Section
+섹션 없음
+
+New Section
+새 섹션
+
+New Section…
+새 섹션…
+
+Inbox
+관리함
+
+Comment
+댓글
+
+As chosen in Todoist
+Todoist에서 선택한 대로
+
+Last synced {}.
+마지막 동기화: {}.
+
+Not synced yet.
+아직 동기화하지 않았습니다.
+
+Todoist no longer accepts the token.
+Todoist가 더 이상 토큰을 받지 않습니다.
+
+The login keyring is locked, so the app can't sign in.
+로그인 키 모음이 잠겨 있어 로그인할 수 없습니다.
+
+The copy on this computer can't be used: {}
+이 컴퓨터의 사본을 사용할 수 없습니다: {}
+
+Todoist asked to wait until {}.
+Todoist가 {}까지 기다려 달라고 요청했습니다.
+
+Offline. Last synced {}.
+오프라인입니다. 마지막 동기화: {}.
+
+Offline.
+오프라인입니다.
+
+Can't reach Todoist. Last synced {}.
+Todoist에 연결할 수 없습니다. 마지막 동기화: {}.
+
+Can't reach Todoist.
+Todoist에 연결할 수 없습니다.
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+로그아웃하시겠습니까? 이 컴퓨터에서 작업 사본이 삭제됩니다. Todoist에는 그대로 남습니다.
+
+Sign Out Anyway
+그래도 로그아웃
+
+Sync First
+먼저 동기화
+
+Manage in Todoist
+Todoist에서 관리
+
+Read-Only
+읽기 전용
+
+Nothing you change here is sent to Todoist.
+여기서 변경한 내용은 Todoist로 전송되지 않습니다.
+
+Open with:
+처음 여는 화면:
+
+Week starts on:
+한 주의 시작:
+
+“Next week” is:
+‘다음 주’ 기준:
+
+“Weekend” is:
+‘주말’ 기준:
+
+Automatic reminder:
+자동 미리 알림:
+
+Reopen subtasks when a repeating task is completed
+반복 작업을 완료하면 하위 작업 다시 열기
+
+In your Todoist account
+Todoist 계정 설정
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoist가 이 토큰을 인식하지 못합니다. Todoist 설정에서 다시 복사하세요.
+
+Can't reach Todoist. Check the network and try again.
+Todoist에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.
+
+The login keyring is locked. Unlock it to store the token.
+로그인 키 모음이 잠겨 있습니다. 토큰을 보관하려면 잠금을 해제하세요.
+
+The login keyring can't be used: {}
+로그인 키 모음을 사용할 수 없습니다: {}
+
+This token is for another account. Sign out of {} first.
+다른 계정의 토큰입니다. 먼저 {} 계정에서 로그아웃하세요.
+
+Sign In to Todoist
+Todoist에 로그인
+
+API Token
+API 토큰
+
+API Token:
+API 토큰:
+
+Asking Todoist…
+Todoist에 요청하는 중…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+Todoist의 설정 ▸ 연동 ▸ 개발자에서 API 토큰을 볼 수 있습니다.
+
+It is kept in this computer's login keyring.
+이 컴퓨터의 로그인 키 모음에 보관됩니다.
+
+Open Todoist's Settings
+Todoist 설정 열기
+
+This app is not created by, affiliated with, or supported by Todoist.
+이 앱은 Todoist가 만들지 않았으며 Todoist와 제휴하거나 Todoist의 지원을 받지 않습니다.
+
+New Task
+새 작업
+
+Reopen
+다시 열기
+
+Deadline
+마감일
+
+Duration
+소요 시간
+
+Labels
+라벨
+
+Reorder
+순서 변경
+
+Fold
+접기
+
+Label
+라벨
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+사용 중인 요금제의 프로젝트 수는 {}개입니다. 하나를 보관하거나 Todoist에서 요금제를 변경하세요.
+
+{} has {} sections, the most Todoist allows.
+{}의 섹션은 {}개로 Todoist의 최대치입니다.
+
+{} has {} open tasks, the most Todoist allows.
+{}의 진행 중인 작업은 {}개로 Todoist의 최대치입니다.
+
+Sorted by {}. Choose Manual in Display to reorder.
+정렬 기준: {}. 순서를 바꾸려면 보기 옵션에서 ‘수동’을 선택하세요.
+
+New Subtask
+새 하위 작업
+
+{} is {}. Your plan allows {}.
+{}의 크기는 {}입니다. 요금제의 최대 크기는 {}입니다.
+
+Delete this comment? This can't be undone.
+이 댓글을 삭제하시겠습니까? 되돌릴 수 없습니다.
+
+The Task Before
+이전 작업
+
+The Task After
+다음 작업
+
+It isn't known whether Todoist got the last change.
+Todoist가 마지막 변경 사항을 받았는지 알 수 없습니다.
+
+Todoist refused the last change: {}
+Todoist가 마지막 변경 사항을 거부했습니다: {}
+
+Discard Change
+변경 사항 버리기
+
+Subtasks
+하위 작업
+
+Comments
+댓글
+
+Not sent yet
+아직 보내지 않음
+
+{}, click to stop
+{}, 클릭하여 중지
+
+Getting it…
+가져오는 중…
+
+Attach a File…
+파일 첨부…
+
+Leave the File Out
+파일 빼기
+
+Add Comment
+댓글 추가
+
+⌘Return
+⌘Return
+
+Not in your plan
+요금제에 포함되지 않음
+
+No Duration
+소요 시간 없음
+
+Reschedule
+일정 변경
+
+“fri 9:00”, “every 2 weeks”
+“fri 9:00”, “every 2 weeks”
+
+“fri”, “15 jan”
+“fri”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+마감일은 하루만 지정하며 시간이나 반복을 넣을 수 없습니다.
+
+Tickbox can't read “{}” as a date.
+Tickbox가 ‘{}’을(를) 날짜로 읽을 수 없습니다.
+
+Every Week on {}
+매주 {}
+
+Every Month on Day {}
+매월 {}일
+
+Every Year on {}
+매년 {}
+
+Every
+간격
+
+Until
+종료일
+
+Type how many, from 1 to 999.
+1에서 999 사이의 숫자를 입력하세요.
+
+Tickbox can't read that time. Try “9:00”.
+Tickbox가 이 시간을 읽을 수 없습니다. ‘9:00’처럼 입력하세요.
+
+No deadline
+마감일 없음
+
+For each of the tasks
+각 작업에 적용
+
+No date
+날짜 없음
+
+Todoist will read this when it syncs.
+동기화할 때 Todoist가 읽습니다.
+
+No Deadline
+마감일 없음
+
+No Date
+날짜 없음
+
+In This Time Zone
+이 시간대 기준
+
+Duration:
+소요 시간:
+
+Custom…
+직접 입력…
+
+Repeat:
+반복:
+
+days
+일마다
+
+weekdays
+평일마다
+
+weeks
+주마다
+
+months
+개월마다
+
+years
+년마다
+
+Every:
+간격:
+
+Unit
+단위
+
+The date
+예정 날짜
+
+The day it was completed
+완료한 날
+
+Count from:
+계산 기준:
+
+Set Date
+날짜 설정
+
+Set Deadline
+마감일 설정
+
+Manual
+수동
+
+Smart
+스마트
+
+Sort by:
+정렬 기준:
+
+Ascending
+오름차순
+
+Descending
+내림차순
+
+Completed Tasks
+완료한 작업
+
+Read-only. Changes are off.
+읽기 전용입니다. 변경할 수 없습니다.
+
+Edit Project
+프로젝트 편집
+
+Edit Section
+섹션 편집
+
+Edit Label
+라벨 편집
+
+New Label
+새 라벨
+
+You have a label “{}” already.
+‘{}’ 라벨이 이미 있습니다.
+
+Under:
+상위 항목:
+
+Favourite
+즐겨찾기
+
+Make Project
+프로젝트 만들기
+
+Make Section
+섹션 만들기
+
+Make Label
+라벨 만들기
+
+Todoist doesn't have it any more.
+Todoist에 더 이상 없습니다.
+
+Todoist refused it: {}
+Todoist가 거부했습니다: {}
+
+The app is busy with another sync.
+다른 동기화가 진행 중입니다.
+
+Tasks
+작업
+
+Sections
+섹션
+
+New task
+새 작업
+
+New title
+새 제목
+
+New date
+새 날짜
+
+New deadline
+새 마감일
+
+New priority
+새 우선순위
+
+Other labels
+라벨 변경
+
+New duration
+새 소요 시간
+
+Moved
+이동함
+
+Completed
+완료됨
+
+Reopened
+다시 열림
+
+Deleted
+삭제됨
+
+New order
+새 순서
+
+New comment
+새 댓글
+
+Changed comment
+댓글 변경
+
+New reminder
+새 미리 알림
+
+Changed reminder
+미리 알림 변경
+
+New project
+새 프로젝트
+
+New section
+새 섹션
+
+New label
+새 라벨
+
+Changed project
+프로젝트 변경
+
+Changed section
+섹션 변경
+
+Changed label
+라벨 변경
+
+Changed settings
+설정 변경
+
+{}: “{}”
+{}: ‘{}’
+
+Getting the archived projects…
+보관된 프로젝트를 가져오는 중…
+
+Getting completed tasks…
+완료한 작업을 가져오는 중…
+
+New Label…
+새 라벨…
+
+New Task in {}
+{}의 새 작업
+
+{}, favourite
+{}, 즐겨찾기
+
+{}. Todoist refused it: {}
+{}. Todoist가 거부했습니다: {}
+
+{}. Waits for the next sync.
+{}. 다음 동기화를 기다립니다.
+
+{}. It isn't known whether Todoist got it.
+{}. Todoist가 받았는지 알 수 없습니다.
+
+Copy as Text
+텍스트로 복사
+
+not sent yet
+아직 보내지 않음
+
+Nothing in the Inbox. Press ⌘N to add a task.
+관리함이 비어 있습니다. ⌘N을 눌러 작업을 추가하세요.
+
+Nothing left for today.
+오늘 남은 작업이 없습니다.
+
+Nothing planned. Give a task a date and it shows here.
+예정된 작업이 없습니다. 작업에 날짜를 지정하면 여기에 표시됩니다.
+
+No tasks in {}. Press ⌘N to add one.
+{}에 작업이 없습니다. ⌘N을 눌러 추가하세요.
+
+No tasks have the label “{}”.
+‘{}’ 라벨이 있는 작업이 없습니다.
+
+Nothing completed yet.
+아직 완료한 작업이 없습니다.
+
+No labels. New Label… makes one.
+라벨이 없습니다. ‘새 라벨…’로 만드세요.
+
+No archived projects.
+보관된 프로젝트가 없습니다.
+
+Type a word from a title, a description, a comment or a name.
+제목, 설명, 댓글 또는 이름에 있는 단어를 입력하세요.
+
+Nothing found for “{}”.
+‘{}’에 대한 결과가 없습니다.
+
+Search Completed Tasks
+완료한 작업 검색
+
+Task, “fri 9:00”, #project, @label, p1
+작업, “fri 9:00”, #프로젝트, @라벨, p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+이 변경 사항을 버리시겠습니까? Todoist에 전송되지 않으며 되돌릴 수 없습니다.
+
+Move to Project…
+프로젝트로 이동…
+
+Copy of {}
+{} 사본
+
+Delete the section “{}”?
+‘{}’ 섹션을 삭제하시겠습니까?
+
+This can't be undone.
+되돌릴 수 없습니다.
+
+Next date comes with the next sync
+다음 날짜는 다음 동기화 때 정해집니다
+
+Todoist refused the last change
+Todoist가 마지막 변경 사항을 거부했습니다
+
+{}, repeats
+{}, 반복
+
+Deadline {}
+마감일 {}
+
+{} of {} subtasks done
+하위 작업 {}/{} 완료
+
+These keys work while you aren't typing.
+글자를 입력하지 않을 때 사용할 수 있는 키입니다.
+
+Single Keys
+단일 키
+
+No project or section has that name.
+해당 이름의 프로젝트나 섹션이 없습니다.
+
+Move Section To
+섹션 이동 위치
+
+Type a name to make a label.
+이름을 입력하여 라벨을 만드세요.
+
+Labels of {} Tasks
+작업 {}개의 라벨
+
+Go To
+바로 가기
+
+Nothing has that name.
+해당 이름의 항목이 없습니다.
+
+Quick Add
+빠른 추가
+
+Task
+작업
+
+Leave without adding this task?
+이 작업을 추가하지 않고 닫으시겠습니까?
+
+Leave
+닫기
+
+No Reminder
+미리 알림 없음
+
+You are signed out. Open Tickbox to sign in.
+로그아웃되어 있습니다. Tickbox를 열어 로그인하세요.
+
+Add Task
+작업 추가
+
+Date and Time
+날짜 및 시간
+
+“tomorrow 9:00”
+“tomorrow 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+“tomorrow 9:00”처럼 시간도 입력하세요.
+
+This task has no reminders.
+이 작업에는 미리 알림이 없습니다.
+
+Remove: {}
+제거: {}
+
+Give the task a time to be reminded before it.
+미리 알림을 받으려면 작업에 시간을 지정하세요.
+
+At:
+일시:
+
+Remind again:
+다시 알림:
+
+In 10 Minutes
+10분 후
+
+In 1 Hour
+1시간 후
+
+Tomorrow Morning
+내일 아침
+
+Snooze…
+다시 알림…
+
+Favourites
+즐겨찾기
+
+New Project Under It…
+하위에 새 프로젝트…
+
+Delete the project “{}”?
+‘{}’ 프로젝트를 삭제하시겠습니까?
+
+Delete the label “{}”?
+‘{}’ 라벨을 삭제하시겠습니까?
+
+Try Now
+지금 시도
+
+This project is archived. Its tasks can't be changed.
+보관된 프로젝트입니다. 작업을 변경할 수 없습니다.
+
+Your plan allows {} projects, so this one is locked.
+요금제에서 프로젝트 {}개까지 쓸 수 있습니다. 이 프로젝트는 잠겨 있습니다.
+
+Changes are sent only in the project “{}”.
+‘{}’ 프로젝트의 변경 사항만 전송됩니다.
+
+Reminders aren't running.
+미리 알림이 실행 중이 아닙니다.
+
+Your Todoist tasks, on this computer
+이 컴퓨터에서 보는 Todoist 작업
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+Todoist 계정으로 로그인하면 여기에 작업이 표시됩니다. 앱이 사본을 보관하므로 오프라인에서도 작동합니다.
+
+{}, {} overdue
+{}, 기한 지남 {}개
+
+Getting your tasks…
+작업을 가져오는 중…
+
+Your tasks aren't on this computer yet.
+작업이 아직 이 컴퓨터에 없습니다.
+
+Show the Sidebar
+사이드바 보기
+
+The Week Before
+이전 주
+
+The Week After
+다음 주
+
+Display… ({})
+보기 옵션… ({})
+
+Display…
+보기 옵션…
+
+Date…
+날짜…
+
+Move To…
+이동…
+
+Labels…
+라벨…
+
+Filters & Labels
+필터 및 라벨
+
+Archived Projects
+보관된 프로젝트
+
+Unsent Changes
+보내지 않은 변경 사항
+
+No Longer in Todoist
+Todoist에 없는 항목
+
+Search tasks, projects, labels and comments
+작업, 프로젝트, 라벨, 댓글 검색
+
+Add {} tasks?
+작업 {}개를 추가하시겠습니까?
+
+Add {} Tasks
+작업 {}개 추가
+
+Add as One
+하나로 추가
+
+Delete “{}”?
+‘{}’을(를) 삭제하시겠습니까?
+
+Delete {} tasks?
+작업 {}개를 삭제하시겠습니까?
+
+Quick Add…
+빠른 추가…
+
+Show Completed
+완료한 작업 표시
+
+Fold All
+모두 접기
+
+Edit Project…
+프로젝트 편집…
+
+Complete for Good
+완전히 완료
+
+Postpone
+미루기
+
+Deadline…
+마감일…
+
+Reminders…
+미리 알림…
+
+New Task Above
+위에 새 작업
+
+New Task Below
+아래에 새 작업
+
+Open in Todoist
+Todoist에서 열기
+
+You are signed out. Sign in to change tasks.
+로그아웃되어 있습니다. 작업을 변경하려면 로그인하세요.
+
+Couldn't save the change. The disk is full.
+변경 사항을 저장할 수 없습니다. 디스크가 가득 찼습니다.
+
+When it's due
+예정 시간에
+
+Priority 1
+우선순위 1
+
+Priority 2
+우선순위 2
+
+Priority 3
+우선순위 3
+
+Priority 4
+우선순위 4
+
+a newer version of Tickbox made it
+더 최신 버전의 Tickbox에서 만들었습니다
+
+the disk is full
+디스크가 가득 찼습니다
+
+Berry Red
+베리 레드
+
+Olive Green
+올리브 그린
+
+Lime Green
+라임 그린
+
+Mint Green
+민트 그린
+
+Sky Blue
+스카이 블루
+
+Light Blue
+라이트 블루
+
+Grape
+포도색
+
+Violet
+바이올렛
+
+Lavender
+라벤더
+
+Salmon
+연어색
+
+Charcoal
+차콜
+
+Grey
+회색
+
+Taupe
+토프
+
+Choose the task, for several at once
+작업 선택(여러 개를 한 번에)
+
+Set the priority
+우선순위 설정
+
+Show or hide the sidebar
+사이드바 보기 또는 가리기
+
+Up, down
+위로, 아래로
+
+Make it a subtask, or stop it being one
+하위 작업으로 만들기 또는 해제
+
+New Task Here
+여기에 새 작업
+
+Go To…
+바로 가기…
+
+Layout:
+보기 방식:
+
+Syncing…
+동기화 중…
+
+Edit
+편집
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+이 컴퓨터에서 “{}”을(를) 제거할까요? Todoist에는 더 이상 없으므로 이것이 마지막 사본입니다.
+
+Nothing in the Inbox.
+관리함이 비어 있습니다.
+
+This computer has no tasks of {}.
+이 컴퓨터에는 {}의 작업이 없습니다.
+
+No tasks in {}.
+{}에 작업이 없습니다.
+
+Single Keys…
+단일 키…
+
+A Day
+하루
+
+A Month
+한 달
+
+A Week
+한 주
+
+A parenthesis is missing.
+괄호가 빠졌습니다.
+
+A street, a shop, a station
+거리, 가게, 역
+
+Accepted
+수락됨
+
+Add and Edit
+추가 및 편집
+
+Add to {}
+{}에 추가
+
+Added by
+추가한 사람
+
+Aeroplane
+비행기
+
+All Projects
+모든 프로젝트
+
+Answer to an invitation
+초대에 대한 답
+
+Apple
+사과
+
+Arriving at {}
+{}에 도착할 때
+
+Assign
+배정
+
+Assign To
+배정할 사람
+
+Assign To…
+배정…
+
+Assigned to Me
+나에게 배정됨
+
+Assigned to nobody
+아무에게도 배정 안 됨
+
+Assigned to {}
+{}에게 배정됨
+
+Assignee
+담당자
+
+Assignee:
+담당자:
+
+Backups…
+백업…
+
+Ball
+공
+
+Beach
+해변
+
+Beach Umbrella
+파라솔
+
+Book
+책
+
+Briefcase
+서류 가방
+
+Broom
+빗자루
+
+Cake
+케이크
+
+Change Status…
+상태 변경…
+
+Changed
+변경됨
+
+Changed Tasks
+변경된 작업
+
+Changed filter
+필터 변경
+
+Changed folder
+폴더 변경
+
+Changed sharing
+공유 변경
+
+Chart
+차트
+
+Checklist
+체크리스트
+
+Colour by:
+색상 기준:
+
+Columns:
+열:
+
+Comment added
+댓글 추가됨
+
+Comment changed
+댓글 변경됨
+
+Comment deleted
+댓글 삭제됨
+
+Complete Tasks
+작업 완료
+
+Completed tasks
+완료된 작업
+
+Completed:
+완료:
+
+Cup
+컵
+
+Daily goal:
+일일 목표:
+
+Date changed to {}
+날짜 변경: {}
+
+Date removed
+날짜 제거됨
+
+Date:
+날짜:
+
+Days off:
+쉬는 날:
+
+Deadline:
+마감일:
+
+Declined
+거절됨
+
+Delete Template
+템플릿 삭제
+
+Delete the filter “{}”? Its tasks stay.
+필터 “{}”을(를) 삭제할까요? 작업은 그대로 남습니다.
+
+Delete the folder “{}”? Its projects stay.
+폴더 “{}”을(를) 삭제할까요? 프로젝트는 그대로 남습니다.
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+템플릿 “{}”을(를) 삭제할까요? 되돌릴 수 없습니다. 이 템플릿으로 만든 프로젝트는 남습니다.
+
+Deleted Tasks
+삭제된 작업
+
+Description changed
+설명 변경됨
+
+Diagram
+다이어그램
+
+Dog
+개
+
+E-mail address
+이메일 주소
+
+Each day:
+매일:
+
+Each week:
+매주:
+
+Edit Filter
+필터 편집
+
+Edit Filter…
+필터 편집…
+
+Edit Tasks
+작업 편집
+
+Envelope
+봉투
+
+Every task has a date.
+모든 작업에 날짜가 있습니다.
+
+Everybody in the team can use it
+팀 전체가 사용할 수 있음
+
+Export as CSV
+CSV로 내보내기
+
+Export as CSV…
+CSV로 내보내기…
+
+Filters
+필터
+
+Filters of {}
+{}의 필터
+
+Flag
+깃발
+
+Flask
+플라스크
+
+Getting the activity…
+활동을 가져오는 중…
+
+Gift
+선물
+
+Goal: {}
+목표: {}
+
+Goals
+목표
+
+Graduation Cap
+학사모
+
+Group by:
+그룹 기준:
+
+Headset
+헤드셋
+
+Heart
+하트
+
+House
+집
+
+Icon:
+아이콘:
+
+Ill
+아픔
+
+Import from CSV
+CSV에서 가져오기
+
+Import from CSV…
+CSV에서 가져오기…
+
+Invitation
+초대
+
+Invitations
+초대
+
+Invite
+초대하기
+
+Invited
+초대됨
+
+Invited, {}
+초대됨, {}
+
+Karma:
+카르마:
+
+Keep Karma points
+카르마 점수 기록
+
+Keep notifications and sync running when no window is open
+열린 창이 없어도 알림과 동기화를 계속 실행
+
+Labels:
+라벨:
+
+Laptop
+노트북
+
+Last 4 Weeks
+지난 4주
+
+Last 7 Days
+지난 7일
+
+Leave Project
+프로젝트 나가기
+
+Leave Project…
+프로젝트 나가기…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+“{}”에서 나갈까요? 목록에서 사라지며, 다시 들어오려면 새 초대가 필요합니다.
+
+Leaving {}
+{}을(를) 떠날 때
+
+Light Bulb
+전구
+
+Location…
+위치…
+
+Made It
+만든 사람
+
+Mail Address…
+이메일 주소…
+
+Mail to a Project
+프로젝트로 메일 보내기
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+이 주소로 보낸 메일은 “{}”의 작업이 됩니다. 제목이 작업 이름입니다.
+
+Make Filter
+필터 만들기
+
+Make It Your Own
+내 라벨에 추가
+
+Me
+나
+
+Me or Nobody
+나 또는 없음
+
+Meal
+식사
+
+Money
+돈
+
+Moon
+달
+
+My Projects
+내 프로젝트
+
+New Filter
+새 필터
+
+New Filter…
+새 필터…
+
+New Folder…
+새 폴더…
+
+New Tasks
+새 작업
+
+New filter
+새 필터
+
+New project in:
+새 프로젝트 위치:
+
+Next layout
+다음 레이아웃
+
+No Icon
+아이콘 없음
+
+No Label
+라벨 없음
+
+No notifications.
+알림이 없습니다.
+
+No place has that name.
+그 이름의 장소가 없습니다.
+
+No status
+상태 없음
+
+No tasks fit what Display is set to show.
+보기 옵션에 맞는 작업이 없습니다.
+
+No tasks match it now.
+지금은 해당하는 작업이 없습니다.
+
+No tasks match “{}”.
+“{}”에 해당하는 작업이 없습니다.
+
+No templates of your own. Save as Template… in a project's menu makes one.
+내 템플릿이 없습니다. 프로젝트 메뉴의 “템플릿으로 저장…”으로 만들 수 있습니다.
+
+Nobody
+없음
+
+Nobody in the project has that name.
+프로젝트에 그 이름의 사람이 없습니다.
+
+Nothing found.
+찾은 결과가 없습니다.
+
+Nothing in this period.
+이 기간에는 아무것도 없습니다.
+
+Nothing is assigned to you.
+배정된 작업이 없습니다.
+
+Notifications for:
+알림 대상:
+
+Notify
+알림 받을 사람
+
+Notify…
+알림…
+
+On Arriving
+도착할 때
+
+On Leaving
+떠날 때
+
+On holiday: missed days don't count
+휴가 중: 놓친 날은 세지 않음
+
+Only the project's administrators can invite people.
+프로젝트 관리자만 사람을 초대할 수 있습니다.
+
+Only you are in this project.
+이 프로젝트에는 나만 있습니다.
+
+Only “{}”
+“{}”만
+
+Others
+다른 사람
+
+Paintbrush
+붓
+
+Palette
+팔레트
+
+Party
+파티
+
+Pills
+알약
+
+Pizza
+피자
+
+Place:
+장소:
+
+Places you used before:
+전에 사용한 장소:
+
+Plan
+계획
+
+Plane
+비행기
+
+Printing…
+인쇄 중…
+
+Priority:
+우선순위:
+
+Productivity
+생산성
+
+Project added
+프로젝트 추가됨
+
+Project archived
+프로젝트 보관됨
+
+Project deleted
+프로젝트 삭제됨
+
+Project unarchived
+프로젝트 보관 해제됨
+
+Puzzle Piece
+퍼즐 조각
+
+Query
+쿼리
+
+Query:
+쿼리:
+
+Reaction
+반응
+
+Remove Address
+주소 제거
+
+Remove from Tasks…
+작업에서 제거…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+{}님을 “{}”에서 제거할까요? 다시 들어오려면 새 초대가 필요합니다.
+
+Remove {}…
+{} 제거…
+
+Rename Folder
+폴더 이름 바꾸기
+
+Rename Shared Label
+공유 라벨 이름 바꾸기
+
+Renamed from “{}”
+이름 변경됨, 이전 이름 “{}”
+
+Save Backup
+백업 저장
+
+Save as Template
+템플릿으로 저장
+
+Save as Template…
+템플릿으로 저장…
+
+Save for Everyone
+모두에게 저장
+
+Section added
+섹션 추가됨
+
+Section archived
+섹션 보관됨
+
+Section deleted
+섹션 삭제됨
+
+Section unarchived
+섹션 보관 해제됨
+
+Set Status…
+상태 설정…
+
+Share {}
+{} 공유
+
+Shared Labels
+공유 라벨
+
+Show only
+다음만 표시
+
+Smile
+미소
+
+Sofa
+소파
+
+Somebody left
+누군가 나갔음
+
+Somebody was invited
+누군가 초대됨
+
+Something is missing at its end.
+끝에 무언가 빠졌습니다.
+
+Sparkles
+반짝임
+
+Stethoscope
+청진기
+
+Target
+과녁
+
+Tasks each day
+하루 작업 수
+
+Tasks each week
+한 주 작업 수
+
+Tasks given to you
+나에게 배정된 작업
+
+Team
+팀
+
+Team:
+팀:
+
+Telescope
+망원경
+
+Templates
+템플릿
+
+Templates…
+템플릿…
+
+The activity log isn't in your plan.
+활동 기록은 요금제에 포함되지 않습니다.
+
+The address is removed. Mail to it no longer arrives.
+주소를 제거했습니다. 이 주소로 보낸 메일은 더 이상 도착하지 않습니다.
+
+The file can't be read: {}
+파일을 읽을 수 없습니다: {}
+
+The file can't be written: {}
+파일을 쓸 수 없습니다: {}
+
+The file is too large for a list of tasks.
+작업 목록으로 보기에는 파일이 너무 큽니다.
+
+The query is empty.
+쿼리가 비어 있습니다.
+
+The search for places didn't answer.
+장소 검색이 응답하지 않았습니다.
+
+The task has as many places as your plan allows.
+이 작업의 장소 수가 요금제 한도에 도달했습니다.
+
+This Week
+이번 주
+
+Three Days
+사흘
+
+Todoist has no copies yet.
+Todoist에 아직 백업이 없습니다.
+
+Todoist is reading the file…
+Todoist가 파일을 읽는 중…
+
+Todoist is writing the file…
+Todoist가 파일을 쓰는 중…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoist는 매일 계정을 백업합니다. 백업은 프로젝트마다 CSV 파일이 하나씩 들어 있는 ZIP 파일입니다.
+
+Todoist sends the invitation by e-mail.
+Todoist가 이메일로 초대를 보냅니다.
+
+Todoist sends {} an e-mail.
+Todoist가 {}에게 이메일을 보냅니다.
+
+Todoist sent no templates.
+Todoist가 템플릿을 보내지 않았습니다.
+
+Todoist takes at most 1024 characters.
+Todoist는 최대 1024자까지 받습니다.
+
+Todoist's
+Todoist 제공
+
+Week of {}
+{} 주
+
+Weekly goal:
+주간 목표:
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+여기에 입력한 내용은 OpenStreetMap 검색 서비스인 Photon으로 전송됩니다. 이 미리 알림은 이 컴퓨터가 아니라 휴대전화의 Todoist 앱이 알려 줍니다.
+
+With a Date
+날짜 있음
+
+With a Deadline
+마감일 있음
+
+Without a name
+이름 없음
+
+Words
+말풍선
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+today, overdue, p1, #프로젝트, @라벨 같은 단어에 &는 “그리고”, |는 “또는”, !는 “아님”을 뜻합니다.
+
+You reached this week's goal
+이번 주 목표를 달성했습니다
+
+You reached today's goal
+오늘 목표를 달성했습니다
+
+Your plan has no calendar and table.
+요금제에 캘린더와 표가 포함되지 않습니다.
+
+Your plan has no filters.
+요금제에 필터가 포함되지 않습니다.
+
+Your plan has {} filters.
+요금제에서 필터를 {}개까지 쓸 수 있습니다.
+
+Yours
+내 템플릿
+
+a task
+작업
+
+by {}
+작성: {}
+
+day off
+쉬는 날
+
+p1 & overdue
+p1 & overdue
+
+repeats
+반복
+
+tasks
+개
+
+{} (you)
+{}(나)
+
+{} archived {}
+{}님이 {}을(를) 보관했습니다
+
+{} commented on {}
+{}님이 {}에 댓글을 달았습니다
+
+{} completed {}
+{}님이 {}을(를) 완료했습니다
+
+{} declined your invitation to the team {}
+{}님이 팀 {} 초대를 거절했습니다
+
+{} declined your invitation to {}
+{}님이 {} 초대를 거절했습니다
+
+{} gave you a task
+{}님이 나에게 작업을 배정했습니다
+
+{} invites you to the team {}
+{}님이 팀 {}에 초대했습니다
+
+{} invites you to {}
+{}님이 {}에 초대했습니다
+
+{} joined the team {}
+{}님이 팀 {}에 들어왔습니다
+
+{} joined {}
+{}님이 {}에 들어왔습니다
+
+{} left {}
+{}님이 {}에서 나갔습니다
+
+{} removed you from the team {}
+{}님이 나를 팀 {}에서 제거했습니다
+
+{} removed {} from {}
+{}님이 {}님을 {}에서 제거했습니다
+
+{} reopened {}
+{}님이 {}을(를) 다시 열었습니다
+
+{} to {}
+{}부터 {}까지
+
+{}, at most {}
+{}, 최대 {}
+
+{}, going down
+{}, 내려가는 중
+
+{}, going up
+{}, 올라가는 중
+
+“{}” can't stand there.
+“{}”은(는) 그 자리에 올 수 없습니다.
+
+“{}” means nothing in a filter.
+“{}”은(는) 필터에서 의미가 없습니다.
+
+Filter
+필터
+
+Table
+표
+
+Any
+전체
+
+from {}
+{}부터
+
+You
+나
+
+Clear Status
+상태 지우기
+
+Don't count these days for my goals
+이 기간을 내 목표에 세지 않음
+
+For 30 minutes
+30분
+
+For an hour
+1시간
+
+In a meeting, on leave
+회의 중, 휴가 중
+
+Pause notifications about what others do
+다른 사람의 활동 알림 멈추기
+
+People you share projects with see it.
+프로젝트를 함께 쓰는 사람들에게 보입니다.
+
+Sign:
+표시:
+
+Until I change it
+바꿀 때까지
+
+{} until {}
+{}, {}까지
+
+Status
+상태
+
+all day
+종일
+
+Now
+지금
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+읽기 전용입니다. 이 보기는 Todoist로 보내지 않습니다. Tickbox를 닫을 때까지 유지됩니다.
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+other: 변경 사항 {n}개가 Todoist에 전송되지 않았습니다. 지금 로그아웃하면 사라집니다.
+
+{n} too many
+other: {n}개 초과
+
+{n} characters left
+other: {n}자 남음
+
+Its {n} tasks go too.
+other: 작업 {n}개도 삭제됩니다.
+
+{n} tasks
+other: 작업 {n}개
+
+{n} comments
+other: 댓글 {n}개
+
+{n} characters too many
+other: {n}자 초과
+
+{n} reminders while you were away
+other: 자리를 비운 동안의 미리 알림 {n}개
+
+So do the {n} projects under it.
+other: 하위 프로젝트 {n}개도 삭제됩니다.
+
+It is taken off its {n} tasks.
+other: 작업 {n}개에서 제거됩니다.
+
+Todoist no longer accepts the token. {n} changes are waiting.
+other: Todoist가 더 이상 토큰을 받지 않습니다. 변경 사항 {n}개가 대기 중입니다.
+
+Todoist refused {n} changes.
+other: Todoist가 변경 사항 {n}개를 거부했습니다.
+
+Can't reach Todoist. Trying again in {n} minutes.
+other: Todoist에 연결할 수 없습니다. {n}분 후 다시 시도합니다.
+
+Offline. {n} changes go to Todoist when you're back.
+other: 오프라인입니다. 다시 연결되면 변경 사항 {n}개를 Todoist로 보냅니다.
+
+Its {n} subtasks go too.
+other: 하위 작업 {n}개도 삭제됩니다.
+
+{n} weeks before
+other: {n}주 전
+
+{n} days before
+other: {n}일 전
+
+{n} hours before
+other: {n}시간 전
+
+{n} minutes before
+other: {n}분 전
+
+{n} to do
+other: 할 일 {n}개
+
+{n} days
+other: {n}일
+
+{n} bytes
+other: {n}바이트
+
+Take the label “{}” off its {n} tasks?
+other: 작업 {n}개에서 라벨 “{}”을(를) 제거할까요?
+
+Your plan has room for {n} people in a project.
+other: 요금제에서는 한 프로젝트에 {n}명까지 참여할 수 있습니다.
+
+Your plan shows {n} days.
+other: 요금제에서는 {n}일까지 볼 수 있습니다.
+
+{n} days in a row
+other: {n}일 연속
+
+{n} sections
+other: 섹션 {n}개
+
+{n} tasks completed
+other: 작업 {n}개 완료
+
+{n} unread
+other: 읽지 않음 {n}개
+
+{n} weeks in a row
+other: {n}주 연속

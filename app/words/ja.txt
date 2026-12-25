@@ -1,0 +1,1831 @@
+# Tickbox in ja: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+完了にする
+
+Display
+表示オプション
+
+Section
+セクション
+
+No Section
+セクションなし
+
+New Section
+新規セクション
+
+New Section…
+新規セクション…
+
+Inbox
+インボックス
+
+Comment
+コメント
+
+As chosen in Todoist
+Todoistの設定に合わせる
+
+Last synced {}.
+最終同期：{}。
+
+Not synced yet.
+まだ同期していません。
+
+Todoist no longer accepts the token.
+Todoistがトークンを受け付けなくなりました。
+
+The login keyring is locked, so the app can't sign in.
+ログインキーリングがロックされているため、サインインできません。
+
+The copy on this computer can't be used: {}
+このコンピュータ上のコピーを使用できません：{}
+
+Todoist asked to wait until {}.
+Todoistから{}まで待つよう求められました。
+
+Offline. Last synced {}.
+オフラインです。最終同期：{}。
+
+Offline.
+オフラインです。
+
+Can't reach Todoist. Last synced {}.
+Todoistに接続できません。最終同期：{}。
+
+Can't reach Todoist.
+Todoistに接続できません。
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+サインアウトしますか？このコンピュータからタスクのコピーが削除されます。Todoistには残ります。
+
+Sign Out Anyway
+それでもサインアウト
+
+Sync First
+先に同期
+
+Manage in Todoist
+Todoistで管理
+
+Read-Only
+読み取り専用
+
+Nothing you change here is sent to Todoist.
+ここでの変更はTodoistに送信されません。
+
+Open with:
+最初に開く画面:
+
+Week starts on:
+週の始まり:
+
+“Next week” is:
+「来週」の曜日:
+
+“Weekend” is:
+「週末」の曜日:
+
+Automatic reminder:
+自動リマインダー:
+
+Reopen subtasks when a repeating task is completed
+繰り返しタスクの完了時にサブタスクを未完了に戻す
+
+In your Todoist account
+Todoistアカウントの設定
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoistがこのトークンを認識しません。Todoistの設定からもう一度コピーしてください。
+
+Can't reach Todoist. Check the network and try again.
+Todoistに接続できません。ネットワークを確認して、もう一度お試しください。
+
+The login keyring is locked. Unlock it to store the token.
+ログインキーリングがロックされています。トークンを保存するにはロックを解除してください。
+
+The login keyring can't be used: {}
+ログインキーリングを使用できません：{}
+
+This token is for another account. Sign out of {} first.
+このトークンは別のアカウントのものです。先に{}からサインアウトしてください。
+
+Sign In to Todoist
+Todoistにサインイン
+
+API Token
+APIトークン
+
+API Token:
+APIトークン:
+
+Asking Todoist…
+Todoistに問い合わせ中…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+APIトークンは、Todoistの「設定」▸「連携機能」▸「開発者」に表示されます。
+
+It is kept in this computer's login keyring.
+このコンピュータのログインキーリングに保管されます。
+
+Open Todoist's Settings
+Todoistの設定を開く
+
+This app is not created by, affiliated with, or supported by Todoist.
+このアプリはTodoistが作成したものではなく、Todoistとの提携やTodoistによるサポートもありません。
+
+New Task
+新規タスク
+
+Reopen
+未完了に戻す
+
+Deadline
+締め切り
+
+Duration
+所要時間
+
+Labels
+ラベル
+
+Reorder
+並べ替え
+
+Fold
+折りたたむ
+
+Label
+ラベル
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+ご利用のプランのプロジェクト数は{}です。いずれかをアーカイブするか、Todoistでプランを変更してください。
+
+{} has {} sections, the most Todoist allows.
+{}のセクション数は{}で、Todoistの上限です。
+
+{} has {} open tasks, the most Todoist allows.
+{}の未完了タスク数は{}で、Todoistの上限です。
+
+Sorted by {}. Choose Manual in Display to reorder.
+{}順に並んでいます。並べ替えるには、表示オプションで「手動」を選択してください。
+
+New Subtask
+新規サブタスク
+
+{} is {}. Your plan allows {}.
+{}のサイズは{}です。ご利用のプランの上限は{}です。
+
+Delete this comment? This can't be undone.
+このコメントを削除しますか？この操作は取り消せません。
+
+The Task Before
+前のタスク
+
+The Task After
+次のタスク
+
+It isn't known whether Todoist got the last change.
+Todoistが最後の変更を受け取ったかどうかわかりません。
+
+Todoist refused the last change: {}
+Todoistが最後の変更を拒否しました：{}
+
+Discard Change
+変更を破棄
+
+Subtasks
+サブタスク
+
+Comments
+コメント
+
+Not sent yet
+未送信
+
+{}, click to stop
+{}、クリックで中止
+
+Getting it…
+取得中…
+
+Attach a File…
+ファイルを添付…
+
+Leave the File Out
+ファイルを外す
+
+Add Comment
+コメントを追加
+
+⌘Return
+⌘Return
+
+Not in your plan
+ご利用のプランにありません
+
+No Duration
+所要時間なし
+
+Reschedule
+日付を変更
+
+“fri 9:00”, “every 2 weeks”
+“fri 9:00”, “every 2 weeks”
+
+“fri”, “15 jan”
+“fri”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+締め切りは1日だけの指定です。時刻や繰り返しは使えません。
+
+Tickbox can't read “{}” as a date.
+Tickboxは「{}」を日付として読み取れません。
+
+Every Week on {}
+毎週{}
+
+Every Month on Day {}
+毎月{}日
+
+Every Year on {}
+毎年{}
+
+Every
+間隔
+
+Until
+終了日
+
+Type how many, from 1 to 999.
+1から999までの数を入力してください。
+
+Tickbox can't read that time. Try “9:00”.
+Tickboxはこの時刻を読み取れません。「9:00」のように入力してください。
+
+No deadline
+締め切りなし
+
+For each of the tasks
+それぞれのタスクに適用
+
+No date
+日付なし
+
+Todoist will read this when it syncs.
+同期時にTodoistが読み取ります。
+
+No Deadline
+締め切りなし
+
+No Date
+日付なし
+
+In This Time Zone
+このタイムゾーンで固定
+
+Duration:
+所要時間:
+
+Custom…
+カスタム…
+
+Repeat:
+繰り返し:
+
+days
+日ごと
+
+weekdays
+平日ごと
+
+weeks
+週ごと
+
+months
+か月ごと
+
+years
+年ごと
+
+Every:
+間隔:
+
+Unit
+単位
+
+The date
+予定の日付
+
+The day it was completed
+完了した日
+
+Count from:
+数え始め:
+
+Set Date
+日付を設定
+
+Set Deadline
+締め切りを設定
+
+Manual
+手動
+
+Smart
+スマート
+
+Sort by:
+並べ替え:
+
+Ascending
+昇順
+
+Descending
+降順
+
+Completed Tasks
+完了したタスク
+
+Read-only. Changes are off.
+読み取り専用です。変更はできません。
+
+Edit Project
+プロジェクトを編集
+
+Edit Section
+セクションを編集
+
+Edit Label
+ラベルを編集
+
+New Label
+新規ラベル
+
+You have a label “{}” already.
+「{}」というラベルはすでにあります。
+
+Under:
+親:
+
+Favourite
+お気に入り
+
+Make Project
+プロジェクトを作成
+
+Make Section
+セクションを作成
+
+Make Label
+ラベルを作成
+
+Todoist doesn't have it any more.
+Todoistにはもうありません。
+
+Todoist refused it: {}
+Todoistが拒否しました：{}
+
+The app is busy with another sync.
+別の同期を実行中です。
+
+Tasks
+タスク
+
+Sections
+セクション
+
+New task
+新規タスク
+
+New title
+新しいタイトル
+
+New date
+新しい日付
+
+New deadline
+新しい締め切り
+
+New priority
+新しい優先度
+
+Other labels
+ラベルの変更
+
+New duration
+新しい所要時間
+
+Moved
+移動
+
+Completed
+完了済み
+
+Reopened
+未完了に戻した
+
+Deleted
+削除
+
+New order
+新しい順序
+
+New comment
+新規コメント
+
+Changed comment
+コメントの変更
+
+New reminder
+新規リマインダー
+
+Changed reminder
+リマインダーの変更
+
+New project
+新規プロジェクト
+
+New section
+新規セクション
+
+New label
+新規ラベル
+
+Changed project
+プロジェクトの変更
+
+Changed section
+セクションの変更
+
+Changed label
+ラベルの変更
+
+Changed settings
+設定の変更
+
+{}: “{}”
+{}：「{}」
+
+Getting the archived projects…
+アーカイブ済みのプロジェクトを取得中…
+
+Getting completed tasks…
+完了したタスクを取得中…
+
+New Label…
+新規ラベル…
+
+New Task in {}
+{}の新規タスク
+
+{}, favourite
+{}、お気に入り
+
+{}. Todoist refused it: {}
+{}。Todoistが拒否しました：{}
+
+{}. Waits for the next sync.
+{}。次の同期を待っています。
+
+{}. It isn't known whether Todoist got it.
+{}。Todoistが受け取ったかどうかわかりません。
+
+Copy as Text
+テキストとしてコピー
+
+not sent yet
+未送信
+
+Nothing in the Inbox. Press ⌘N to add a task.
+インボックスは空です。⌘Nを押すとタスクを追加できます。
+
+Nothing left for today.
+今日のタスクはもうありません。
+
+Nothing planned. Give a task a date and it shows here.
+予定はありません。タスクに日付を付けると、ここに表示されます。
+
+No tasks in {}. Press ⌘N to add one.
+{}にタスクはありません。⌘Nを押すと追加できます。
+
+No tasks have the label “{}”.
+「{}」ラベルのタスクはありません。
+
+Nothing completed yet.
+完了したタスクはまだありません。
+
+No labels. New Label… makes one.
+ラベルはありません。「新規ラベル…」で作成できます。
+
+No archived projects.
+アーカイブ済みのプロジェクトはありません。
+
+Type a word from a title, a description, a comment or a name.
+タイトル、説明、コメント、名前に含まれる言葉を入力してください。
+
+Nothing found for “{}”.
+「{}」に一致するものはありません。
+
+Search Completed Tasks
+完了したタスクを検索
+
+Task, “fri 9:00”, #project, @label, p1
+タスク、“fri 9:00”、#プロジェクト、@ラベル、p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+この変更を破棄しますか？Todoistには送信されません。この操作は取り消せません。
+
+Move to Project…
+プロジェクトに移動…
+
+Copy of {}
+{}のコピー
+
+Delete the section “{}”?
+セクション「{}」を削除しますか？
+
+This can't be undone.
+この操作は取り消せません。
+
+Next date comes with the next sync
+次の日付は次の同期で決まります
+
+Todoist refused the last change
+Todoistが最後の変更を拒否しました
+
+{}, repeats
+{}、繰り返し
+
+Deadline {}
+締め切り：{}
+
+{} of {} subtasks done
+サブタスク {}/{} 完了
+
+These keys work while you aren't typing.
+文字を入力していないときに使えるキーです。
+
+Single Keys
+1文字のキー
+
+No project or section has that name.
+その名前のプロジェクトやセクションはありません。
+
+Move Section To
+セクションの移動先
+
+Type a name to make a label.
+名前を入力するとラベルを作成できます。
+
+Labels of {} Tasks
+{}件のタスクのラベル
+
+Go To
+移動先
+
+Nothing has that name.
+その名前のものはありません。
+
+Quick Add
+クイック追加
+
+Task
+タスク
+
+Leave without adding this task?
+このタスクを追加せずに閉じますか？
+
+Leave
+閉じる
+
+No Reminder
+リマインダーなし
+
+You are signed out. Open Tickbox to sign in.
+サインアウトしています。Tickboxを開いてサインインしてください。
+
+Add Task
+タスクを追加
+
+Date and Time
+日付と時刻
+
+“tomorrow 9:00”
+“tomorrow 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+“tomorrow 9:00”のように、時刻も入力してください。
+
+This task has no reminders.
+このタスクにリマインダーはありません。
+
+Remove: {}
+削除：{}
+
+Give the task a time to be reminded before it.
+事前にリマインダーを受け取るには、タスクに時刻を設定してください。
+
+At:
+日時:
+
+Remind again:
+もう一度知らせる:
+
+In 10 Minutes
+10分後
+
+In 1 Hour
+1時間後
+
+Tomorrow Morning
+明日の朝
+
+Snooze…
+スヌーズ…
+
+Favourites
+お気に入り
+
+New Project Under It…
+この下に新規プロジェクト…
+
+Delete the project “{}”?
+プロジェクト「{}」を削除しますか？
+
+Delete the label “{}”?
+ラベル「{}」を削除しますか？
+
+Try Now
+今すぐ試す
+
+This project is archived. Its tasks can't be changed.
+このプロジェクトはアーカイブ済みです。タスクは変更できません。
+
+Your plan allows {} projects, so this one is locked.
+ご利用のプランのプロジェクトは{}件までです。これはロックされています。
+
+Changes are sent only in the project “{}”.
+プロジェクト「{}」の変更だけが送信されます。
+
+Reminders aren't running.
+リマインダーが動作していません。
+
+Your Todoist tasks, on this computer
+Todoistのタスクをこのコンピュータで
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+Todoistアカウントでサインインすると、ここにタスクが表示されます。コピーを保存するので、オフラインでも使えます。
+
+{}, {} overdue
+{}、期限切れ{}件
+
+Getting your tasks…
+タスクを取得中…
+
+Your tasks aren't on this computer yet.
+タスクはまだこのコンピュータにありません。
+
+Show the Sidebar
+サイドバーを表示
+
+The Week Before
+前の週
+
+The Week After
+次の週
+
+Display… ({})
+表示オプション…（{}）
+
+Display…
+表示オプション…
+
+Date…
+日付…
+
+Move To…
+移動先…
+
+Labels…
+ラベル…
+
+Filters & Labels
+フィルターとラベル
+
+Archived Projects
+アーカイブ済みのプロジェクト
+
+Unsent Changes
+未送信の変更
+
+No Longer in Todoist
+Todoistにないもの
+
+Search tasks, projects, labels and comments
+タスク、プロジェクト、ラベル、コメントを検索
+
+Add {} tasks?
+{}件のタスクを追加しますか？
+
+Add {} Tasks
+{}件のタスクを追加
+
+Add as One
+1件として追加
+
+Delete “{}”?
+「{}」を削除しますか？
+
+Delete {} tasks?
+{}件のタスクを削除しますか？
+
+Quick Add…
+クイック追加…
+
+Show Completed
+完了したタスクを表示
+
+Fold All
+すべて折りたたむ
+
+Edit Project…
+プロジェクトを編集…
+
+Complete for Good
+完全に完了
+
+Postpone
+延期
+
+Deadline…
+締め切り…
+
+Reminders…
+リマインダー…
+
+New Task Above
+上に新規タスク
+
+New Task Below
+下に新規タスク
+
+Open in Todoist
+Todoistで開く
+
+You are signed out. Sign in to change tasks.
+サインアウトしています。タスクを変更するにはサインインしてください。
+
+Couldn't save the change. The disk is full.
+変更を保存できませんでした。ディスクがいっぱいです。
+
+When it's due
+予定の時刻
+
+Priority 1
+優先度1
+
+Priority 2
+優先度2
+
+Priority 3
+優先度3
+
+Priority 4
+優先度4
+
+a newer version of Tickbox made it
+新しいバージョンのTickboxで作成されています
+
+the disk is full
+ディスクがいっぱいです
+
+Berry Red
+ベリーレッド
+
+Olive Green
+オリーブグリーン
+
+Lime Green
+ライムグリーン
+
+Mint Green
+ミントグリーン
+
+Sky Blue
+スカイブルー
+
+Light Blue
+ライトブルー
+
+Grape
+グレープ
+
+Violet
+バイオレット
+
+Lavender
+ラベンダー
+
+Salmon
+サーモン
+
+Charcoal
+チャコール
+
+Grey
+グレー
+
+Taupe
+トープ
+
+Choose the task, for several at once
+タスクを選択（複数選択用）
+
+Set the priority
+優先度を設定
+
+Show or hide the sidebar
+サイドバーを表示/隠す
+
+Up, down
+上へ、下へ
+
+Make it a subtask, or stop it being one
+サブタスクにする、または元に戻す
+
+New Task Here
+ここに新規タスク
+
+Go To…
+移動先…
+
+Layout:
+表示形式:
+
+Syncing…
+同期中…
+
+Edit
+編集
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+このコンピュータから「{}」を削除しますか？Todoistにはもうないため、これが最後のコピーです。
+
+Nothing in the Inbox.
+インボックスは空です。
+
+This computer has no tasks of {}.
+このコンピュータに{}のタスクはありません。
+
+No tasks in {}.
+{}にタスクはありません。
+
+Single Keys…
+1文字のキー…
+
+A Day
+1日
+
+A Month
+1か月
+
+A Week
+1週間
+
+A parenthesis is missing.
+かっこが足りません。
+
+A street, a shop, a station
+通り、店、駅
+
+Accepted
+承諾済み
+
+Add and Edit
+追加と編集
+
+Add to {}
+{}に追加
+
+Added by
+追加した人
+
+Aeroplane
+飛行機
+
+All Projects
+すべてのプロジェクト
+
+Answer to an invitation
+招待への返事
+
+Apple
+りんご
+
+Arriving at {}
+{}に着いたとき
+
+Assign
+割り当て
+
+Assign To
+割り当て先
+
+Assign To…
+割り当て…
+
+Assigned to Me
+自分に割り当て
+
+Assigned to nobody
+担当者なしに変更
+
+Assigned to {}
+{}さんに割り当て
+
+Assignee
+担当者
+
+Assignee:
+担当者:
+
+Backups…
+バックアップ…
+
+Ball
+ボール
+
+Beach
+ビーチ
+
+Beach Umbrella
+ビーチパラソル
+
+Book
+本
+
+Briefcase
+ブリーフケース
+
+Broom
+ほうき
+
+Cake
+ケーキ
+
+Change Status…
+ステータスを変更…
+
+Changed
+変更
+
+Changed Tasks
+変更されたタスク
+
+Changed filter
+フィルターの変更
+
+Changed folder
+フォルダーの変更
+
+Changed sharing
+共有の変更
+
+Chart
+グラフ
+
+Checklist
+チェックリスト
+
+Colour by:
+色分け:
+
+Columns:
+列:
+
+Comment added
+コメントを追加
+
+Comment changed
+コメントを変更
+
+Comment deleted
+コメントを削除
+
+Complete Tasks
+タスクの完了
+
+Completed tasks
+完了したタスク
+
+Completed:
+完了:
+
+Cup
+カップ
+
+Daily goal:
+1日の目標:
+
+Date changed to {}
+日付を変更: {}
+
+Date removed
+日付を削除
+
+Date:
+日付:
+
+Days off:
+休みの日:
+
+Deadline:
+締め切り:
+
+Declined
+辞退済み
+
+Delete Template
+テンプレートを削除
+
+Delete the filter “{}”? Its tasks stay.
+フィルター「{}」を削除しますか？タスクは残ります。
+
+Delete the folder “{}”? Its projects stay.
+フォルダー「{}」を削除しますか？プロジェクトは残ります。
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+テンプレート「{}」を削除しますか？この操作は取り消せません。これから作ったプロジェクトは残ります。
+
+Deleted Tasks
+削除されたタスク
+
+Description changed
+説明を変更
+
+Diagram
+図
+
+Dog
+犬
+
+E-mail address
+メールアドレス
+
+Each day:
+1日:
+
+Each week:
+1週間:
+
+Edit Filter
+フィルターを編集
+
+Edit Filter…
+フィルターを編集…
+
+Edit Tasks
+タスクの編集
+
+Envelope
+封筒
+
+Every task has a date.
+すべてのタスクに日付があります。
+
+Everybody in the team can use it
+チームの全員が使える
+
+Export as CSV
+CSVとして書き出す
+
+Export as CSV…
+CSVとして書き出す…
+
+Filters
+フィルター
+
+Filters of {}
+{}のフィルター
+
+Flag
+旗
+
+Flask
+フラスコ
+
+Getting the activity…
+アクティビティを取得中…
+
+Gift
+プレゼント
+
+Goal: {}
+目標: {}
+
+Goals
+目標
+
+Graduation Cap
+卒業帽
+
+Group by:
+グループ化:
+
+Headset
+ヘッドセット
+
+Heart
+ハート
+
+House
+家
+
+Icon:
+アイコン:
+
+Ill
+病気
+
+Import from CSV
+CSVから読み込む
+
+Import from CSV…
+CSVから読み込む…
+
+Invitation
+招待
+
+Invitations
+招待
+
+Invite
+招待する
+
+Invited
+招待中
+
+Invited, {}
+招待中、{}
+
+Karma:
+カルマ:
+
+Keep Karma points
+カルマポイントを付ける
+
+Keep notifications and sync running when no window is open
+ウィンドウを閉じていても通知と同期を続ける
+
+Labels:
+ラベル:
+
+Laptop
+ノートパソコン
+
+Last 4 Weeks
+過去4週間
+
+Last 7 Days
+過去7日間
+
+Leave Project
+プロジェクトから退出
+
+Leave Project…
+プロジェクトから退出…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+「{}」から退出しますか？一覧から消え、戻るには新しい招待が必要です。
+
+Leaving {}
+{}を離れるとき
+
+Light Bulb
+電球
+
+Location…
+場所…
+
+Made It
+作成者
+
+Mail Address…
+メールアドレス…
+
+Mail to a Project
+プロジェクトへのメール
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+このアドレスへのメールは「{}」のタスクになります。件名がタイトルです。
+
+Make Filter
+フィルターを作成
+
+Make It Your Own
+自分のラベルに追加
+
+Me
+自分
+
+Me or Nobody
+自分またはなし
+
+Meal
+食事
+
+Money
+お金
+
+Moon
+月
+
+My Projects
+マイプロジェクト
+
+New Filter
+新規フィルター
+
+New Filter…
+新規フィルター…
+
+New Folder…
+新規フォルダー…
+
+New Tasks
+新しいタスク
+
+New filter
+新規フィルター
+
+New project in:
+新規プロジェクトの場所:
+
+Next layout
+次のレイアウト
+
+No Icon
+アイコンなし
+
+No Label
+ラベルなし
+
+No notifications.
+通知はありません。
+
+No place has that name.
+その名前の場所はありません。
+
+No status
+ステータスなし
+
+No tasks fit what Display is set to show.
+表示オプションに合うタスクはありません。
+
+No tasks match it now.
+今は当てはまるタスクがありません。
+
+No tasks match “{}”.
+「{}」に当てはまるタスクはありません。
+
+No templates of your own. Save as Template… in a project's menu makes one.
+自分のテンプレートはありません。プロジェクトのメニューの「テンプレートとして保存…」で作れます。
+
+Nobody
+なし
+
+Nobody in the project has that name.
+その名前の人はプロジェクトにいません。
+
+Nothing found.
+見つかりませんでした。
+
+Nothing in this period.
+この期間には何もありません。
+
+Nothing is assigned to you.
+あなたに割り当てられたものはありません。
+
+Notifications for:
+通知する内容:
+
+Notify
+通知する相手
+
+Notify…
+通知…
+
+On Arriving
+着いたとき
+
+On Leaving
+離れるとき
+
+On holiday: missed days don't count
+休暇中: できなかった日は数えない
+
+Only the project's administrators can invite people.
+招待できるのはプロジェクトの管理者だけです。
+
+Only you are in this project.
+このプロジェクトにいるのはあなただけです。
+
+Only “{}”
+「{}」のみ
+
+Others
+ほかの人
+
+Paintbrush
+絵筆
+
+Palette
+パレット
+
+Party
+パーティー
+
+Pills
+薬
+
+Pizza
+ピザ
+
+Place:
+場所:
+
+Places you used before:
+以前に使った場所:
+
+Plan
+計画
+
+Plane
+飛行機
+
+Printing…
+印刷中…
+
+Priority:
+優先度:
+
+Productivity
+生産性
+
+Project added
+プロジェクトを追加
+
+Project archived
+プロジェクトをアーカイブ
+
+Project deleted
+プロジェクトを削除
+
+Project unarchived
+プロジェクトのアーカイブを解除
+
+Puzzle Piece
+パズルのピース
+
+Query
+条件
+
+Query:
+条件:
+
+Reaction
+リアクション
+
+Remove Address
+アドレスを削除
+
+Remove from Tasks…
+タスクから外す…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+{}さんを「{}」から外しますか？戻るには新しい招待が必要です。
+
+Remove {}…
+{}さんを外す…
+
+Rename Folder
+フォルダーの名前を変更
+
+Rename Shared Label
+共有ラベルの名前を変更
+
+Renamed from “{}”
+名前を変更、以前は「{}」
+
+Save Backup
+バックアップを保存
+
+Save as Template
+テンプレートとして保存
+
+Save as Template…
+テンプレートとして保存…
+
+Save for Everyone
+全員用に保存
+
+Section added
+セクションを追加
+
+Section archived
+セクションをアーカイブ
+
+Section deleted
+セクションを削除
+
+Section unarchived
+セクションのアーカイブを解除
+
+Set Status…
+ステータスを設定…
+
+Share {}
+{}を共有
+
+Shared Labels
+共有ラベル
+
+Show only
+次のみ表示
+
+Smile
+笑顔
+
+Sofa
+ソファー
+
+Somebody left
+退出した人がいます
+
+Somebody was invited
+招待された人がいます
+
+Something is missing at its end.
+末尾に何かが足りません。
+
+Sparkles
+きらめき
+
+Stethoscope
+聴診器
+
+Target
+的
+
+Tasks each day
+1日のタスク数
+
+Tasks each week
+1週間のタスク数
+
+Tasks given to you
+あなたに割り当てられたタスク
+
+Team
+チーム
+
+Team:
+チーム:
+
+Telescope
+望遠鏡
+
+Templates
+テンプレート
+
+Templates…
+テンプレート…
+
+The activity log isn't in your plan.
+アクティビティログはご利用のプランにありません。
+
+The address is removed. Mail to it no longer arrives.
+アドレスを削除しました。このアドレスへのメールは届きません。
+
+The file can't be read: {}
+ファイルを読めません: {}
+
+The file can't be written: {}
+ファイルを書き込めません: {}
+
+The file is too large for a list of tasks.
+ファイルがタスクのリストとしては大きすぎます。
+
+The query is empty.
+条件が空です。
+
+The search for places didn't answer.
+場所の検索から応答がありません。
+
+The task has as many places as your plan allows.
+このタスクの場所は、ご利用のプランの上限に達しています。
+
+This Week
+今週
+
+Three Days
+3日間
+
+Todoist has no copies yet.
+Todoistにはまだバックアップがありません。
+
+Todoist is reading the file…
+Todoistがファイルを読み込んでいます…
+
+Todoist is writing the file…
+Todoistがファイルを書き出しています…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoistは毎日アカウントのバックアップを作ります。プロジェクトごとのCSVファイルが入ったZIPファイルです。
+
+Todoist sends the invitation by e-mail.
+Todoistが招待をメールで送ります。
+
+Todoist sends {} an e-mail.
+Todoistが{}にメールを送ります。
+
+Todoist sent no templates.
+Todoistからテンプレートが届きませんでした。
+
+Todoist takes at most 1024 characters.
+Todoistで使えるのは1024文字までです。
+
+Todoist's
+Todoist提供
+
+Week of {}
+{}の週
+
+Weekly goal:
+1週間の目標:
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+ここに入力した内容は、OpenStreetMapの検索サービスPhotonに送られます。このリマインダーを知らせるのはスマートフォンのTodoistアプリで、このコンピュータではありません。
+
+With a Date
+日付あり
+
+With a Deadline
+締め切りあり
+
+Without a name
+名前なし
+
+Words
+吹き出し
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+today、overdue、p1、#プロジェクト、@ラベルなど。&は「かつ」、|は「または」、!は「でない」の意味です。
+
+You reached this week's goal
+今週の目標を達成しました
+
+You reached today's goal
+今日の目標を達成しました
+
+Your plan has no calendar and table.
+ご利用のプランにはカレンダーと表がありません。
+
+Your plan has no filters.
+ご利用のプランにはフィルターがありません。
+
+Your plan has {} filters.
+ご利用のプランで使えるフィルターは{}個です。
+
+Yours
+自分のもの
+
+a task
+タスク
+
+by {}
+作成: {}
+
+day off
+休みの日
+
+p1 & overdue
+p1 & overdue
+
+repeats
+繰り返し
+
+tasks
+件
+
+{} (you)
+{}（あなた）
+
+{} archived {}
+{}さんが{}をアーカイブしました
+
+{} commented on {}
+{}さんが{}にコメントしました
+
+{} completed {}
+{}さんが{}を完了しました
+
+{} declined your invitation to the team {}
+{}さんがチーム{}への招待を辞退しました
+
+{} declined your invitation to {}
+{}さんが{}への招待を辞退しました
+
+{} gave you a task
+{}さんがあなたにタスクを割り当てました
+
+{} invites you to the team {}
+{}さんからチーム{}への招待
+
+{} invites you to {}
+{}さんから{}への招待
+
+{} joined the team {}
+{}さんがチーム{}に参加しました
+
+{} joined {}
+{}さんが{}に参加しました
+
+{} left {}
+{}さんが{}から退出しました
+
+{} removed you from the team {}
+{}さんがあなたをチーム{}から外しました
+
+{} removed {} from {}
+{}さんが{}さんを{}から外しました
+
+{} reopened {}
+{}さんが{}を未完了に戻しました
+
+{} to {}
+{}から{}
+
+{}, at most {}
+{}、最長{}
+
+{}, going down
+{}、下降中
+
+{}, going up
+{}、上昇中
+
+“{}” can't stand there.
+「{}」はそこには置けません。
+
+“{}” means nothing in a filter.
+「{}」はフィルターでは意味を持ちません。
+
+Filter
+フィルター
+
+Table
+表
+
+Any
+すべて
+
+from {}
+{}から
+
+You
+あなた
+
+Clear Status
+ステータスを消去
+
+Don't count these days for my goals
+この期間を目標に数えない
+
+For 30 minutes
+30分間
+
+For an hour
+1時間
+
+In a meeting, on leave
+会議中、休暇中
+
+Pause notifications about what others do
+ほかの人の操作の通知を止める
+
+People you share projects with see it.
+プロジェクトを共有している人に表示されます。
+
+Sign:
+マーク:
+
+Until I change it
+変更するまで
+
+{} until {}
+{}（{}まで）
+
+Status
+ステータス
+
+all day
+終日
+
+Now
+現在
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+読み取り専用です。この表示はTodoistに送られません。Tickboxを閉じるまで有効です。
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+other: {n}件の変更がTodoistに届いていません。今サインアウトすると失われます。
+
+{n} too many
+other: {n}件超過
+
+{n} characters left
+other: 残り{n}文字
+
+Its {n} tasks go too.
+other: {n}件のタスクも削除されます。
+
+{n} tasks
+other: {n}件のタスク
+
+{n} comments
+other: {n}件のコメント
+
+{n} characters too many
+other: {n}文字超過
+
+{n} reminders while you were away
+other: 不在中のリマインダー{n}件
+
+So do the {n} projects under it.
+other: 下にある{n}件のプロジェクトも削除されます。
+
+It is taken off its {n} tasks.
+other: {n}件のタスクから外されます。
+
+Todoist no longer accepts the token. {n} changes are waiting.
+other: Todoistがトークンを受け付けなくなりました。{n}件の変更が待機中です。
+
+Todoist refused {n} changes.
+other: Todoistが{n}件の変更を拒否しました。
+
+Can't reach Todoist. Trying again in {n} minutes.
+other: Todoistに接続できません。{n}分後に再試行します。
+
+Offline. {n} changes go to Todoist when you're back.
+other: オフラインです。接続が戻ると{n}件の変更をTodoistに送信します。
+
+Its {n} subtasks go too.
+other: {n}件のサブタスクも削除されます。
+
+{n} weeks before
+other: {n}週間前
+
+{n} days before
+other: {n}日前
+
+{n} hours before
+other: {n}時間前
+
+{n} minutes before
+other: {n}分前
+
+{n} to do
+other: 残り{n}件
+
+{n} days
+other: {n}日
+
+{n} bytes
+other: {n}バイト
+
+Take the label “{}” off its {n} tasks?
+other: {n}件のタスクからラベル「{}」を外しますか？
+
+Your plan has room for {n} people in a project.
+other: ご利用のプランでは、1つのプロジェクトに{n}人まで参加できます。
+
+Your plan shows {n} days.
+other: ご利用のプランで見られるのは{n}日分です。
+
+{n} days in a row
+other: {n}日連続
+
+{n} sections
+other: セクション{n}件
+
+{n} tasks completed
+other: {n}件のタスクを完了
+
+{n} unread
+other: 未読{n}件
+
+{n} weeks in a row
+other: {n}週連続

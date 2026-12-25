@@ -1,0 +1,528 @@
+# The windows, and what each does
+
+[DESIGN.md](DESIGN.md) has the inside. The pictures are of the app on a test
+desktop, with invented tasks. `tools/pictures` makes them.
+
+## 1. What was decided
+
+These hold for every window.
+
+1. **The name** is Tickbox, in full "Tickbox for Todoist". The description
+   says the app is not created by, affiliated with, or supported by Todoist.
+   A web search found no to-do app or Todoist client with the name. It is
+   not a trademark search.
+2. **Rows** have a second line when the task has something to say.
+3. **A task opens as a card over the dimmed list**, inside the window, as in
+   Todoist. A single click opens it.
+4. **Dates have Todoist's four colours**: overdue red, today green, tomorrow
+   brown, the next seven days purple. The hues are Olo's own, which stay
+   readable on both grounds. The red is close to Todoist's red for priority
+   1. The place tells them apart: a ring at the left, a word under the title.
+5. **Settings are in a window called Account**, opened from the first menu.
+6. **Todoist's single-letter keys work** while nothing is being typed.
+7. **Reminders and the background sync run from sign-in to sign-out**, also
+   when no window is open. A check box in Account turns them off.
+8. **The app syncs** one second after an edit. With a window in front: when it
+   opens or comes to the front, every 60 seconds, and on Sync Now. In the
+   background: every 3 minutes, on waking and when the network returns.
+9. **Quick Add has its own entry in the Applications menu**, so the palette
+   finds it.
+10. **Deleting asks first**, every time.
+
+## 2. The main window
+
+![The list](pictures/list.png)
+
+Two parts: the sidebar and the place that is chosen. A task opens as a card
+over both. The size the window opens at is 900 × 560 points.
+
+| Part | Points |
+| --- | --- |
+| Sidebar | 192 wide, from 140 to 320 by dragging its edge |
+| Header | 46 high |
+| Row with one line | 32 high |
+| Row with two lines | 44 high, the lines 17 apart |
+| Section heading | 30 high at the top, 40 further down |
+| Completion circle | 18 across, at 16 from the edge |
+| Title | at 44 from the edge, 24 more for each level of subtasks |
+| Task card | 696 × 440 at most, 24 from the window's edges at least |
+| Its fields | 252 wide |
+| Smallest window | 346 × 220 |
+
+Insets, gaps and buttons are `metrics::WINDOW_INSET`, `STACK`, `SPACING` and
+`CONTROL_HEIGHT`. Titles are `PLAIN_SIZE`, the second line `DETAIL_SIZE`, the
+place's name `LEAD_SIZE` and 4 more, as in To-Do.
+
+### Sidebar
+
+Inbox, Today, Upcoming, Filters & Labels, Completed. Then Favourites, then
+Projects, then each team with its folders. Todoist's word for it is
+workspace in its API and team in its apps, and Tickbox says team. The order
+never changes, and a heading with nothing under it is left out.
+
+- Counts are open tasks, as in Todoist, and a place with none shows no
+  figure. Today's count includes overdue tasks.
+- A project's mark is a dot in its own colour, painted by the app because the
+  kit's dots have 10 colours and Todoist has 20. A colour too close to the
+  background is moved until it can be seen. Its Todoist icon takes the dot's
+  place if it has one.
+- Projects under a project are indented and can be folded. Dragging reorders
+  and nests them. Dropping a task on a project moves it there, and on Today
+  gives it today's date.
+- A right click offers New Task Here, Edit…, Add to Favourites, New Section…,
+  Share…, Copy Link, Duplicate, Archive and Delete….
+- Notifications stands under Completed for an account that shares
+  projects. Its count is in the look's `unread` colour.
+- Unsent Changes and No Longer in Todoist appear under Completed only while
+  they hold something.
+
+### Header
+
+The place's mark, its name and a quiet line: "9 to do", and in Today "5 to
+do, 2 overdue". At the right is Display…. It reads "Display… (2)" when two
+settings differ from the default. A shared project also has Share….
+
+### Rows
+
+The circle is Todoist's: a ring and a pale fill in the priority's colour. No
+priority is a thinner grey ring, so the difference also shows without colour.
+A task that can't be completed has no circle and its title stays in line.
+
+What has a colour of its own is filled: a project is a dot, a label a tag, a
+priority a flag and a filter a funnel. The other facts of a task are signs
+drawn in lines, so no two facts share a sign.
+
+The second line, in this order, leaving out what the task lacks:
+
+1. Refused, in red with the look's error mark: "Todoist refused the last
+   change".
+2. Date, in its colour, with a calendar before it, or two arrows in a circle
+   when it repeats. On the row with the focus it has the selection's ink.
+3. Deadline, with a target. Red when it has passed.
+4. Subtasks done, "1/3", with a branch.
+5. Comments, a figure with a speech bubble.
+6. Reminder, a bell, when it is not the automatic one.
+7. Labels, each a tag in its colour and its name.
+8. The start of the description, if there is room.
+
+At the right of the title: the assignee's first letter in a circle or their
+picture, and the waiting mark. In Today, filters and labels the project
+stands there. Its dot comes after its name, so the dots line up. A light line
+parts one task from the next.
+
+**The waiting mark** is an arrow up. It appears when the app is offline or
+the last try failed. An edit that is just on its way shows nothing.
+
+A row under the pointer changes its background, and a circle under the pointer
+shows the check mark that a click would give it. A row's commands are in the
+Item menu and under a right click, in the same order.
+
+**What a row does**
+
+| Action | Result |
+| --- | --- |
+| Click, Return | Opens the task's card |
+| Click the circle, Space, `E` | Completes it. A repeating one moves to its next date |
+| F2, ⌘E | Changes the title in the row |
+| ⇧Return | Opens the task in its own window |
+| ⌘ click, ⇧ click, `X` | Chooses several |
+| ↑ ↓, `K` `J` | Moves the focus through the rows and opens nothing. The keys and menus act on the row with the focus |
+| ← → | Folds and unfolds subtasks |
+| Drag | Reorders. Sideways makes it a subtask, or stops it being one |
+| ⌃] ⌃[ | The same with keys |
+| Delete, ⌘⌫ | Asks, then deletes |
+| Right click | The Item menu |
+
+A completed row stays struck through for two seconds and then leaves, unless
+Display shows completed tasks. The rows below close up when it goes.
+
+Reordering works where the order is manual. Elsewhere the drag shows no
+place to drop, and a tip says "Sorted by priority. Choose Manual in Display
+to reorder."
+
+**The last row of each section** is New Task. A click or ⌘N opens a line
+there that reads like Quick Add. Return adds the task and stays for the next
+one. Several pasted lines ask once: "Add 6 tasks?", with Add 6 Tasks and Add
+as One.
+
+### Several tasks chosen
+
+A bar at the foot of the list says "4 tasks" and has Date, Move To, Labels,
+Priority, Complete, More and a cross that lets go of them. More has Deadline,
+Assign To, Duplicate, Copy and Delete…. Each works on all of them as one step
+for Undo. While tasks are chosen, a plain click still opens one, and the
+choice stays.
+
+### The task card
+
+![A task over the list](pictures/task.png)
+
+The top line has the project and section, which a click goes to, then the
+task before and after, a menu with the Item commands, and a cross. At the left
+are the circle and title, description, subtasks and comments, with the comment
+field at the foot. At the right are the fields. Their names are 82 wide, and a
+click on a value opens its menu or panel. A value has its sign before it, and
+the words of all values begin in one column. An empty field shows a plus, and
+"Add…" under the pointer or with the focus.
+
+- The sidebar and the list are dimmed and take no clicks. The menu bar stays
+  as it is, and its Item commands act on the open task.
+- Escape, the cross or a click beside the card closes it. What was changed is
+  saved already. A comment that wasn't sent is kept with the task and is
+  there when it opens again.
+- ⌘↑ and ⌘↓ go to the task before and after.
+- When the task is completed or deleted, the card closes.
+- The left part scrolls. The top line, the fields and the comment field stay.
+
+| Field | Opens |
+| --- | --- |
+| Date | The date panel (section 4) |
+| Deadline | The same panel with days only |
+| Duration | A menu: 15, 30 and 45 minutes, 1 and 2 hours, Other… (shown with a date and time) |
+| Priority | A menu of four, the first three with their colours |
+| Project | A list of projects and sections, with a search field |
+| Labels | A list with check marks and a search field. A name that doesn't exist offers "New Label “garden”" |
+| Assignee | The project's people |
+| Reminders | The reminder panel |
+| Location | A place field, with "Arriving" and "Leaving" |
+
+Title and description show Markdown, and a click edits the text itself. Links
+open in the browser. The title says how many characters are left from 450
+upwards, because Todoist stops at 500.
+
+Subtasks show the first level with circles and a New Subtask line. Clicking
+one goes to it, and its parent's name stands above its title as the way back.
+
+Comments show the person's letter or picture, name, time and text. Files are
+rows with an icon, name and size. A click opens the file in Olo's viewer or
+the app for its type, after a download that shows its progress. The field at
+the foot takes a file from a paper clip, by dropping it or by pasting it.
+⌘Return sends. A comment can get a reaction, and "Notify…"
+chooses who hears of it.
+
+In a window under 744 points wide the card fills it below the menu bar. Under
+532 the fields move under the description, in one column that scrolls.
+
+### A task's own window
+
+⇧Return or Open in New Window gives the card a window, which leaves the list
+free. It opens at 680 × 480 and lays itself out as the card does.
+
+## 3. The places
+
+| Place | What it shows | Empty |
+| --- | --- | --- |
+| Inbox | Tasks without a project, with sections if it has them | "Nothing in the Inbox. Press ⌘N to add a task." |
+| Today | Overdue, with Reschedule at its right, then today | "Nothing left for today." |
+| Upcoming | A strip with the week, then a heading for each day with its tasks. ‹ › and Today above | "Nothing planned. Give a task a date and it shows here." |
+| A project | Tasks under their sections | "No tasks in Kitchen. Press ⌘N to add one." |
+| Filters & Labels | Two lists to open, edit, reorder and make favourite. Shared labels have a list of their own | "No labels. New Label… makes one." |
+| A label, a filter | Its tasks, in Todoist's order for it | "No tasks match “p1 & overdue”." |
+| Completed | A heading for each day, newest first. Older ones load on scrolling | "Nothing completed yet." |
+| Search | Results for what is typed, under Tasks, Projects, Labels, Filters and Comments | "Nothing found for “tile”." with Search Completed Tasks |
+| Assigned to Me | Tasks from shared projects | "Nothing is assigned to you." |
+| Activity | What happened, a heading for each day, with menus for project, person and kind | "Nothing in this period." |
+| Notifications | Unread first. Invitations have Accept and Decline | "No notifications." |
+| Archived Projects | Names with Unarchive | "No archived projects." |
+| Unsent Changes | Each change with its task, what it was, and Retry or Discard Change | Not shown when empty |
+| No Longer in Todoist | Tasks the server doesn't have any more, with Copy as Text and Remove | Not shown when empty |
+
+In Today, dragging a task to the foot of the list shows "Tomorrow" there and
+moves it to tomorrow.
+
+Reschedule moves everything overdue to one date. A repeating task keeps its
+repeat (Postpone).
+
+### Board
+
+![The board](pictures/board.png)
+
+A column for each section, 236 wide and 12 apart, or for each value it is
+grouped by. Cards have the row's circle, up to three lines of title, and what
+the second line of a row has on up to two lines, with `CARD_RADIUS` corners.
+Cards drag between and within columns. A column's right click has the
+section's commands. An empty column keeps its New Task line. The last column
+is New Section.
+
+### Calendar
+
+![Upcoming as a week](pictures/week.png)
+
+A week, three days or one day by the hour, or a month. An hour is 48 high. All
+day is above the hours and holds up to four rows, then "3 more". When a name
+doesn't fit its day and there are at most three rows, those rows have two
+lines. It opens an hour before the present time.
+
+Where seven days don't fit, the week shows three, and in a narrower window
+one. A month keeps its seven columns and scrolls.
+
+- A task is a block tinted in its priority's colour, or its label's or
+  project's if Display says so. It has its own circle.
+- Two at the same hour stand side by side. Under 60 points wide the circle
+  makes room and the block's edge has the colour.
+- A task without a duration is drawn as 30 minutes.
+- Dragging moves it in steps of 15 minutes, dragging its foot sets the
+  duration, and dragging over empty hours makes a new task there. Escape
+  stops a drag.
+- Today's column is tinted and a line marks the time. The line moves each
+  minute only while the calendar is in view.
+- A deadline is an all-day block with the target.
+- Plan opens a list at the right with overdue and undated tasks, to drag
+  into the week.
+
+### Table
+
+![The table](pictures/table.png)
+
+The kit's column list: Task, Date, Deadline, Priority, Labels, Assignee,
+Project. Columns can be moved, resized and hidden, and a click on a title
+sorts. The Task column keeps the circles and the indents. A click on a cell
+opens that field's menu.
+
+## 4. Panels and small windows
+
+### Display…
+
+| Row | Choices |
+| --- | --- |
+| Layout | List, Board, Calendar, Table |
+| Completed Tasks | A check box |
+| Group by | None, Date, Added, Deadline, Priority, Label, Assignee, Project |
+| Sort by | Manual, Smart, Name, Date, Added, Deadline, Priority, Assignee, Project, and the direction |
+| Show only | A menu each for Date, Deadline, Priority, Label and Assignee |
+| Calendar | Days, future occurrences, colour by |
+
+At the foot: Reset, and in a shared project Save for Everyone. The settings
+are Todoist's own, so they follow the person to the phone.
+
+While Read-Only is on, everything but Save for Everyone still works. The view
+is this program's alone, and a line says so: "Read-only. Todoist doesn't get
+this view. It lasts until you close Tickbox."
+
+### The date panel
+
+A field that reads "fri 9:00" and "every 2 weeks", with a line below it that
+says what it understood: "Friday 1 January, 09:00". Under it Today, Tomorrow,
+This Weekend, Next Week and No Date, each with its weekday, then a month with
+a dot on days that hold tasks. At the foot Time, Duration and Repeat.
+
+- What it can't read: "“frday” isn't a date I know." and Return does nothing.
+- In a language the app doesn't read: "Todoist will read this when it syncs."
+- Repeat offers Every Day, Every Weekday, Every Week on Friday, Every Month on
+  the 1st, Every Year and Custom….
+- Custom… opens a form: every 2 weeks, on these days, from the date or from
+  the day it was completed, and an end.
+- A time is floating. "In This Time Zone" makes it fixed.
+
+### Reminders
+
+A row for each, with a cross. A new one is "Before the Task" (at the time, 10,
+30 or 45 minutes, 1, 2 or 3 hours, 1 day, 1 week) or "Date and Time", with the
+same field as the date panel.
+
+### Quick Add
+
+![Quick Add](pictures/quick-add.png)
+
+A window of 460 points with one line. Words it understood are marked in the
+line. Under it stand the fields they set: Date, Project, Priority and Labels
+from the start, so the window stays as it is while a line is typed. Deadline,
+Duration, Assignee and Reminders come when they are named. A click on a field
+changes it, and a click on a marked word makes it ordinary text again.
+
+`#`, `/`, `@`, `+` and `!` open a list of names under the word. Tab or Return
+takes one. Return adds the task. ⌘Return adds it and opens it. Escape closes,
+and asks only when more than the title was typed.
+
+After adding, the window closes. If the main window is open and shows the
+place the task went to, the list chooses it.
+
+### Forms
+
+Each is a dialog that fits its content, with Cancel and a verb as its button.
+
+| Form | Fields |
+| --- | --- |
+| Project | Name, Description, Colour (20 swatches with names), Icon, Parent, Layout, Favourite, Workspace and Folder |
+| Section | Name, Description |
+| Label | Name, Colour, Favourite |
+| Filter | Name, Query, Colour, Favourite. The first five results show under the query as it is typed, or the place where it stops making sense |
+| Workspace folder | Name |
+
+### Share…
+
+An e-mail field with Invite and a role. Below, each person with a role menu
+and Remove…, and "Invited" for those who haven't answered. Leave Project… is
+at the foot, except for the person who made a project of their own. The copy
+says who sends the message: "Todoist sends the invitation by e-mail."
+
+### Productivity
+
+Today's and this week's goal as bars, the current and longest streak, karma
+and its trend, and completed tasks for the last seven days and four weeks as
+bars in one colour. Goals, days off and vacation are set here.
+
+### Templates
+
+A list with a search field, and what the chosen one holds. New Project from
+Template, Add to This Project, and for your own ones Delete…. Save as
+Template… and Export as CSV… are in the project's menu.
+
+### Account…
+
+- Name, e-mail address and plan. Manage in Todoist opens the browser.
+- Read-Only: "Nothing you change here is sent to Todoist."
+- Keep reminders and sync running when no window is open.
+- Notifications for: reminders, comments, assignments, completed tasks,
+  invitations.
+- The last sync and its result, with Sync Now.
+- Sign Out….
+
+Todoist's own settings that change what the app does are here too: the home
+page, the first day of the week, what "next week" and "weekend" mean, the
+automatic reminder, and whether completing a parent resets its subtasks.
+Language, clock and look are Olo's.
+
+### Sign-in
+
+"Sign In to Todoist", one password field for the token, and three lines:
+
+> Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+> It is kept in this computer's login keyring.
+> This app is not created by, affiliated with, or supported by Todoist.
+
+Open Todoist's Settings opens that page in the browser. Sign In checks the
+token before it stores it.
+
+| Answer | Copy |
+| --- | --- |
+| Checking | "Asking Todoist…" with Stop |
+| Refused | "Todoist doesn't know this token. Copy it again from its settings." |
+| No network | "Can't reach Todoist. Check the network and try again." |
+| Keyring locked | "The login keyring is locked. Unlock it to store the token." |
+
+Then the first sync shows its progress in the main window: "Getting your
+tasks…". The sidebar fills when it is done.
+
+## 5. When something is wrong
+
+One line at the foot of the main window says it, 30 high. It is there only
+while it applies. In a window under 300 high it takes the place of "9 to do"
+in the header.
+
+| State | Line |
+| --- | --- |
+| Offline, nothing waiting | "Offline. Last synced at 14:05." |
+| Offline, edits waiting | "Offline. 2 changes go to Todoist when you're back." |
+| Todoist can't be reached | "Can't reach Todoist. Trying again in 1 minute." with Try Now |
+| Edits refused | "Todoist refused 1 change." with Show |
+| Token no longer accepted | "Todoist no longer accepts the token. 2 changes are waiting." with Sign In… |
+| Read-only | "Read-only. Changes are off." |
+| Too many requests | "Todoist asked to wait until 14:20." |
+| Service not running | "Reminders aren't running." with Start |
+| Disk full | An alert: "Couldn't save the change. The disk is full." The row keeps its old value |
+
+Of the lines above, only the one about a refused change is red. The others are
+in the ordinary quiet ink.
+
+A refused change shows in the row, and in the card with Todoist's reason
+and two buttons: Retry and Discard Change. The reason is Todoist's own text,
+in English.
+
+While something loads that isn't on this computer (completed tasks, activity,
+a file), the place says what it is getting, with Stop. If it takes under half
+a second, nothing is said.
+
+## 6. What the plan doesn't include
+
+The app reads the limits Todoist sends for the account. A command the plan
+lacks is dimmed, and its tip names the plan. Values that are already there
+stay readable. The app never shows an offer.
+
+| Limit | Copy |
+| --- | --- |
+| Projects | "Your plan has 5 projects. Archive one, or change the plan in Todoist." |
+| Filters | "Your plan has 3 filters." |
+| Deadlines, durations, reminders of your own | Field dimmed: "Not in your plan" |
+| Calendar, table | Dimmed in Display: "Not in your plan" |
+| Activity older than 7 days | A last row: "Your plan shows 7 days." |
+| File size | Before it is sent: "plan.pdf is 12 MB. Your plan allows 5 MB." |
+| 300 tasks in a project | "Kitchen has 300 open tasks, the most Todoist allows." |
+| 20 sections | "Kitchen has 20 sections, the most Todoist allows." |
+| A project over the limit | Its name with a lock, its tasks readable, everything else dimmed |
+| Title, description, comment too long | The count turns to "12 too many" and Return waits |
+
+## 7. Notifications
+
+| Kind | Title and text | Buttons |
+| --- | --- | --- |
+| Reminder | The task's title. "Today 17:30, Kitchen" | Complete, Snooze, Show |
+| Several missed | "4 reminders while you were away" and the first titles | Show |
+| Comment | "Mona commented on Choose the worktop" and the text | Show |
+| Assignment | "Mona gave you a task" and its title | Show |
+| Invitation | "Mona invites you to Kitchen" | Accept, Decline |
+
+Snooze offers 10 minutes, 1 hour and Tomorrow Morning. Reminders by place
+ring only on phones, and the location field says so.
+
+## 8. Menus
+
+Olo names the first menu after what the app holds, so it is Tasks. Items with
+no key show none.
+
+- **Tasks**: About, Keyboard Shortcuts…, Single Keys… (`?`), New Task ⌘N,
+  Quick Add… (`Q`), New Project… ⇧⌘N, New Section…, New Label…, New Filter…,
+  Import from CSV…, Sync Now ⌘R, Account…, Print… ⌘P, Close ⌘W,
+  Quit ⌘Q
+- **Edit**: Undo ⌘Z, Redo ⇧⌘Z (both name the step), Cut, Copy, Paste, Select
+  All, Delete… ⌘⌫, Find… ⌘F, Find Again, Find Previous
+- **Item**: Complete ⌘K, Complete for Good, Date ▸ (Today ⌘T, Tomorrow, Next
+  Week, Postpone, No Date, Other…), Deadline…, Priority ▸, Labels…, Move To…,
+  Reminders…, Assign To ▸, New Subtask, New Task Above, New Task Below,
+  Duplicate, Copy Link ⇧⌘C, Copy as Text, Open in New Window, Open in
+  Todoist, Activity
+- **Go**: Back ⌘[, Forward ⌘], Inbox ⌘1, Today ⌘2, Upcoming ⌘3, Filters &
+  Labels ⌘4, Completed ⌘5, Go To… ⌘O, Archived Projects, Productivity,
+  Activity, Notifications
+- **View**: As List ⌘L, As Board ⌘B, As Calendar, As Table, Display…,
+  Show Completed, Fold All, Edit Project…, Share…, Show Sidebar ⌘S
+
+There is no Zoom in View, because the window's tab has it.
+
+Go To… is a field that finds a project, section, label or filter by its name.
+
+Todoist's single letters: `Q` Quick Add, `A` new task, `/` search, `E`
+complete, `X` choose, `T` date, `⇧T` no date, `D` deadline, `Y` or `1` to `4`
+priority, `L` labels, `V` move, `C` comment, `S` new section, `M` sidebar,
+`⇧R` assign, `⇧V` next layout, `?` the list of these keys, and `G` followed by `I`,
+`T`, `U`, `V`, `A` (activity), `N` (notifications) or `P` (Go To). Todoist gives
+`D`, `P`, `N` and `R` to sorting as well. Here they don't sort.
+
+## 9. Narrow and tiled windows
+
+![A narrow window](pictures/narrow.png)
+
+| Width | What shows |
+| --- | --- |
+| 744 and more | Sidebar and list, and a task as a card over them |
+| 532 to 744 | Sidebar and list. A task fills the window |
+| Under 532 | The sidebar or the list. The place's name in the header opens the sidebar |
+
+Olo's smallest tile is 417 × 257 with its tab and border. There the header,
+a heading and two or three rows fit. The board shows one column and part of
+the next. The calendar shows three days or one, by the room it has.
+
+Long names are cut with "…" and the whole name is in a tip. The date and the
+marks are never cut. Labels go first, then the description.
+
+## 10. Light, dark and scale
+
+![Dark](pictures/task-dark.png)
+
+Backgrounds, text, lines and selection are palette roles. Todoist's four
+priority colours and 20 project colours go through `olo_theme::readable`
+against the ground they stand on, so Todoist's yellow can be seen on white
+and its charcoal on black.
+
+Every mark is drawn on whole device pixels: rings are 2 points for a priority
+and 1.5 for none, rounded to whole pixels at each scale.

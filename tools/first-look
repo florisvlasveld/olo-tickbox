@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Reads a real Todoist account once and says how it differs from what
+# Tickbox expects. It changes nothing in Todoist and keeps nothing here.
+#
+#   tools/first-look
+#   tools/first-look --listen
+#   tools/first-look [--listen] --signed-in
+#
+# --listen connects once to the address Todoist gives the account for push,
+# for two minutes, and says how the messages are built. It sends nothing.
+#
+# --signed-in takes the token that Tickbox keeps in the login keyring. An agent
+# may use it only when the account's owner allows it, each time.
+#
+# Without it, run this in Terminal. It asks for the API token (Todoist shows
+# it under Settings > Integrations > Developer) and doesn't show what you
+# paste. The token goes straight into the program and is written nowhere.
+#
+# What it prints is also in work/first-look.txt (work/first-look-push.txt with
+# --listen): counts, names of fields and what Todoist answered.
+# engine/examples/first_look.rs has the rest.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+TREE=${OLO_TREE:-$(ls -d "$REPO"/work/olo-v* | sort -V | tail -1)}
+BIN=$TREE/target/debug/examples/first_look
+[ -x "$BIN" ] || { echo "first-look: build it first: cargo build -p tickbox-core --example first_look, in $TREE" >&2; exit 2; }
+if [ -t 0 ] && [[ " $* " != *" --signed-in "* ]]; then
+    old=$(stty -g)
+    trap 'stty "$old"' EXIT
+    stty -echo
+    printf 'API token: ' >&2
+fi
+out=first-look.txt
+[[ " $* " == *" --listen "* ]] && out=first-look-push.txt
+"$BIN" "$@" | tee "$REPO/work/$out"

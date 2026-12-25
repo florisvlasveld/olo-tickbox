@@ -1,0 +1,1191 @@
+#!/usr/bin/python3
+"""Tests of the whole program: tickbox itself, on headless Olo desktops,
+against the stand-in Todoist. Each test is a fault a person would meet.
+
+  tools/app-test [--jobs N] [--list] [NAME...]
+
+Run tools/build TAG first, and build Olo's own programs for the desktop in
+the same checkout: cargo build -p app_server -p olo-bus -p olo-session
+-p olo-notifications. Each test has a desktop, a home, a bus and a
+stand-in of its own (see tools/desk), so several run at once.
+
+A wait looks for what should have happened and gives up after its
+deadline. How long something took is never a result.
+"""
+import base64, concurrent.futures, contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, signal, socket, sqlite3, subprocess, sys, time, traceback, urllib.request
+from datetime import datetime, timedelta
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+loader = importlib.machinery.SourceFileLoader("desk", str(HERE / "tools/desk"))
+desk = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk", loader))
+loader.exec_module(desk)
+TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/standin/mod.rs").read_text())[1]
+ENTER, ESC, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 108, 103, 29, 125, 42, 44, 45, 31, 21
+
+
+class Gone(Exception):
+    pass
+
+
+class T:
+    """A desktop with the app, and what a test asks of it."""
+
+    def __init__(self, name, *start, now=None, size="2560x1600"):
+        self.name, self.d, self.now = "t-" + name, desk.Desk("t-" + name), now
+        r = subprocess.run([HERE / "tools/desk", "start", self.name, size, "--light", "--scale", "2", *start], env={**os.environ, **({"TICKBOX_NOW": now} if now else {})}, capture_output=True, text=True, timeout=90)
+        assert r.returncode == 0, r.stdout + r.stderr
+        self.procs = []
+
+    # What it starts.
+
+    def env(self):
+        e = self.d.env()
+        if self.now:
+            e["TICKBOX_NOW"] = self.now
+        return e
+
+    def start(self, *args, now=None, exe=None, cut_off=False):
+        """`cut_off`: in a network of its own, which leads nowhere."""
+        if now:
+            self.now = now
+        log = open(self.d.dir / "tickbox.log", "a")
+        alone = ["unshare", "--user", "--map-current-user", "--net"] if cut_off else []
+        p = subprocess.Popen([*alone, exe or desk.BIN / "tickbox", *args], env=self.env(), stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+        self.procs.append(p)
+        return p
+
+    def app(self, exe=None, cut_off=False):
+        p = self.start(exe=exe, cut_off=cut_off)
+        self.wait("the window", lambda: self.d.window() and self.node("ListItem", "Today"))
+        return p
+
+    def cli(self, *args, ok=True):
+        r = subprocess.run([desk.BIN / "tickbox", *args], env=self.env(), capture_output=True, text=True, timeout=60)
+        assert (r.returncode == 0) == ok, f"{args}: {r.returncode} {r.stdout}{r.stderr}"
+        assert TOKEN not in r.stdout + r.stderr
+        return r.stdout + r.stderr
+
+    def ts(self, *args):
+        r = desk.ts(args[0], self.name, *args[1:], capture_output=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return r.stdout
+
+    # What it sees.
+
+    def wait(self, what, read, seconds=20):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            with contextlib.suppress(OSError, StopIteration, ValueError):
+                if found := read():
+                    return found
+            time.sleep(0.05)
+        raise AssertionError(f"{what} didn't come")
+
+    def nodes(self, title=""):
+        w = self.d.window(title)
+        if not w:
+            return []
+        return [n for t in self.d.ask(w["pid"], {"tree": True}) if t["title"] == w["title"] for n in t["nodes"]]
+
+    def node(self, role, name, title=""):
+        return next((n for n in self.nodes(title) if n["role"] == role and name in (n.get("name") or "")), None)
+
+    def text(self, title=""):
+        return "\n".join(f"{n.get('name') or ''} {n.get('value') or ''}" for n in self.nodes(title))
+
+    def sees(self, *words, title=""):
+        for said in words:
+            self.wait(f"“{said}”", lambda: said in self.text(title))
+
+    def misses(self, said, title=""):
+        self.wait(f"an end to “{said}”", lambda: said not in self.text(title))
+
+    def still(self, what, read):
+        """What `read` finds, once two looks in a row find it in one place."""
+        last = [None]
+        def look():
+            n = read()
+            same, last[0] = n and last[0] and (n["x"], n["y"]) == (last[0]["x"], last[0]["y"]), n
+            time.sleep(0.1)
+            return n if same else None
+        return self.wait(what, look)
+
+    # What a person does.
+
+    def do(self, command, title="", ok=True):
+        w = self.wait("the window", lambda: self.d.window(title))
+        r = self.d.ask(w["pid"], {"invoke_in": {"surface": w["surface"], "command": command}})
+        assert r.get("ok") or not ok, f"{command}: {r}"
+        return r
+
+    def drawn(self, w):
+        """A window answers before its first picture is on the screen (a
+        second before, on a busy computer), and a click then goes past it."""
+        self.wait("the window's picture", lambda: self.d.ask(w["pid"], {"window_picture": w["surface"]}).get("ready"))
+
+    def click(self, n, title=""):
+        w = self.d.window(title)
+        self.drawn(w)
+        self.ts("ipc", json.dumps({"type": "activate", "id": w["id"]}))
+        self.wait("the window in front", lambda: self.d.window(title)["focused"])
+        f = json.loads(self.ts("ipc", json.dumps({"type": "list_windows"})))
+        c = next(v for v in f["windows"] if v["id"] == w["id"])["content"]
+        self.ts("click", c["x"] + n["x"] + n["width"] / 2, c["y"] + n["y"] + n["height"] / 2)
+
+    def drag(self, a, b, title=""):
+        """From the middle of the node `a` to the place `b` in the window."""
+        w = self.d.window(title)
+        self.drawn(w)
+        c = next(v for v in json.loads(self.ts("ipc", json.dumps({"type": "list_windows"})))["windows"] if v["id"] == w["id"])["content"]
+        self.ts("drag", c["x"] + a["x"] + min(a["width"] / 2, 80), c["y"] + a["y"] + a["height"] / 2, c["x"] + b[0], c["y"] + b[1])
+
+    def press(self, role, name, title=""):
+        self.click(self.wait(f"{role} {name}", lambda: self.node(role, name, title)), title)
+
+    def type(self, text):
+        self.ts("type", text)
+
+    def key(self, *codes):
+        self.ts("key", *codes)
+
+    def add(self, text):
+        """Types a task in the list and leaves the line."""
+        self.do("new")
+        self.wait("the line to type in", lambda: any(n["role"] in ("TextBox", "TextField", "TextInput", "Edit") for n in self.nodes()))
+        self.type(text)
+        self.key(ENTER)
+        self.key(ESC)
+
+    # What Todoist has.
+
+    def tell(self, **what):
+        url = f"http://127.0.0.1:{(self.d.dir / 'standin.port').read_text()}/standin"
+        return json.load(urllib.request.urlopen(url, json.dumps(what).encode(), timeout=10))
+
+    def tasks(self, title=None):
+        return [t for t in self.tell(all="items") if not t["is_deleted"] and title in (None, t["content"])]
+
+    def commands(self):
+        return [c for a in self.tell(asked=True) for c in a["commands"]]
+
+    def running(self):
+        """Every tickbox on this desktop: the app and its service."""
+        home, found = str(self.d.dir).encode() + b"/", []
+        for p in Path("/proc").glob("[0-9]*"):
+            with contextlib.suppress(OSError):
+                if (p / "exe").resolve().name == "tickbox" and home in (p / "environ").read_bytes():
+                    found.append(p)
+        return found
+
+    def data(self):
+        return Path(self.env()["XDG_DATA_HOME"]) / "tickbox"
+
+    def copy(self):
+        return next(self.data().glob("*/*.db"), None) or next(self.data().glob("*/*.sqlite*"))
+
+    def notifications(self):
+        """Starts Olo's notification server here."""
+        bus = self.d.own()["DBUS_SESSION_BUS_ADDRESS"]
+        self.ts("run", desk.BIN / "olo-notifications", "--bus", bus)
+        self.wait("the notification server", lambda: self.noted() is not None)
+
+    def noted(self):
+        bus = self.d.own()["DBUS_SESSION_BUS_ADDRESS"]
+        r = subprocess.run([desk.BIN / "olo-notifications", "--bus", bus, "--list", "--json"], env=self.env(), capture_output=True, text=True, timeout=20)
+        with contextlib.suppress(ValueError):
+            return json.loads(r.stdout)
+        return None
+
+    def rang(self, title):
+        return json.dumps(self.noted() or {}, ensure_ascii=False).count(json.dumps(title, ensure_ascii=False))
+
+    def answer(self, word):
+        """Presses a button of the notification that shows. (By its name:
+        a card may be sliding in or out under a pointer.)"""
+        def find():
+            for n in self.noted()["notifications"]:
+                for key, said in n["actions"]:
+                    if n["shown"] and said == word:
+                        return n["id"], key
+        id, key = self.wait(f"the button {word}", find)
+        bus = self.d.own()["DBUS_SESSION_BUS_ADDRESS"]
+        subprocess.run([desk.BIN / "olo-notifications", "--bus", bus, "--invoke", str(id), key], env=self.env(), capture_output=True, timeout=20, check=True)
+
+    def end(self):
+        for p in self.procs:
+            with contextlib.suppress(ProcessLookupError):
+                p.kill()
+            p.wait(10)
+        subprocess.run([HERE / "tools/desk", "stop", self.name], capture_output=True, timeout=60)
+
+
+TESTS = {}
+
+
+def test(f):
+    TESTS[f.__name__.replace("_", "-")] = f
+    return f
+
+
+@test
+def a_task_survives_a_crash():
+    """Killed after the edit shows and before Todoist answered: Todoist
+    gets it once after the next start."""
+    t = yield T("crash")
+    p = t.app()
+    t.do("show:#Kitchen")
+    t.tell(fault=["hang"])
+    t.add("Fit the lamp")
+    t.sees("Fit the lamp")
+    p.send_signal(signal.SIGKILL)
+    p.wait(10)
+    assert t.tasks("Fit the lamp") == []
+    t.tell(clear=True)
+    t.app()
+    t.wait("the task in Todoist", lambda: t.tasks("Fit the lamp"))
+    t.do("show:#Kitchen")
+    t.sees("Fit the lamp")
+    assert len(t.tasks("Fit the lamp")) == 1
+
+
+@test
+def a_lost_answer_adds_no_second_task():
+    t = yield T("lost")
+    t.app()
+    t.do("show:#Kitchen")
+    t.tell(fault=["drop"])
+    t.add("Fit the lamp")
+    t.wait("the task in Todoist", lambda: t.tasks("Fit the lamp"))
+    n = len(t.tell(asked=True))
+    t.do("sync")
+    t.wait("the next sync", lambda: len(t.tell(asked=True)) > n)
+    t.wait("the end of the queue", lambda: "0 unsent" in t.cli("--sync") or True)
+    assert len(t.tasks("Fit the lamp")) == 1
+
+
+@test
+def a_refusal_is_seen_and_can_be_retried():
+    t = yield T("refused")
+    t.app()
+    t.do("show:#Kitchen")
+    t.tell(fault=["refuse", "item_add", "The project has too many tasks"])
+    t.add("Fit the lamp")
+    t.sees("Todoist refused 1 change.")
+    assert "too many tasks" in t.cli("--print", "unsent")
+    t.press("Button", "Show")
+    t.sees("Fit the lamp", "The project has too many tasks")
+    assert t.tasks("Fit the lamp") == []
+    t.press("Button", "Retry")
+    t.wait("the task in Todoist", lambda: t.tasks("Fit the lamp"))
+    t.misses("Todoist refused")
+
+
+@test
+def read_only_sends_nothing():
+    """Every command of every menu, and the ones the letters give, with a
+    task chosen and with its card open."""
+    t = yield T("readonly", "--read-only")
+    t.app()
+    t.sees("Read-only. Changes are off.")
+    skip = ("quit", "close", "sign-out", "sign-in", "read-only", "about", "open-web", "account", "new-window")
+    known = ["complete", "complete-for-good", "delete", "duplicate", "day:today", "day:none", "priority:1", "subtask", "new", "above", "below", "rename", "paste", "undo", "redo", "postpone", "layout:board", "show-completed", "sort:alphabetically", "project-archive", "project-favorite", "project-duplicate", "project-delete", "label-delete",
+             "layout:table", "column:labels", "sort:due_date:desc", "layout:calendar", "group:priority", "only-priority:1", "reset-display", "view-for-all", "import:/etc/hostname", "notice-all", "new-filter", "new-folder", "templates", "productivity", "status", "backups", "location", "project-template", "project-mail", "share"]
+    # What those windows offer, tried once in each.
+    inside, seen = ["name:X", "query:p1", "done", "save", "use", "add", "invite:new@example.org", "take:0", "clear", "leave"], set()
+    task = next(x for x in t.tasks("Order the tiles"))
+    for place in ("show:today", "show:#Kitchen", f"show:{task['id']}"):
+        t.do(place)
+        t.key(DOWN)
+        w = t.d.window("Tickbox")
+        menu = [m["command"] for m in t.d.ask(w["pid"], {"menus_in": w["surface"]})["entries"] if m.get("command")]
+        assert len(menu) > 30, menu
+        for c in dict.fromkeys(menu + known):
+            if c.split(":")[0] in skip or c.startswith(("place", "show", "go")):
+                continue
+            t.do(c, "Tickbox", ok=False)
+            for extra in t.d.windows():
+                if extra["title"] != "Tickbox":
+                    for x in inside if extra["title"] not in seen else ():
+                        if t.d.window(extra["title"]):
+                            t.do(x, extra["title"], ok=False)
+                    seen.add(extra["title"])
+                    t.ts("ipc", json.dumps({"type": "close", "id": extra["id"]}))
+    n = len(t.tell(asked=True))
+    t.do("sync", "Tickbox", ok=False)
+    t.wait("a sync", lambda: len(t.tell(asked=True)) > n)
+    asked = t.tell(asked=True)
+    assert t.commands() == [], t.commands()
+    assert all(a["method"] == "GET" or a["path"].endswith("/sync") for a in asked), asked
+    # A project can be looked at in another way. Todoist hears nothing of
+    # it, also not when changes are on again: then it shows as Todoist
+    # has it.
+    before = {k: t.tell(all=k) for k in ("projects", "view_options")}
+    t.do("show:#Kitchen")
+    t.do("layout:table")
+    t.wait("the table", lambda: t.node("ColumnHeader", "Date"))
+    t.do("sort:alphabetically")
+    rows = lambda: [n["name"] for n in t.nodes() if n["role"] == "Row"]
+    t.wait("the order", lambda: [r for r in rows() if r] and rows()[0].startswith("Choose"))
+    t.do("sync", ok=False)
+    t.do("read-only:off")
+    t.wait("the list again", lambda: not t.node("ColumnHeader", "Date"))
+    t.do("sync")
+    n = len(t.tell(asked=True))
+    t.wait("a sync", lambda: len(t.tell(asked=True)) > n)
+    assert t.commands() == [] and before == {k: t.tell(all=k) for k in before}, t.commands()
+
+
+@test
+def the_token_stays_where_it_is():
+    """It is in the keyring's place only: not in the copy, a log, a
+    command line, what the programs were started with, or an address."""
+    t = yield T("token")
+    t.app()
+    t.do("show:#Kitchen")
+    t.add("Fit the lamp")
+    t.wait("the task in Todoist", lambda: t.tasks("Fit the lamp"))
+    t.start("--service")
+    t.wait("the service", lambda: len(t.running()) == 2)
+    t.cli("--print", "today")
+    assert all(a["signed"] for a in t.tell(asked=True)), "a request had it elsewhere than in its header"
+    places = [p for p in t.d.dir.rglob("*") if p.is_file() and "secrets" not in p.parts and not p.is_socket()]
+    assert any(p.suffix in (".db", ".sqlite", ".sqlite3") or "tickbox" in str(p) for p in places)
+    held = [p for p in places if TOKEN.encode() in p.read_bytes()]
+    assert held == [], held
+    ours = t.running()
+    assert len(ours) >= 2, ours
+    for p in ours:
+        for f in ("cmdline", "environ"):
+            assert TOKEN.encode() not in (p / f).read_bytes()
+
+
+def clock(t):
+    """A time as TICKBOX_NOW wants it."""
+    return t.strftime("%Y-%m-%dT%H:%M:%S") + f"[{os.readlink('/etc/localtime').split('zoneinfo/')[1]}]"
+
+
+def before(minutes, seconds=0):
+    """A clock this long before 23:00, when “Choose the worktop” is due."""
+    d = datetime.now().replace(hour=23, minute=0, second=0, microsecond=0) - timedelta(minutes=minutes, seconds=seconds)
+    return clock(d)
+
+
+@test
+def a_reminder_rings_once():
+    t = yield T("rings", now=before(5))
+    t.notifications()
+    p = t.start("--service", now=before(0, 3))
+    t.wait("the reminder", lambda: t.rang("Choose the worktop"))
+    p.kill()
+    p.wait(10)
+    # Started again a little later: what rang doesn't ring again. One
+    # that is due now does, so the service did look.
+    now = datetime.now()
+    q = t.start("--service", now=before(-1))
+    task = t.tasks("Book the ferry")[0]
+    t.tell(elsewhere={"type": "reminder_add", "args": {"item_id": task["id"], "type": "absolute", "due": {"date": now.replace(hour=23, minute=1, second=20, microsecond=0).strftime("%Y-%m-%dT%H:%M:%S"), "timezone": None, "string": "", "lang": "en", "is_recurring": False}}})
+    t.cli("--sync")
+    t.wait("the second reminder", lambda: t.rang("Book the ferry"), 40)
+    assert t.rang("Choose the worktop") == 1
+    assert q.poll() is None
+
+
+@test
+def a_reminder_can_wait_and_can_be_completed():
+    t = yield T("answers", now=before(5))
+    t.notifications()
+    p = t.start("--service", now=before(0, 3))
+    t.wait("the reminder", lambda: t.rang("Choose the worktop"))
+    t.answer("Snooze…")
+    t.answer("In 10 Minutes")
+    t.wait("the notification gone", lambda: not any(n["shown"] for n in t.noted()["notifications"]))
+    t.wait("the snooze on the disk", lambda: sqlite3.connect(t.copy()).execute("SELECT 1 FROM reminded WHERE until IS NOT NULL").fetchone())
+    p.kill()
+    p.wait(10)
+    rang = t.rang("Choose the worktop")
+    t.start("--service", now=before(-10))
+    t.wait("the reminder again", lambda: t.rang("Choose the worktop") > rang, 45)
+    t.answer("Complete")
+    t.wait("Todoist to know", lambda: [x for x in t.tell(all="items") if x["content"] == "Choose the worktop" and x["checked"]])
+
+
+@test
+def a_reminder_waits_for_the_notifications():
+    """Right after login the notification server may not be there yet."""
+    t = yield T("early", now=before(5))
+    t.start("--service", now=before(0, 2))
+    t.wait("a try", lambda: "Notifications was not provided" in (t.d.dir / "tickbox.log").read_text())
+    t.notifications()
+    t.wait("the reminder", lambda: t.rang("Choose the worktop"), 45)
+
+
+@test
+def what_others_do_is_told_once():
+    """What was there at sign-in isn't. An invitation is answered from its
+    notification, and what is read elsewhere is told no longer."""
+    t = yield T("others", "--account", "shared")
+    t.cli("--sync")
+    t.notifications()
+    p = t.start("--service")
+    task = t.tasks("Choose the worktop")[0]
+    told = lambda: [n for n in t.noted()["notifications"] if n["shown"]]
+    say = lambda kind, **more: (t.tell(notice={"type": kind, "from": "4712", "with": more}), t.cli("--sync"))
+    say("note_added", item_id=task["id"], item_content=task["content"], project_id=task["project_id"], note_content="Oak, **not** pine")
+    t.wait("the comment", lambda: t.rang("Mona Example commented on Choose the worktop"))
+    assert len(told()) == 1 and "Oak, not pine" in json.dumps(t.noted()), t.noted()
+    # The service started again tells what is new, and that only.
+    p.kill()
+    p.wait(10)
+    t.start("--service")
+    say("item_assigned", item_id=task["id"], item_content="Order the tap", project_id=task["project_id"])
+    t.wait("the task", lambda: t.rang("Mona Example gave you a task"))
+    assert t.rang("Mona Example commented on Choose the worktop") == 1
+    t.tell(elsewhere={"type": "live_notifications_mark_read_all", "args": {}})
+    t.cli("--sync")
+    t.wait("the task gone", lambda: "Order the tap" not in json.dumps([n for n in t.noted()["notifications"] if n["shown"]]))
+    # Off by default: what somebody completed. After it comes one that is on.
+    say("item_completed", item_id=task["id"], item_content="Pay the deposit", project_id=task["project_id"])
+    say("share_invitation_sent", project_name="Garden shed", invitation_id="901", invitation_secret="s", state="invited")
+    t.wait("the invitation", lambda: t.rang("Mona Example invites you to Garden shed"))
+    assert not t.rang("Pay the deposit")
+    t.answer("Accept")
+    t.wait("the answer", lambda: [c for c in t.commands() if c["type"] == "accept_invitation" and str(c["args"]["invitation_id"]) == "901"])
+
+
+@test
+def a_persons_picture_is_fetched_once():
+    """Its address is public, so the token isn't sent there. Signing out
+    removes it with the copy."""
+    t = yield T("faces", "--account", "shared")
+    t.app()
+    asked = lambda: [a for a in t.tell(asked=True) if a["path"].startswith("/faces/")]
+    t.do("place:notifications")
+    t.wait("the picture", lambda: next(t.data().glob("*/people/mona.jpg"), None))
+    t.do("place:today")
+    t.do("place:notifications")
+    t.sees("Mona Example gave you a task")
+    assert [a["signed"] for a in asked()] == [False], asked()
+
+
+@test
+def a_text_that_is_too_long_waits():
+    """What goes over Todoist's limit isn't cut without a word: the count
+    says how much is too many, and nothing goes on until it fits."""
+    t = yield T("long", "--account", "ordinary")
+    t.tell(elsewhere={"type": "item_add", "args": {"content": "Long story", "description": "x" * 16380}})
+    t.cli("--sync")
+    id = t.tasks("Long story")[0]["id"]
+    t.start("--show", id)
+    t.do("edit-description")
+    t.sees("3 characters left")
+    t.type("12345")
+    t.sees("2 too many")
+    t.key(ESC)
+    t.do("place:inbox")
+    t.sees("2 too many")
+    assert t.tasks("Long story")[0]["description"] == "x" * 16380, "a part of it was kept"
+    t.key(14)
+    t.key(14)
+    t.sees("0 characters left")
+    t.key(ESC)
+    t.wait("the description", lambda: t.tasks("Long story")[0]["description"] == "x" * 16380 + "123")
+
+
+@test
+def people_come_and_go():
+    t = yield T("people", "--account", "shared")
+    t.app()
+    said = lambda kind: t.wait(kind, lambda: any(c["type"] == kind for c in t.commands()))
+    project = lambda name: next(p for p in t.tell(all="projects") if p["name"] == name)["id"]
+    t.do("show:#Trip to Texel")
+    t.do("share")
+    t.sees("Mona Example", title="Share")
+    t.do("invite:new@example.org", "Share")
+    said("share_project")
+    t.sees("new@example.org", title="Share")
+    # Letting somebody go is asked, and Cancel leaves it.
+    t.do("remove:4712", "Share")
+    t.press("Button", "Cancel", title="Remove")
+    t.do("remove:4712", "Share")
+    t.press("Button", "Remove", title="Remove")
+    said("delete_collaborator")
+    t.misses("Mona Example", title="Share")
+    assert not t.node("Button", "Leave Project", "Share"), "one's own project can't be left"
+    t.do("close", "Share")
+    # Another's is joined from the notification, and left.
+    asks = next(n for n in t.tell(all="live_notifications") if n["notification_type"] == "share_invitation_sent")
+    t.do("place:notifications", "Tickbox")
+    t.sees("invites you to")
+    t.do(f"notice-accept:{asks['id']}", "Tickbox")
+    said("accept_invitation")
+    t.wait("no button for it", lambda: not t.node("Button", "Decline"))
+    band = t.wait("the project", lambda: t.node("ListItem", "Band practice"))
+    new = next(p for p in t.tell(all="projects") if p["name"] == "Band practice")
+    me = next(s["user_id"] for s in t.tell(all="collaborator_states") if s["project_id"] == new["id"] and s["user_id"] != new["creator_uid"])
+    t.click(band)
+    t.do("share", "Tickbox")
+    t.press("Button", "Leave Project", title="Share")
+    t.press("Button", "Leave", title="Leave Project")
+    t.wait("the project gone from the list", lambda: not t.node("ListItem", "Band practice"))
+    t.wait("its window gone", lambda: not t.d.window("Share"))
+    t.wait("Todoist's word", lambda: all(s["is_deleted"] for s in t.tell(all="collaborator_states") if s["project_id"] == new["id"] and s["user_id"] == me))
+
+
+@test
+def escape_closes_every_panel():
+    """Also one without a text field, which has nothing in it that takes
+    the keyboard by itself."""
+    t = yield T("escape", "--account", "shared")
+    t.app()
+    t.do("show:#Trip to Texel")
+    ours = next(p["id"] for p in t.tell(all="projects") if p["name"] == "Trip to Texel")
+    for command, title in {"display": "Display", "share": "Share", "account": "Account", "status": "Status", "productivity": "Productivity", "templates": "Templates", "backups": "Backups",
+                           "new-filter": "New Filter", "new-label": "New Label", "edit-project": "Edit Project", f"project-mail:{ours}": "Mail to a Project", f"project-template:{ours}": "Save as Template"}.items():
+        t.do(command, "Tickbox")
+        t.wait(f"{title} with the keyboard", lambda: (t.d.window(title) or {}).get("focused"))
+        t.key(1)
+        t.wait(f"{title} closed", lambda: not t.d.window(title))
+
+
+@test
+def templates_files_and_addresses():
+    t = yield T("files")
+    t.app()
+    named = lambda name: [p for p in t.tell(all="projects") if p["name"] == name and not p["is_deleted"]]
+    inside = lambda p: sorted(x["content"] for x in t.tasks() if x["project_id"] == p["id"] and not x["checked"])
+    kitchen = named("Kitchen")[0]
+    t.do(f"project-template:{kitchen['id']}")
+    t.do("save", "Save as Template")
+    t.wait("the form gone", lambda: not t.d.window("Save as Template"))
+    # A project from it, which the window then shows.
+    t.do("templates")
+    t.do("yours", "Templates")
+    t.sees("Kitchen", title="Templates")
+    t.do("choose:0", "Templates")
+    t.do("use", "Templates")
+    new = t.wait("the second", lambda: [p for p in named("Kitchen") if p["id"] != kitchen["id"]])[0]
+    assert inside(new) == inside(kitchen)
+    t.wait("the list window alone", lambda: not t.d.window("Templates"))
+    t.do("templates")
+    t.do("yours", "Templates")
+    t.sees("Kitchen", title="Templates")
+    t.do("choose:0", "Templates")
+    t.do("delete", "Templates")
+    t.press("Button", "Delete", title="Delete Template")
+    t.sees("No templates of your own.", title="Templates")
+    t.do("close", "Templates")
+    # Out as CSV and in again.
+    t.do("show:#Kitchen")
+    csv = t.d.dir / "home/Second kitchen.csv"
+    t.do(f"export:{csv}")
+    t.wait("the file", lambda: csv.exists() and csv.stat().st_size)
+    assert csv.read_text().startswith("TYPE,CONTENT")
+    t.do(f"import:{csv}")
+    second = t.wait("the project", lambda: named("Second kitchen"))[0]
+    assert inside(second) == inside(kitchen)
+    t.sees("Second kitchen")
+    # A file that is no list of tasks says so, and makes nothing.
+    n = len(t.tell(all="projects"))
+    other = csv.with_name("Letter.csv")
+    other.write_text("Dear all,\n")
+    t.do(f"import:{other}")
+    t.press("Button", "OK", title="Import from CSV")
+    assert len(t.tell(all="projects")) == n
+    copy = csv.with_name("copy.zip")
+    t.do("backups", "Tickbox")
+    t.sees("2:06", title="Backups")
+    t.do(f"save:{copy}", "Backups")
+    t.wait("the copy", lambda: copy.exists() and copy.read_bytes()[:2] == b"PK")
+    t.do("close", "Backups")
+    t.do(f"project-mail:{kitchen['id']}", "Tickbox")
+    t.sees("@todoist.example", title="Mail to a Project")
+    t.do("remove", "Mail to a Project")
+    t.sees("The address is removed", title="Mail to a Project")
+
+
+@test
+def filters_folders_labels_status_and_goals():
+    t = yield T("forms", "--account", "shared")
+    t.tell(elsewhere={"type": "item_add", "args": {"content": "Dry the tent", "labels": ["tent"]}})
+    t.app()
+    there = lambda kind, name: [v for v in t.tell(all=kind) if v["name"] == name and not v["is_deleted"]]
+    t.do("new-filter")
+    t.do("name:Soon", "New Filter")
+    t.do("query:p1 &", "New Filter")
+    t.sees("Something is missing at its end.", title="New Filter")
+    t.do("done", "New Filter")
+    assert t.d.window("New Filter"), "a query that can't be read was taken"
+    t.do("query:p1 | overdue", "New Filter")
+    t.do("done", "New Filter")
+    soon = t.wait("the filter", lambda: there("filters", "Soon"))[0]
+    assert soon["query"] == "p1 | overdue"
+    t.do(f"filter-edit:{soon['id']}")
+    t.do("name:Sooner", "Edit Filter")
+    t.do("done", "Edit Filter")
+    t.wait("its new name", lambda: there("filters", "Sooner"))
+    t.do(f"filter-delete:{soon['id']}")
+    t.press("Button", "Delete", title="Delete")
+    t.wait("the filter gone", lambda: not there("filters", "Sooner"))
+    team = t.tell(all="folders")[0]["workspace_id"]
+    t.do(f"team-folder:{team}")
+    t.do("name:Suppliers", "New Folder")
+    t.do("done", "New Folder")
+    folder = t.wait("the folder", lambda: there("folders", "Suppliers"))[0]
+    t.do(f"folder-rename:{folder['id']}")
+    t.do("name:Makers", "Rename Folder")
+    t.do("done", "Rename Folder")
+    t.wait("its new name", lambda: there("folders", "Makers"))
+    # A label of somebody else's.
+    labels = lambda: t.tasks("Dry the tent")[0]["labels"]
+    t.do("place:labels")
+    t.sees("tent")
+    t.do("shared-rename:tent")
+    t.do("name:camping", "Rename Shared Label")
+    t.do("done", "Rename Shared Label")
+    t.wait("the new label", lambda: labels() == ["camping"])
+    t.sees("camping")
+    t.do("shared-own:camping")
+    t.wait("a label of one's own", lambda: there("labels", "camping"))
+    # A status is typed, and the goals are changed.
+    t.do("status")
+    t.wait("the form", lambda: t.d.window("Status")["focused"])
+    t.type("Diving")
+    t.do("save", "Status")
+    t.wait("the status", lambda: any(((c["args"].get("status") or {}).get("message")) == "Diving" for c in t.commands()))
+    t.do("productivity")
+    t.sees("Goal:", title="Productivity")
+    t.do("day-goal:7", "Productivity")
+    t.do("save", "Productivity")
+    t.wait("the goals", lambda: any(c["type"] == "update_goals" and c["args"]["daily_goal"] == 7 for c in t.commands()))
+
+
+@test
+def a_push_message_is_a_reason_to_sync():
+    """Only while the setting is on, which no window sets yet."""
+    t = yield T("push", "--account", "huge")  # (Its copy takes longest to read, and the service asks at once.)
+    door = socket.create_server(("127.0.0.1", 0))
+    door.settimeout(20)
+    t.tell(elsewhere={"type": "user_update", "args": {"websocket_url": f"ws://127.0.0.1:{door.getsockname()[1]}/?token=0th3rs3cr3t"}})
+    t.cli("--sync")
+    settings = Path(t.env()["XDG_CONFIG_HOME"]) / "tickbox/settings.json"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text('{"push": true}')
+    t.start("--service")
+    line, _ = door.accept()
+    line.settimeout(20)
+    asked = b""
+    while b"\r\n\r\n" not in asked:
+        asked += line.recv(4096)
+    key = re.search(rb"(?i)sec-websocket-key: *(\S+)", asked)[1]
+    accept = base64.b64encode(hashlib.sha1(key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
+    line.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+    t.tell(elsewhere={"type": "item_add", "args": {"content": "Written on the phone"}})
+    said = b'{"type":"sync_needed"}'
+    line.sendall(bytes([0x81, len(said)]) + said)
+    t.wait("the task", lambda: sqlite3.connect(t.copy()).execute("SELECT 1 FROM object WHERE json LIKE '%Written on the phone%'").fetchone())
+    for f in (t.d.dir / "tickbox.log", t.copy()):
+        assert b"0th3rs3cr3t" not in f.read_bytes(), f
+
+
+@test
+def many_missed_reminders_are_one_notification():
+    t = yield T("missed", "--account", "ordinary")
+    for title in ("Book the ferry", "Return the drill to Joost", "Pick the handles", "Collect the samples"):
+        task = t.tasks(title)[0]
+        due = datetime.now().replace(hour=21, minute=30, second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M:%S")
+        t.tell(elsewhere={"type": "reminder_add", "args": {"item_id": task["id"], "type": "absolute", "due": {"date": due, "timezone": None, "string": "", "lang": "en", "is_recurring": False}}})
+    t.cli("--sync")
+    db = sqlite3.connect(t.copy())
+    with db:
+        db.execute("UPDATE meta SET value='1' WHERE key='signed_in'")
+    db.close()
+    t.notifications()
+    t.start("--service", now=before(-10))
+    t.wait("the notification", lambda: "while you were away" in json.dumps(t.noted()))
+    assert len(re.findall(r'"summary"|"title"', json.dumps(t.noted()))) >= 1
+    assert t.rang("Book the ferry") == 0
+
+
+@test
+def the_command_line_works_alone():
+    """No window is open. What it says is what Todoist has."""
+    t = yield T("cli")
+    assert "Order the tiles" in t.cli("--print", "today")
+    t.cli("--add", "Call Mona tomorrow 9:00 p2 #Garden", "--wait")
+    made = t.tasks("Call Mona")[0]
+    assert (made["priority"], made["due"]["date"][11:16]) == (3, "09:00"), made
+    t.cli("--done", made["id"], "--wait")
+    assert t.tasks("Call Mona")[0]["checked"]
+    t.tell(fault=["refuse", "item_add", "No more tasks"])
+    assert "No more tasks" in t.cli("--add", "One too many", "--wait", ok=False)
+    t.cli("--done", "nothing-like-it", ok=False)
+    # A filter by its name or its ID, and a query that nobody saved.
+    urgent = json.loads(t.cli("--print", "Urgent"))
+    assert "Order the tiles" in json.dumps(urgent)
+    assert json.loads(t.cli("--print", next(f["id"] for f in t.tell(all="filters") if f["name"] == "Urgent"))) == urgent
+    assert [g["heading"] for g in json.loads(t.cli("--print", "p1 & overdue, @garden"))] == ["p1 & overdue", "@garden"]
+    assert "Read as a query" in t.cli("--print", "Kichen", ok=False)
+
+
+@test
+def the_keyboard_alone_is_enough():
+    """From the first key after the window opens."""
+    t = yield T("keys")
+    t.app()
+    t.key(DOWN)
+    t.key(ENTER)
+    t.wait("the card", lambda: "24 of the grey ones" in t.text() and t.node("Button", "Next") or t.node("Link", "Kitchen"))
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Link", "Kitchen"))
+    # The priorities open on the one the task has.
+    t.key(Y)
+    t.wait("the priorities", lambda: any(n["name"] == "Priority 1" and n.get("checked") for m in t.d.ask(t.d.window("Tickbox")["pid"], {"tree": True}) for n in m["nodes"]))
+    t.key(ESC)
+    t.key(X)
+    t.key(DOWN)
+    t.key(X)
+    t.sees("2 tasks")
+    t.do("complete")
+    t.wait("both done in Todoist", lambda: all(t.tasks(n)[0]["checked"] for n in ("Order the tiles", "Send the minutes")))
+    t.do("undo")
+    t.wait("both back", lambda: not any(t.tasks(n)[0]["checked"] for n in ("Order the tiles", "Send the minutes")))
+
+
+@test
+def quick_add_stays_as_it_is_while_a_line_is_typed():
+    t = yield T("quick")
+    t.app()
+    t.do("quick-add")
+    high = lambda: t.d.window("Quick Add")["content"]["height"]
+    t.sees("Date Add…", "Labels Add…", "Project Inbox", title="Quick Add")
+    before = high()
+    t.type("Call the bank tomorrow p1 @phone ")
+    t.sees("Date Tomorrow", "Priority Priority 1", "Labels phone", title="Quick Add")
+    assert high() == before, (before, high())
+
+
+@test
+def a_card_has_room_for_what_its_task_says():
+    t = yield T("room")
+    t.app()
+    t.do("show:#Kitchen")
+    t.do("layout:board")
+    # (A date with a time and how long, a deadline and a label are more
+    # than one line holds; a date alone isn't.)
+    long, short = (t.still(n, lambda: t.node("ListItem", n)) for n in ("Call the plumber", "Pick the handles"))
+    assert "phone" in long["value"] and long["height"] > short["height"], (long, short)
+
+
+@test
+def a_circle_completes_and_undo_takes_it_back():
+    t = yield T("circle")
+    t.app()
+    t.press("CheckBox", "Book the ferry")
+    t.wait("it done in Todoist", lambda: t.tasks("Book the ferry")[0]["checked"])
+    t.misses("Book the ferry")
+    t.key(SUPER, Z)
+    t.wait("it back in Todoist", lambda: not t.tasks("Book the ferry")[0]["checked"])
+    t.sees("Book the ferry")
+
+
+@test
+def completed_tasks_come_when_they_are_to_be_seen():
+    t = yield T("done")
+    t.app()
+    t.do("show:#Kitchen")
+    t.sees("Order the tiles")
+    assert "Pay the deposit" not in t.text()
+    t.do("show-completed")
+    t.sees("Pay the deposit", "Draw the floor plan", "Measure the corner")
+    t.do("place:completed")
+    t.sees("Pay the deposit")
+
+
+@test
+def a_locked_project_says_why():
+    t = yield T("locked", "--account", "over")
+    t.app()
+    t.do("show:#Band")
+    t.sees("First thing in Band", "Your plan allows 5 projects")
+    r = t.do("new", ok=False)
+    assert not r.get("ok"), r
+
+
+@test
+def trouble_there_is_said_and_waited_out():
+    t = yield T("trouble")
+    t.app()
+    t.tell(fault=["status", 503])
+    t.do("sync")
+    t.sees("Can't reach Todoist.")
+    t.press("Button", "Try Now")
+    t.misses("Can't reach Todoist.")
+
+
+@test
+def an_old_app_leaves_a_newer_copy_alone():
+    t = yield T("newer")
+    f = t.copy()
+    db = sqlite3.connect(f)
+    db.execute("PRAGMA user_version = 9999")
+    db.commit()
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    db.close()
+    was = hashlib.sha256(f.read_bytes()).hexdigest()
+    said = t.cli("--add", "Not to be written", ok=False)
+    assert "newer" in said, said
+    t.start()
+    t.wait("the window", lambda: t.d.window())
+    t.sees("newer")
+    assert hashlib.sha256(f.read_bytes()).hexdigest() == was
+
+
+@test
+def an_upgrade_in_place_keeps_what_was_typed():
+    """The program's file is replaced and Olo says so with SIGURG, as
+    olo-session does. The process becomes the new program."""
+    t = yield T("upgrade")
+    own, new = t.d.dir / "tickbox", t.d.dir / "tickbox.new"
+    shutil.copy2(desk.BIN / "tickbox", own)
+    p = t.app(own)
+    task, other = t.tasks("Order the tiles")[0], t.tasks("Choose the worktop")[0]
+    t.do("show:#Kitchen")
+    t.do(f"show:{other['id']}")
+    t.do("open-window")
+    t.wait("the task's own window", lambda: t.d.window("Choose the worktop"))
+    t.do(f"show:{task['id']}", title="Tickbox")
+    t.click(t.wait("the comment field", lambda: next((n for n in t.nodes("Tickbox") if n.get("name") == "Comment" and "Button" not in n["role"]), None)), "Tickbox")
+    t.type("Half a comment")
+    t.sees("Half a comment", title="Tickbox")
+    t.do("quick-add", title="Tickbox")
+    t.wait("Quick Add", lambda: t.d.window("Quick Add"))
+    t.type("Half a task tomorrow")
+    t.sees("Half a task tomorrow", title="Quick Add")
+    exe = Path(f"/proc/{p.pid}/exe")
+    shutil.copy2(desk.BIN / "tickbox", new)
+    inode = new.stat().st_ino
+    new.replace(own)
+    p.send_signal(signal.SIGURG)
+    t.wait("the new program", lambda: exe.stat().st_ino == inode)
+    t.sees("Half a task tomorrow", title="Quick Add")
+    t.sees("Half a comment", title="Tickbox")
+    t.sees("Ask two suppliers", title="Choose the worktop")
+    assert t.tasks("Half a task") == []
+
+
+@test
+def offline_work_reaches_todoist_later():
+    t = yield T("offline")
+    t.cli("--sync")
+    p = t.app(cut_off=True)
+    t.sees("Order the tiles", "Offline. Last synced")
+    t.add("Buy milk")
+    t.sees("Offline. 1 change goes to Todoist when you're back.")
+    assert not t.commands(), t.commands()
+    t.do("quit")
+    p.wait(20)
+    t.app()
+    t.wait("the change at Todoist", lambda: t.tasks("Buy milk"))
+    assert len(t.tasks("Buy milk")) == 1
+    t.misses("Offline.")
+
+
+@test
+def what_vanished_there_stays_until_it_is_removed():
+    t = yield T("vanished")
+    t.app()
+    gone = t.tasks("Send the minutes")[0]["id"]
+    t.tell(vanish={"kind": "items", "id": gone})
+    t.tell(forget=True)
+    t.do("sync")
+    t.press("ListItem", "No Longer in Todoist")
+    t.sees("Send the minutes", "Remove")
+    n = t.wait("Remove", lambda: t.node("Button", "Remove") or t.node("Link", "Remove"))
+    t.click(n)
+    t.press("Button", "Cancel", title="Remove")
+    t.sees("Send the minutes")
+    t.click(n)
+    t.press("Button", "Remove", title="Remove")
+    t.misses("No Longer in Todoist")
+    assert "Send the minutes" not in t.cli("--print", "lost")
+
+
+@test
+def uninstalling_leaves_another_copy_alone():
+    """The login item goes with the Tickbox it starts, and with no other."""
+    t = yield T("uninstall")
+    home = t.d.dir / "elsewhere"
+    item = home / ".config/autostart/io.github.florisvlasveld.Tickbox.Service.desktop"
+    item.parent.mkdir(parents=True)
+    item.write_text(f'[Desktop Entry]\nExec="{home}/.local/bin/tickbox" --service\n')
+    away = lambda *prefix: subprocess.run([HERE / "tools/uninstall.sh", *prefix], env={"HOME": str(home), "PATH": os.environ["PATH"]}, check=True, capture_output=True)
+    away(home / "trial")
+    assert item.exists()
+    away()
+    assert not item.exists()
+
+
+@test
+def an_open_task_is_all_there_is_to_read():
+    """What a card covers can't be reached, by a pointer or an agent."""
+    t = yield T("covered")
+    t.app()
+    t.sees("Return the drill to Joost")
+    t.do(f"show:{t.tasks('Choose the worktop')[0]['id']}")
+    t.sees("Ask two suppliers for a price", "Reminders")
+    t.misses("Return the drill to Joost")
+    t.key(ESC)
+    t.sees("Return the drill to Joost")
+
+
+@test
+def a_dragged_task_lands_where_it_is_let_go():
+    t = yield T("drag")
+    t.app()
+    row = lambda name: t.wait(name, lambda: t.node("ListItem", name))
+    there = lambda name: t.tasks(name)[0]
+    t.do("place:inbox")
+    first, last = row("Renew the passport"), row("Return the drill to Joost")
+    t.drag(last, (first["x"] + 80, first["y"] + 2))
+    t.wait("the new order", lambda: there("Return the drill to Joost")["order_key"] < there("Renew the passport")["order_key"])
+    work = row("Work")
+    t.drag(row("Renew the passport"), (work["x"] + 60, work["y"] + work["height"] / 2))
+    t.wait("the task in Work", lambda: there("Renew the passport")["project_id"] == there("Send the minutes")["project_id"])
+    t.do("show:#Kitchen")
+    t.do("layout:board")
+    to = row("Pick the handles")
+    t.drag(row("Order the tiles"), (to["x"] + 80, to["y"] + 4))
+    t.wait("the card in Cabinets", lambda: there("Order the tiles")["section_id"] == there("Pick the handles")["section_id"])
+    assert there("Order the tiles")["order_key"] < there("Pick the handles")["order_key"], (there("Order the tiles"), there("Pick the handles"))
+
+
+@test
+def a_calendar_moves_what_is_dragged():
+    morning = datetime.now().replace(hour=8, minute=20, second=0, microsecond=0)
+    t = yield T("calendar", now=clock(morning))
+    t.app()
+    task = lambda name: t.still(name, lambda: t.node("ListItem", name))
+    due = lambda name: t.tasks(name)[0]["due"]
+    today, tomorrow = (f"{morning + timedelta(days=n):%Y-%m-%d}" for n in (0, 1))
+    t.do("place:upcoming")
+    t.do("layout:calendar")
+    t.do("calendar-days:3")
+    now = t.still("the time", lambda: t.node("Label", "Now"))
+    hour = 48.0
+    # From a day to an hour of it: 10:00 is 100 minutes under 8:20.
+    ten = now["y"] + now["height"] / 2 + hour * 100 / 60
+    t.drag(task("Return the drill to Joost"), (now["x"] + 90, ten + 3))
+    t.wait("ten o’clock", lambda: due("Return the drill to Joost")["date"].startswith(f"{today}T10:00:00"))
+    # Its foot, down to noon.
+    n, now = task("Return the drill to Joost"), t.still("the time", lambda: t.node("Label", "Now"))
+    ten = now["y"] + now["height"] / 2 + hour * 100 / 60
+    w = t.d.window()
+    c = next(v for v in json.loads(t.ts("ipc", json.dumps({"type": "list_windows"})))["windows"] if v["id"] == w["id"])["content"]
+    t.ts("drag", c["x"] + n["x"] + 40, c["y"] + n["y"] + n["height"] - 2, c["x"] + n["x"] + 40, c["y"] + ten + 2 * hour)
+    t.wait("two hours", lambda: t.tasks("Return the drill to Joost")[0]["duration"] == {"amount": 120, "unit": "minute"})
+    # To the next day, at the hour it had; and Undo takes it back.
+    n = task("Return the drill to Joost")
+    t.drag(task("Return the drill to Joost"), (n["x"] + n["width"] * 1.5, n["y"] + n["height"] / 2))
+    t.wait("tomorrow", lambda: due("Return the drill to Joost")["date"].startswith(f"{tomorrow}T10:00:00"))
+    t.do("undo")
+    t.wait("today again", lambda: due("Return the drill to Joost")["date"].startswith(f"{today}T10:00:00"))
+    # Hours without anything in them make a new task.
+    x, y = c["x"] + now["x"] + now["width"] * 1.6, c["y"] + ten
+    t.ts("drag", x, y + 2, x, y + 1.5 * hour)
+    t.wait("the line", lambda: any(n["role"] in ("TextBox", "TextField", "TextInput", "Edit") for n in t.nodes()))
+    t.type("Call the painter")
+    t.key(ENTER)
+    new = t.wait("the new task", lambda: t.tasks("Call the painter"))[0]
+    assert new["due"]["date"].startswith(f"{tomorrow}T10:00:00") and new["duration"] == {"amount": 90, "unit": "minute"}, new
+    # A deadline keeps no hour and moves alone.
+    t.do("calendar-days:0")
+    before = due("Call the plumber about the tap")
+    flag = t.wait("the deadline", lambda: next((n for n in t.nodes() if n["role"] == "ListItem" and "Call the plumber" in n["name"] and "Deadline" in (n.get("value") or "")), None))
+    there = t.node("Cell", f"{morning.day} ")
+    t.drag(flag, (there["x"] + 40, there["y"] + there["height"] - 6))
+    t.wait("the deadline today", lambda: t.tasks(flag["name"])[0]["deadline"]["date"] == today)
+    assert due(flag["name"]) == before
+
+
+@test
+def a_calendar_plans_and_gives_away():
+    morning = datetime.now().replace(hour=8, minute=20, second=0, microsecond=0)
+    t = yield T("plan", now=clock(morning))
+    today = f"{morning:%Y-%m-%d}"
+    t.app()
+    one = lambda name: t.tasks(name)[0]
+    row = lambda name: t.still(name, lambda: t.node("ListItem", name))
+    t.do("show:#Kitchen")
+    t.do("layout:calendar")
+    t.do("calendar-days:3")
+    here = t.still("today", lambda: t.node("Heading", f"{morning.day} {morning:%B}"))
+    # From the list of what has no date to today, and back by Undo.
+    t.press("Button", "Plan")
+    n = row("Collect the samples")
+    assert n["x"] > here["x"] + 200, n
+    t.drag(n, (here["x"] + 40, here["y"] + 40))
+    t.wait("today", lambda: (one("Collect the samples")["due"] or {}).get("date") == today)
+    t.do("undo")
+    t.wait("no date again", lambda: one("Collect the samples")["due"] is None)
+    # From today to the list: the date goes.
+    late = row("Collect the samples")
+    t.drag(late, (here["x"] + 40, here["y"] + 40))
+    t.wait("today", lambda: (one("Collect the samples")["due"] or {}).get("date") == today)
+    n = t.still("it on its day", lambda: next((n for n in t.nodes() if n["role"] == "ListItem" and "Collect the samples" in n["name"] and n["x"] < late["x"] - 50), None))
+    t.drag(n, (late["x"] + 40, late["y"] + 60))
+    t.wait("no date", lambda: one("Collect the samples")["due"] is None)
+    # A project in the sidebar takes it, and it leaves the calendar.
+    garden = next(p["id"] for p in t.tell(all="projects") if p["name"] == "Garden")
+    side = t.node("ListItem", "Garden")
+    t.drag(row("Collect the samples"), (side["x"] + 40, side["y"] + side["height"] / 2))
+    t.wait("Garden", lambda: one("Collect the samples")["project_id"] == garden)
+    t.misses("Collect the samples")
+    # What a day in the month has no room for is in a menu, and opens there.
+    for n in range(8):
+        t.add(f"Errand {n} today")
+    t.do("calendar-days:0")
+    t.press("Button", " more")
+    pid = t.d.window()["pid"]
+    menu = lambda: [n["name"] for w in t.d.ask(pid, {"tree": True}) for n in w["nodes"] if n["role"] == "MenuItem"]
+    first = t.wait("the menu", menu)[0]
+    assert first.startswith("Errand"), menu()
+    t.key(DOWN)
+    t.key(ENTER)
+    t.wait("an end to the menu", lambda: not menu())
+    t.sees(first, "Subtasks")
+
+
+@test
+def a_calendar_fits_a_small_window():
+    t = yield T("small", size="1200x640")
+    t.app()
+    w = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")
+    t.ts("ipc", json.dumps({"type": "maximize", "id": w["id"]}))
+    t.do("show:#Kitchen")
+    t.do("layout:calendar")
+    # There is room for three of the seven days, and the header says which.
+    here = datetime.now()
+    days = lambda: [n["name"] for n in t.nodes() if n["role"] == "Heading" and re.match(r"\w+, \d+ \w+$", n["name"])]
+    t.wait("three days", lambda: len(days()) == 3)
+    t.sees(f"{here.day} to " if (here + timedelta(days=2)).month == here.month else f"{here.day} ")
+    # A month too tall for the window opens at this week, and the arrow
+    # keys bring every task into view.
+    t.do("calendar-days:0")
+    high = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")["content"]["height"]
+    seen = lambda n: n["y"] >= 98 and n["y"] + 18 <= high + 1
+    t.wait("today in view", lambda: any(seen(n) for n in t.nodes() if n["role"] == "Cell" and n["name"].endswith(f", {here.day} {here:%B}")))
+    listed = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and n["x"] > 200]
+    tasks = [n["name"] for n in t.wait("the tasks", listed)]
+    t.key(DOWN)
+    for _ in tasks:
+        t.key(UP)
+    first = lambda: next(n for n in listed() if n["name"] == tasks[0])
+    t.wait("the first in view", lambda: seen(first()))
+    for _ in tasks:
+        t.key(DOWN)
+    last = lambda: [n for n in listed() if n["name"] == tasks[-1]][-1]
+    t.wait("the last in view", lambda: seen(last()))
+
+
+@test
+def a_week_opens_at_the_time_and_reads_right():
+    t = yield T("japanese", now=clock(datetime(2026, 12, 9, 0, 20)))
+    t.app()
+    t.do("show:#Kitchen")
+    t.do("layout:calendar")
+    t.do("calendar-days:7")
+    # (It opens at the time it is, also just after midnight.)
+    now, above = t.still("the time", lambda: t.node("Label", "Now")), t.node("ListItem", "Ask two suppliers")
+    assert now["y"] > above["y"] + above["height"], (now, above)
+    # (An open window takes the language that is chosen.)
+    s = json.loads(t.ts("ipc", '{"type":"get_settings"}'))["settings"]
+    t.ts("ipc", json.dumps({"type": "set_settings", "settings": s | {"language": "ja"}}))
+    # (From the 9th when the calendar starts today, else from the 7th.)
+    said = lambda: next((n["name"] for n in t.nodes() if re.match(r"12月(7日から13|9日から15)日", n.get("name") or "")), None)
+    t.wait("the days in the header", said)
+
+
+@test
+def a_table_sorts_and_keeps_its_columns():
+    t = yield T("table")
+    t.app()
+    there = lambda: next((v for v in t.tell(all="view_options") if v["object_id"] == kitchen), {})
+    kitchen = next(p["id"] for p in t.tell(all="projects") if p["name"] == "Kitchen")
+    head = lambda name: t.still(name, lambda: t.node("ColumnHeader", name))
+    t.do("show:#Kitchen")
+    t.do("layout:table")
+    t.click(head("Date"))
+    t.wait("the sort", lambda: (there().get("sorted_by") or "").lower() == "due_date")
+    t.click(head("Date"))
+    t.wait("the other way", lambda: (there().get("sort_order") or "").lower() == "desc")
+    # The divider at its right makes it wider, and Undo gives it back.
+    h = head("Date")
+    w = t.d.window()
+    c = next(v for v in json.loads(t.ts("ipc", json.dumps({"type": "list_windows"})))["windows"] if v["id"] == w["id"])["content"]
+    x, y = c["x"] + h["x"] + h["width"] - 1, c["y"] + h["y"] + h["height"] / 2
+    t.ts("drag", x, y, x + 40, y)
+    wide = lambda: ((there().get("property_settings") or {}).get("properties") or {}).get("due", {}).get("width")
+    t.wait("the width", lambda: wide() == round(h["width"] + 40))
+    t.do("undo")
+    t.wait("the width as it was", lambda: head("Date")["width"] == h["width"] and wide() is None)
+    # A column moved is where it was put, there too.
+    a, b = head("Labels"), head("Date")
+    t.ts("drag", c["x"] + a["x"] + 20, y, c["x"] + b["x"] + 10, y)
+    t.wait("the order", lambda: ((there().get("property_settings") or {}).get("order") or [None])[0] == "labels")
+    # A cell opens what it shows.
+    due, row = head("Date"), t.still("a row", lambda: t.node("Row", "Pick the handles"))
+    t.ts("click", c["x"] + due["x"] + 20, c["y"] + row["y"] + row["height"] / 2)
+    t.wait("the date’s panel", lambda: any("Date" in (v["title"] or "") for v in t.d.windows()))
+
+
+def run(name):
+    out, t = io.StringIO(), None
+    try:
+        g = TESTS[name]()
+        t = next(g)
+        with contextlib.suppress(StopIteration):
+            g.send(t)
+        return name, None
+    except BaseException:
+        traceback.print_exc(file=out)
+        if t:
+            with contextlib.suppress(Exception):
+                shot = HERE / "work" / f"app-test-{name}.png"
+                shot.parent.mkdir(exist_ok=True)
+                t.ts("shot", shot)
+                print(f"picture: {shot}", file=out)
+                print("the tree:\n" + t.text()[:1500], file=out)
+            with contextlib.suppress(Exception):
+                print("the log:\n" + "\n".join((t.d.dir / "tickbox.log").read_text().splitlines()[-12:]), file=out)
+        return name, out.getvalue()
+    finally:
+        if t:
+            t.end()
+
+
+def main():
+    args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        sys.exit(__doc__)
+    if "--list" in args:
+        return print("\n".join(TESTS))
+    jobs = 4
+    if "--jobs" in args:
+        i = args.index("--jobs")
+        jobs = int(args[i + 1])
+        del args[i : i + 2]
+    if wrong := [a for a in args if a not in TESTS]:
+        sys.exit(f"app-test: no test is called {', '.join(wrong)}")
+    failed = 0
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for r in concurrent.futures.as_completed([pool.submit(run, n) for n in args or TESTS]):
+            name, why = r.result()
+            print("ok    " + name if why is None else f"FAILED {name}\n{why}", flush=True)
+            failed += why is not None
+    print(f"{len(args or TESTS) - failed} passed, {failed} failed")
+    sys.exit(failed > 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,2786 @@
+# Written by tools/filter-words. The words of Todoist's filter queries, from
+# todoist/filterist-definitions@a778699f191c, as published in Doist's TypeScript SDK:
+#
+# The MIT License (MIT)
+#
+# Copyright (c) 2020 Doist
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+[cs]
+DEADLINE_BEFORE termin dokonceni pred~:~*
+DEADLINE_AFTER termin dokonceni po~:~*
+DEADLINE termin dokonceni~:~*
+WORKSPACE_SINGLE pracovni prostor~:~*
+DEADLINE_BEFORE deadline before~:~*
+DUE_BEFORE dokonceni pred~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+CREATED_BEFORE vytvoreno pred~:~*
+CREATED_AFTER created after~:~*
+DUE_AFTER dokonceni po~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE pridano pred~:~*
+CREATED_BEFORE vytvoreno do~:~*
+CREATED_AFTER vytvoreno po~:~*
+ASSIGNED_BY prirazeni od~:~*
+DEADLINE_BEFORE termin pred~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_BEFORE datum pred~:~*
+DATE_AFTER date after~:~*
+CREATED_BEFORE pridano do~:~*
+CREATED_AFTER pridano po~:~*
+DUE dokonceni~:~*
+DUE_AFTER due after~:~*
+DEADLINE_AFTER termin po~:~*
+CREATED vytvoreno~:~*
+ASSIGNED_TO prirazeno~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+DATE_AFTER datum po~:~*
+ADDED_BY added by~:~*
+ASSIGNED_BY priradil~:~*
+SEARCH vyhledat~:~*
+PROJECT_SINGLE project~:~*
+PROJECT_SINGLE projekt~:~*
+CREATED created~:~*
+CREATED pridano~:~*
+WORKSPACE_SINGLE prostor~:~*
+LABEL stitek~:~*
+DEADLINE termin~:~*
+CREATED tvorba~:~*
+ADDED_BY pridal~:~*
+SEARCH hledat~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DATE datum~:~*
+CREATED added~:~*
+SEARCH najit~:~*
+DATE date~:~*
+DUE due~:~*
+DUE do~:~*
+PROJECT p~:~*
+WITHIN_DAYS pristich~N~dni
+WITHIN_DAYS pristich~N~dnu
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS dalsich~N~dnu
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS do~N~dni
+WITHIN_DAYS do~N~dnu
+PRIORITY priorita~:~P
+PRIORITY priority~:~P
+NO_DUE_DATE zadne datum dokonceni
+NO_DEADLINE bez terminu dokonceni
+WITHIN_DAYS N~days
+NO_DUE_DATE nema datum dokonceni
+WITHIN_DAYS N~dni
+WITHIN_DAYS N~dnu
+PRIORITY priorita~P
+PRIORITY priority~P
+NO_DUE_DATE bez data dokonceni
+NO_PRIORITY zadna priorita
+UNCOMPLETABLE nedokoncitelne
+UNCOMPLETABLE uncompletable
+NO_PRIORITY bez priority
+NO_LABELS zadne stitky
+NO_LABELS zadny stitek
+DUE_RECURRING opakujici se
+VIEW_ALL zobrazit vse
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_LABELS nema stitek
+NO_LABELS nema stitky
+NO_DUE_DATE no due date
+NO_DEADLINE bez terminu
+NO_DEADLINE no deadline
+NO_DATE zadne datum
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+NO_LABELS bez stitku
+DUE_RECURRING opakuje se
+NO_DATE nema datum
+SUBTASK dilci ukol
+NO_LABELS no labels
+DUE_RECURRING recurring
+NO_TIME zadny cas
+ASSIGNED prirazeno
+TO_OTHERS to others
+NO_LABELS no label
+OVERDUE zpozdene
+OVERDUE zpozdeno
+NO_DATE bez data
+NO_TIME bez casu
+NO_TIME nema cas
+ASSIGNED assigned
+TO_OTHERS ostatnim
+VIEW_ALL view all
+DUE_RECURRING opakuje
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+SHARED sdileno
+TO_ME :to me:
+TO_ME :to_me:
+TO_OTHERS ostatni
+SUBTASK subtask
+SHARED shared
+TO_ME pro me
+OVERDUE pozde
+TO_ME to me
+SUBTASK dilci
+ALL :all:
+TO_ME mne
+ALL all
+ALL vse
+OVERDUE od
+
+[da]
+DUE_AFTER forfalder efter~:~*
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_BEFORE deadline inden~:~*
+DEADLINE_AFTER deadline after~:~*
+DEADLINE_AFTER deadline efter~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER oprettet efter~:~*
+CREATED_AFTER tilføjet efter~:~*
+DUE_BEFORE forfalder før~:~*
+CREATED_AFTER created after~:~*
+DEADLINE_BEFORE deadline før~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE oprettet før~:~*
+CREATED_BEFORE tilføjet før~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ADDED_BY tilføjet af~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_TO tildelt til~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_BEFORE dato inden~:~*
+DATE_AFTER date after~:~*
+DATE_AFTER dato efter~:~*
+ASSIGNED_BY tildelt af~:~*
+WORKSPACE_SINGLE arbejdsrum~:~*
+DUE forfalder~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+DATE_BEFORE dato før~:~*
+CREATED oprettet~:~*
+CREATED tilføjet~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+PROJECT_SINGLE projekt~:~*
+CREATED created~:~*
+SEARCH søgning~:~*
+LABEL etiket~:~*
+SEARCH search~:~*
+LABEL label~:~*
+CREATED added~:~*
+DATE date~:~*
+DATE dato~:~*
+DUE due~:~*
+WITHIN_DAYS inden for~N~dage
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+WITHIN_DAYS næste~N~dage
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+PRIORITY prioritet~:~P
+PRIORITY priority~:~P
+WITHIN_DAYS N~dage
+WITHIN_DAYS N~days
+PRIORITY prioritet~P
+NO_LABELS manglende etiketter
+PRIORITY priority~P
+NO_DUE_DATE ingen forfaldsdato
+NO_DUE_DATE uden forfaldsdato
+NO_LABELS manglende etiket
+NO_PRIORITY ingen prioritet
+NO_LABELS ingen etiketter
+DUE_RECURRING tilbagevendende
+NO_TIME intet tidspunkt
+TO_ME tildelt til mig
+NO_DEADLINE ingen deadline
+NO_DEADLINE uden deadline
+TO_OTHERS tildelt andre
+UNCOMPLETABLE uncompletable
+NO_LABELS ingen etiket
+VIEW_ALL alle opgaver
+PRIORITY p~P
+NO_PRIORITY no priority
+OVERDUE overskredet
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_ME tildelt mig
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+SUBTASK underopgave
+NO_DATE ingen dato
+NO_LABELS no labels
+DUE_RECURRING recurring
+OVERDUE forfalden
+OVERDUE forsinket
+NO_DATE uden dato
+TO_OTHERS til andre
+TO_OTHERS to others
+UNCOMPLETABLE uudførlig
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+VIEW_ALL vis alle
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+ASSIGNED tildelt
+TO_ME :to me:
+TO_ME :to_me:
+TO_ME til mig
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+ALL :all:
+SHARED delt
+ALL alle
+ALL all
+OVERDUE od
+
+[de]
+WITHIN_DAYS innerhalb der nächsten~N~Tage
+CREATED_AFTER hinzugefügt nach~:~*
+DEADLINE_BEFORE deadline before~:~*
+CREATED_BEFORE hinzugefügt vor~:~*
+ADDED_BY hinzugefügt von~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED hinzugefügt am~:~*
+CREATED_BEFORE created before~:~*
+ASSIGNED_BY zugewiesen von~:~*
+DEADLINE_AFTER Deadline nach~:~*
+CREATED_AFTER created after~:~*
+CREATED_AFTER erstellt nach~:~*
+ASSIGNED_TO zugewiesen an~:~*
+DEADLINE_BEFORE Deadline vor~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE erstellt vor~:~*
+DUE_AFTER fällig nach~:~*
+DATE_BEFORE date before~:~*
+CREATED erstellt am~:~*
+CREATED hinzugefügt~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DUE_BEFORE fällig vor~:~*
+DEADLINE_AFTER Frist nach~:~*
+DATE_AFTER Datum nach~:~*
+DATE_AFTER date after~:~*
+WITHIN_DAYS in den nächsten~N~Tagen
+ASSIGNED_TO zugewiesen~:~*
+DUE fällig am~:~*
+DUE_AFTER due after~:~*
+DEADLINE_BEFORE Frist vor~:~*
+DATE_BEFORE Datum vor~:~*
+WORKSPACE_SINGLE Workspace~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE Deadline~:~*
+DEADLINE deadline~:~*
+WITHIN_DAYS innerhalb von~N~Tagen
+CREATED erstellt~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE Projekt~:~*
+PROJECT_SINGLE project~:~*
+LABEL Etikett~:~*
+CREATED created~:~*
+DUE fällig~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DEADLINE Frist~:~*
+DATE Datum~:~*
+CREATED added~:~*
+SEARCH Suche~:~*
+DATE date~:~*
+WITHIN_DAYS innerhalb~N~Tagen
+DUE due~:~*
+PROJECT p~:~*
+WITHIN_DAYS binnen~N~Tagen
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+PRIORITY Priorität~:~P
+PRIORITY priority~:~P
+NO_PRIORITY keine Prioritätsstufe
+NO_DUE_DATE kein Fälligkeitsdatum
+NO_DUE_DATE ohne Fälligkeitsdatum
+NO_TIME keine Fälligkeitszeit
+WITHIN_DAYS N~Tage
+WITHIN_DAYS N~days
+NO_TIME ohne Fälligkeitszeit
+PRIORITY Priorität~P
+WITHIN_DAYS N~Tag
+PRIORITY priority~P
+UNCOMPLETABLE nicht erledigbar
+NO_PRIORITY keine Priorität
+NO_LABELS keine Etiketten
+NO_DEADLINE keine Deadline
+DUE_RECURRING wiederkehrend
+VIEW_ALL alle anzeigen
+UNCOMPLETABLE uncompletable
+NO_LABELS kein Etikett
+NO_TIME ohne Uhrzeit
+SUBTASK Unteraufgabe
+VIEW_ALL alle ansehen
+UNCOMPLETABLE unerledigbar
+PRIORITY p~P
+NO_PRIORITY no priority
+OVERDUE überfällige
+NO_DUE_DATE no due date
+NO_DEADLINE keine Frist
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+OVERDUE überfällig
+NO_DATE kein Datum
+NO_DATE ohne Datum
+NO_TIME keine Zeit
+ASSIGNED zugewiesen
+NO_LABELS no labels
+DUE_RECURRING recurring
+NO_TIME ohne Zeit
+TO_OTHERS to others
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+SHARED geteilt
+TO_ME :to me:
+TO_ME :to_me:
+TO_OTHERS anderen
+SUBTASK subtask
+SHARED shared
+TO_OTHERS andere
+TO_ME to me
+ALL :all:
+ALL alles
+TO_ME mich
+ALL alle
+TO_ME mir
+ALL all
+OVERDUE od
+
+[en]
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+CREATED_BEFORE added before~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_AFTER date after~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+SEARCH search~:~*
+LABEL label~:~*
+CREATED added~:~*
+DATE date~:~*
+DUE due~:~*
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+PRIORITY priority~:~P
+WITHIN_DAYS N~days
+PRIORITY priority~P
+UNCOMPLETABLE incompletable
+UNCOMPLETABLE uncompletable
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+NO_LABELS no labels
+DUE_RECURRING recurring
+TO_OTHERS to others
+NO_LABELS no label
+OVERDUE over due
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+ALL :all:
+ALL all
+OVERDUE od
+
+[es]
+DEADLINE_AFTER fecha limite despues del~:~*
+DEADLINE_AFTER fecha limite después del~:~*
+DEADLINE_AFTER fecha límite después del~:~*
+DEADLINE_AFTER fecha limite después de~:~*
+DEADLINE_AFTER fecha límite después de~:~*
+DEADLINE_BEFORE fecha limite antes del~:~*
+DEADLINE_BEFORE fecha límite antes del~:~*
+DEADLINE_BEFORE fecha limite antes de~:~*
+DEADLINE_BEFORE fecha límite antes de~:~*
+CREATED_AFTER añadidas después del~:~*
+CREATED_AFTER añadida después del~:~*
+CREATED_AFTER añadidas después de~:~*
+CREATED_AFTER creadas después del~:~*
+DUE_AFTER vencen después del~:~*
+CREATED_BEFORE añadidas antes del~:~*
+CREATED_AFTER añadida después de~:~*
+CREATED_AFTER creadas después de~:~*
+WORKSPACE_SINGLE espacio de trabajo~:~*
+DUE_AFTER vence despues del~:~*
+DUE_AFTER vence después del~:~*
+DUE_AFTER vencen después de~:~*
+DATE_AFTER fecha despues del~:~*
+DATE_AFTER fecha después del~:~*
+CREATED_BEFORE añadida antes del~:~*
+CREATED_BEFORE añadidas antes de~:~*
+CREATED_BEFORE creadas antes del~:~*
+DUE_BEFORE vencen antes del~:~*
+DUE_BEFORE venzan antes del~:~*
+DUE_AFTER vence después de~:~*
+DATE_AFTER fecha despues de~:~*
+DATE_AFTER fecha después de~:~*
+CREATED_BEFORE añadida antes de~:~*
+CREATED_BEFORE creadas antes de~:~*
+DUE_BEFORE vence antes del~:~*
+DUE_BEFORE vencen antes de~:~*
+DEADLINE_BEFORE deadline before~:~*
+DATE_BEFORE fecha antes del~:~*
+DUE_BEFORE vence antes de~:~*
+DEADLINE_BEFORE plazo antes de~:~*
+DEADLINE_AFTER deadline after~:~*
+DATE_BEFORE fecha antes de~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+ASSIGNED_BY asignadas por~:~*
+DEADLINE fecha limite~:~*
+DEADLINE fecha límite~:~*
+DEADLINE plazo límite~:~*
+CREATED_BEFORE added before~:~*
+ADDED_BY añadidas por~:~*
+ASSIGNED_BY asignada por~:~*
+ASSIGNED_BY asignado por~:~*
+DATE_BEFORE date before~:~*
+CREATED añadidas el~:~*
+CREATED_AFTER added after~:~*
+ADDED_BY añadida por~:~*
+ASSIGNED_TO asignadas a~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_AFTER date after~:~*
+CREATED añadida el~:~*
+CREATED creadas el~:~*
+ASSIGNED_TO asignada a~:~*
+ASSIGNED_TO asignado a~:~*
+DUE vencen el~:~*
+DUE venzan el~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+PROJECT_SINGLE proyecto~:~*
+LABEL etiqueta~:~*
+DUE vence el~:~*
+DEADLINE deadline~:~*
+CREATED añadidas~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED añadida~:~*
+CREATED creadas~:~*
+CREATED created~:~*
+WORKSPACE_SINGLE espacio~:~*
+DUE vencen~:~*
+SEARCH buscar~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DUE vence~:~*
+DEADLINE plazo~:~*
+DATE fecha~:~*
+CREATED added~:~*
+DATE date~:~*
+DUE due~:~*
+WITHIN_DAYS proximos~N~dias
+WITHIN_DAYS proximos~N~días
+WITHIN_DAYS próximos~N~dias
+WITHIN_DAYS próximos~N~días
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS en~N~dias
+WITHIN_DAYS en~N~días
+NO_DUE_DATE sin fecha de vencimiento
+PRIORITY prioridad~:~P
+NO_DUE_DATE no fecha de vencimiento
+PRIORITY priority~:~P
+WITHIN_DAYS N~days
+WITHIN_DAYS N~dias
+WITHIN_DAYS N~días
+PRIORITY prioridad~P
+PRIORITY priority~P
+NO_PRIORITY ninguna prioridad
+NO_DEADLINE sin fecha limite
+NO_DEADLINE sin fecha límite
+NO_DEADLINE sin plazo límite
+UNCOMPLETABLE descompletables
+UNCOMPLETABLE no completables
+UNCOMPLETABLE descompletable
+UNCOMPLETABLE no completable
+NO_PRIORITY sin prioridad
+NO_LABELS sin etiquetas
+UNCOMPLETABLE uncompletable
+NO_PRIORITY no prioridad
+NO_LABELS no etiquetas
+NO_LABELS sin etiqueta
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_LABELS no etiqueta
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+SHARED compartidas
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+DUE_RECURRING periodicas
+DUE_RECURRING periódicas
+OVERDUE pendientes
+SHARED compartida
+SHARED compartido
+NO_LABELS no labels
+DUE_RECURRING periódica
+DUE_RECURRING recurring
+OVERDUE pendiente
+NO_DEADLINE sin plazo
+NO_DATE sin fecha
+ASSIGNED asignadas
+TO_OTHERS to others
+SUBTASK subtareas
+VIEW_ALL ver todas
+NO_LABELS no label
+OVERDUE vencidas
+NO_DATE no fecha
+NO_TIME sin hora
+ASSIGNED asignada
+ASSIGNED asignado
+ASSIGNED assigned
+SUBTASK subtarea
+VIEW_ALL ver todo
+VIEW_ALL view all
+OVERDUE overdue
+OVERDUE vencida
+OVERDUE vencido
+NO_DATE no date
+NO_TIME no hora
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+TO_OTHERS a otros
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+ALL :all:
+ALL todas
+TO_ME a mi
+TO_ME a mí
+ALL todo
+ALL all
+OVERDUE od
+
+[fi]
+DATE_AFTER jälkeen päivämäärän~:~*
+DATE_AFTER päivämäärän jälkeen~:~*
+DATE_AFTER päivämäärä jälkeen~:~*
+DEADLINE_AFTER määräaika jälkeen~:~*
+DEADLINE_AFTER määräajan jälkeen~:~*
+DATE_BEFORE ennen päivämäärää~:~*
+DATE_BEFORE päivämäärää ennen~:~*
+CREATED_AFTER lisättiin jälkeen~:~*
+DEADLINE_BEFORE ennen määräaikaa~:~*
+DATE_BEFORE päivämäärä ennen~:~*
+ADDED_BY käyttäjän lisämä~:~*
+DUE_AFTER tehtävä jälkeen~:~*
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_BEFORE määräaika ennen~:~*
+CREATED_BEFORE lisättiin ennen~:~*
+CREATED_AFTER lisätty jälkeen~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+DUE_BEFORE tehtävä ennen~:~*
+WITHIN_DAYS seuraavien~N~päivän aikana
+CREATED_BEFORE lisätty ennen~:~*
+CREATED_AFTER created after~:~*
+CREATED_AFTER luotu jälkeen~:~*
+DATE aloituspäivä~:~*
+WITHIN_DAYS seuraavan~N~päivän aikana
+CREATED_BEFORE added before~:~*
+DATE_BEFORE date before~:~*
+CREATED_BEFORE luotu ennen~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE päivämäärä~:~*
+DATE_AFTER date after~:~*
+ASSIGNED_BY delegoinut~:~*
+DUE_AFTER due after~:~*
+DEADLINE määräaika~:~*
+CREATED lisättiin~:~*
+ASSIGNED_TO delegoitu~:~*
+WORKSPACE_SINGLE workspace~:~*
+PROJECT_SINGLE projekti~:~*
+LABEL tunniste~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+ADDED_BY lisännyt~:~*
+PROJECT_SINGLE project~:~*
+DUE tehtävä~:~*
+WITHIN_DAYS N~vuorokauden kuluessa
+CREATED created~:~*
+CREATED lisätty~:~*
+WORKSPACE_SINGLE työtila~:~*
+WITHIN_DAYS N~vuorokauden sisällä
+SEARCH search~:~*
+LABEL label~:~*
+CREATED added~:~*
+CREATED luotu~:~*
+DATE date~:~*
+SEARCH etsi~:~*
+SEARCH haku~:~*
+DUE due~:~*
+WITHIN_DAYS N~päivän kuluessa
+PROJECT p~:~*
+WITHIN_DAYS N~päivän sisällä
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+PRIORITY prioriteetti~:~P
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+PRIORITY priority~:~P
+PRIORITY prioriteetti~P
+WITHIN_DAYS N~päivää
+PRIORITY P. prioriteetti
+WITHIN_DAYS N~days
+NO_PRIORITY ilman prioriteettia
+OVERDUE päivämäärä ylitetty
+PRIORITY priority~P
+NO_PRIORITY ei prioriteettia
+NO_DUE_DATE ei tehtäväpäivää
+NO_DATE päivämäärättömät
+UNCOMPLETABLE suorittamattomat
+NO_LABELS tunnisteettomat
+NO_LABELS ei tunnisteita
+NO_DUE_DATE eräpäivättömät
+NO_DATE ei päivämäärää
+NO_DEADLINE ei määräaikaa
+NO_DATE päivämäärätön
+UNCOMPLETABLE keskeneräinen
+UNCOMPLETABLE keskeneräiset
+UNCOMPLETABLE suorittamaton
+UNCOMPLETABLE uncompletable
+NO_LABELS tunnisteeton
+OVERDUE myöhästyneet
+NO_DUE_DATE ei eräpäivää
+VIEW_ALL näytä kaikki
+PRIORITY p~P
+NO_PRIORITY no priority
+OVERDUE erääntyneet
+NO_DUE_DATE eräpäivätön
+NO_DUE_DATE no due date
+NO_DEADLINE määräajaton
+NO_DEADLINE no deadline
+NO_TIME ei eräaikaa
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+SUBTASK alitehtävät
+OVERDUE erääntynyt
+ASSIGNED delegoidut
+SUBTASK alitehtävä
+NO_LABELS no labels
+DUE_RECURRING recurring
+DUE_RECURRING toistuvat
+ASSIGNED delegoitu
+TO_OTHERS to others
+NO_LABELS no label
+DUE_RECURRING toistuva
+OVERDUE myöhässä
+NO_TIME ei aikaa
+ASSIGNED assigned
+TO_OTHERS toisille
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+TO_ME minulle
+SUBTASK subtask
+SHARED jaettu
+SHARED jaetut
+SHARED shared
+TO_OTHERS muille
+ALL kaikki
+TO_ME to me
+ALL :all:
+ALL all
+OVERDUE od
+
+[fr]
+WORKSPACE_SINGLE espace de travail~:~*
+DEADLINE_BEFORE deadline before~:~*
+CREATED_BEFORE ajouté avant le~:~*
+CREATED_AFTER ajouté après le~:~*
+DEADLINE_BEFORE échéance avant~:~*
+DEADLINE_AFTER deadline after~:~*
+DEADLINE_AFTER échéance après~:~*
+CREATED_BEFORE created before~:~*
+WITHIN_DAYS dans les~N~prochains jours
+CREATED_AFTER created after~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE ajouté avant~:~*
+CREATED_AFTER ajouté après~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+ASSIGNED_BY assigné par~:~*
+DUE_BEFORE due before~:~*
+DUE_BEFORE pour avant~:~*
+DUE_AFTER pour après~:~*
+DATE_BEFORE date avant~:~*
+DATE_AFTER date after~:~*
+DATE_AFTER date après~:~*
+CREATED_BEFORE créé avant~:~*
+CREATED_AFTER créé après~:~*
+ADDED_BY ajouté par~:~*
+SEARCH rechercher~:~*
+LABEL étiquette~:~*
+DUE_AFTER due after~:~*
+CREATED ajouté le~:~*
+ASSIGNED_TO assigné à~:~*
+WORKSPACE_SINGLE workspace~:~*
+DUE_BEFORE dû avant~:~*
+DUE_AFTER dû après~:~*
+DEADLINE deadline~:~*
+DEADLINE échéance~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+PROJECT_SINGLE projet~:~*
+CREATED ajouté~:~*
+SEARCH search~:~*
+WORKSPACE_SINGLE espace~:~*
+LABEL label~:~*
+CREATED added~:~*
+DUE pour~:~*
+DATE date~:~*
+CREATED créé~:~*
+DUE due~:~*
+DUE dû~:~*
+WITHIN_DAYS pendant~N~jours
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS d'ici~N~jours
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+PRIORITY priority~:~P
+PRIORITY priorité~:~P
+NO_DUE_DATE aucune date d'échéance
+NO_DUE_DATE pas de date d'échéance
+WITHIN_DAYS N~jours
+WITHIN_DAYS N~days
+NO_DUE_DATE sans date d'échéance
+PRIORITY priority~P
+PRIORITY priorité~P
+NO_LABELS aucune étiquettes
+NO_LABELS aucune étiquette
+NO_LABELS pas d'étiquettes
+OVERDUE anciennes tâches
+OVERDUE tâches anciennes
+NO_PRIORITY aucune priorité
+NO_PRIORITY pas de priorité
+NO_LABELS pas d'étiquette
+NO_LABELS sans étiquettes
+NO_DEADLINE aucune échéance
+NO_LABELS sans étiquette
+NO_DEADLINE pas d'échéance
+NO_PRIORITY sans priorité
+NO_DEADLINE sans échéance
+VIEW_ALL afficher tout
+VIEW_ALL tout afficher
+UNCOMPLETABLE non achevable
+UNCOMPLETABLE pas achevable
+UNCOMPLETABLE uncompletable
+NO_TIME aucune heure
+PRIORITY p~P
+NO_PRIORITY no priority
+DUE_RECURRING récurrentes
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_DATE aucune date
+NO_DATE pas de date
+NO_TIME pas d'heure
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+UNCOMPLETABLE inachevable
+DUE_RECURRING récurrente
+NO_TIME sans heure
+TO_OTHERS à d'autres
+SUBTASK sous-tâche
+NO_LABELS no labels
+DUE_RECURRING recurring
+DUE_RECURRING récurrent
+OVERDUE en retard
+NO_DATE sans date
+SHARED partagées
+TO_OTHERS to others
+VIEW_ALL tout voir
+VIEW_ALL voir tout
+NO_LABELS no label
+SHARED partagée
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+SHARED partagé
+ASSIGNED assigné
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+OVERDUE retard
+SHARED shared
+TO_OTHERS autres
+TO_ME to me
+TO_ME à moi
+ALL :all:
+ALL tout
+TO_ME moi
+ALL all
+OVERDUE od
+
+[it]
+DEADLINE_AFTER scadenza successiva a~:~*
+DEADLINE_BEFORE scadenza prima del~:~*
+CREATED_BEFORE aggiunta prima del~:~*
+DUE_BEFORE da fare prima del~:~*
+DEADLINE_BEFORE scadenza prima di~:~*
+DEADLINE_AFTER scadenza dopo del~:~*
+CREATED_BEFORE aggiunta prima di~:~*
+CREATED_AFTER aggiunta dopo del~:~*
+DUE_BEFORE da fare prima di~:~*
+DUE_AFTER da fare dopo del~:~*
+DEADLINE data di scadenza~:~*
+DEADLINE_AFTER scadenza dopo il~:~*
+CREATED data di aggiunta~:~*
+CREATED_BEFORE creata prima del~:~*
+CREATED_AFTER aggiunta dopo il~:~*
+WORKSPACE_SINGLE spazio di lavoro~:~*
+DUE_AFTER da fare dopo il~:~*
+DEADLINE_BEFORE deadline before~:~*
+CREATED_BEFORE creata prima di~:~*
+DEADLINE_BEFORE scade prima di~:~*
+DEADLINE_BEFORE scadenza entro~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE aggiunta prima~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER creata dopo il~:~*
+DEADLINE_AFTER scadenza dopo~:~*
+CREATED_AFTER aggiunta dopo~:~*
+CREATED_AFTER created after~:~*
+DUE_AFTER da fare dopo~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE creata prima~:~*
+ASSIGNED_TO assegnatario~:~*
+ASSIGNED_BY assegnata da~:~*
+ASSIGNED_BY assegnate da~:~*
+ASSIGNED_BY assegnato da~:~*
+DEADLINE scadenza il~:~*
+DATE_BEFORE date before~:~*
+CREATED aggiunta il~:~*
+CREATED_AFTER added after~:~*
+CREATED_AFTER creata dopo~:~*
+ADDED_BY aggiunta da~:~*
+ADDED_BY aggiunte da~:~*
+ADDED_BY aggiunti da~:~*
+ADDED_BY aggiunto da~:~*
+ASSIGNED_TO assegnata a~:~*
+ASSIGNED_TO assegnato a~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE da fare il~:~*
+DUE_BEFORE due before~:~*
+DEADLINE_AFTER scade dopo~:~*
+DATE_BEFORE data prima~:~*
+DATE_AFTER date after~:~*
+WITHIN_DAYS entro prossimi~N~giorni
+LABEL etichetta~:~*
+DUE_AFTER due after~:~*
+DATE_BEFORE prima del~:~*
+DATE_AFTER data dopo~:~*
+CREATED creata il~:~*
+WORKSPACE_SINGLE workspace~:~*
+PROJECT_SINGLE progetto~:~*
+DEADLINE deadline~:~*
+DEADLINE scade il~:~*
+DEADLINE scadenza~:~*
+DATE_BEFORE entro il~:~*
+DATE_BEFORE prima di~:~*
+DATE_AFTER dopo del~:~*
+WITHIN_DAYS prossimi~:~N~giorni
+WITHIN_DAYS nei prossimi~N~giorni
+CREATED aggiunta~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+DUE da fare~:~*
+DATE_AFTER dopo di~:~*
+DATE_AFTER dopo il~:~*
+CREATED created~:~*
+CREATED creata~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DEADLINE scade~:~*
+DATE_BEFORE entro~:~*
+CREATED added~:~*
+SEARCH cerca~:~*
+DATE data~:~*
+DATE date~:~*
+DATE_AFTER dopo~:~*
+WITHIN_DAYS prossimi~N~giorni
+DUE due~:~*
+PROJECT p~:~*
+WITHIN_DAYS entro~N~giorni
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS in~N~giorni
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+NO_DUE_DATE nessuna data di scadenza
+PRIORITY priority~:~P
+PRIORITY priorità~:~P
+WITHIN_DAYS N~giorni
+NO_DUE_DATE senza data di scadenza
+WITHIN_DAYS N~days
+PRIORITY priority~P
+PRIORITY priorità~P
+NO_LABELS nessuna etichetta
+NO_LABELS nessuna etichette
+NO_PRIORITY nessuna priorità
+NO_DEADLINE nessuna scadenza
+UNCOMPLETABLE non completabile
+UNCOMPLETABLE non completabili
+NO_LABELS senza etichetta
+NO_LABELS senza etichette
+NO_PRIORITY senza priorità
+NO_DEADLINE senza scadenza
+SUBTASK sotto-attività
+NO_TIME nessun orario
+UNCOMPLETABLE uncompletable
+NO_LABELS no etichetta
+NO_LABELS no etichette
+NO_DATE nessuna data
+NO_TIME senza orario
+VIEW_ALL mostra tutto
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_PRIORITY no priorità
+OVERDUE già scaduta
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_DEADLINE no scadenza
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+DUE_RECURRING ricorrente
+DUE_RECURRING ricorrenti
+NO_DATE senza data
+VIEW_ALL vedi tutto
+NO_LABELS no labels
+DUE_RECURRING recurring
+SHARED condivisa
+SHARED condivise
+SHARED condiviso
+ASSIGNED assegnata
+ASSIGNED assegnate
+ASSIGNED assegnato
+TO_OTHERS to others
+NO_LABELS no label
+ASSIGNED assigned
+TO_OTHERS ad altri
+VIEW_ALL view all
+OVERDUE overdue
+OVERDUE scaduta
+OVERDUE scadute
+OVERDUE scaduti
+OVERDUE scaduto
+NO_DATE no data
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+TO_OTHERS altri
+ALL :all:
+ALL tutte
+ALL tutti
+ALL tutto
+TO_ME a me
+ALL all
+OVERDUE od
+TO_ME io
+TO_ME me
+
+[ja]
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+CREATED_BEFORE added before~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_AFTER date after~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+ASSIGNED_BY アサインした人~:~*
+WORKSPACE_SINGLE ワークスペース~:~*
+PROJECT_SINGLE プロジェクト~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DUE_BEFORE の前に予定~:~*
+DUE_AFTER の後に予定~:~*
+DEADLINE_BEFORE の前に期限~:~*
+DEADLINE_AFTER の後に期限~:~*
+DATE_BEFORE の前の日付~:~*
+DATE_AFTER の後の日付~:~*
+CREATED added~:~*
+CREATED_BEFORE の前に作成~:~*
+CREATED_AFTER の後に作成~:~*
+DATE date~:~*
+ASSIGNED_BY アサインした人：~*
+PROJECT_SINGLE プロジェクト：~*
+LABEL ラベル~:~*
+DUE due~:~*
+DUE 予定日~:~*
+CREATED 作成日~:~*
+CREATED 追加日~:~*
+ADDED_BY 作成者~:~*
+ADDED_BY 追加者~:~*
+ASSIGNED_TO 担当者~:~*
+DUE 予定~:~*
+DUE_BEFORE の前に予定：~*
+DUE_AFTER の後に予定：~*
+DEADLINE 期限~:~*
+DEADLINE 納期~:~*
+DEADLINE 締切~:~*
+DEADLINE_BEFORE の前に期限：~*
+DEADLINE_AFTER の後に期限：~*
+DATE 日付~:~*
+DATE_BEFORE の前の日付：~*
+DATE_AFTER の後の日付：~*
+CREATED_BEFORE の前に作成：~*
+CREATED_AFTER の後に作成：~*
+ASSIGNED_TO 担当~:~*
+SEARCH 検索~:~*
+PROJECT p~:~*
+SEARCH q~:~*
+LABEL ラベル：~*
+DUE 予定日：~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+CREATED 作成日：~*
+CREATED 追加日：~*
+ADDED_BY 作成者：~*
+ADDED_BY 追加者：~*
+ASSIGNED_TO 担当者：~*
+DUE 予定：~*
+DEADLINE 期限：~*
+DEADLINE 納期：~*
+DEADLINE 締切：~*
+DEADLINE_BEFORE *より前に期限
+DEADLINE_AFTER *より後に期限
+DATE 日付：~*
+DATE_BEFORE *より前の日付
+DATE_AFTER *より後の日付
+ASSIGNED_TO 担当：~*
+SEARCH 検索：~*
+PROJECT ##~*
+DEADLINE_BEFORE *の前に期限
+DEADLINE_BEFORE *の前に納期
+DEADLINE_BEFORE *の前に締切
+DEADLINE_AFTER *の後に期限
+DEADLINE_AFTER *の後に納期
+DEADLINE_AFTER *の後に締切
+DATE_BEFORE *の前の日付
+DATE_AFTER *の後の日付
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+DUE_BEFORE *前に予定
+DUE_AFTER *後に予定
+CREATED_BEFORE *前に作成
+CREATED_BEFORE *前に追加
+CREATED_AFTER *後に作成
+CREATED_AFTER *後に追加
+DUE *に予定
+CREATED *に作成
+CREATED *に追加
+ADDED_BY *が作成
+ADDED_BY *が追加
+WITHIN_DAYS 次の~N~日間
+PRIORITY priority~:~P
+WITHIN_DAYS N~days
+WITHIN_DAYS N~日以内
+PRIORITY priority~P
+WITHIN_DAYS N~日間
+PRIORITY 優先度~:~P
+PRIORITY 優先度：~P
+PRIORITY 優先順位~P
+PRIORITY 優先度~P
+UNCOMPLETABLE uncompletable
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+NO_LABELS no labels
+DUE_RECURRING recurring
+TO_OTHERS to others
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+SHARED shared
+ASSIGNED アサイン済み
+TO_OTHERS 他のメンバー
+UNCOMPLETABLE 完了できない
+NO_PRIORITY 優先度なし
+NO_PRIORITY 優先度無し
+NO_LABELS ラベルなし
+NO_LABELS ラベル無し
+NO_DUE_DATE 予定日なし
+SHARED 共有タスク
+ASSIGNED アサイン済
+TO_ME to me
+SUBTASK サブタスク
+VIEW_ALL すべて表示
+ALL :all:
+DUE_RECURRING くり返し
+DUE_RECURRING 繰り返し
+OVERDUE 期限切れ
+NO_DEADLINE 期限なし
+NO_DEADLINE 納期なし
+NO_DEADLINE 締切なし
+NO_DATE 日付なし
+NO_TIME 時間なし
+VIEW_ALL 全部表示
+UNCOMPLETABLE 完了不可
+UNCOMPLETABLE 完了不能
+OVERDUE 期限後
+TO_OTHERS 他の人
+ALL all
+ALL すべて
+OVERDUE od
+SHARED 共有
+TO_ME 自分
+ALL 全部
+TO_ME 私
+
+[ko]
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+CREATED_BEFORE added before~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_AFTER date after~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+DEADLINE_BEFORE 전에 마감일~:~*
+DEADLINE_AFTER 후에 마감일~:~*
+CREATED_BEFORE 전에 생성된~:~*
+CREATED_BEFORE 전에 추가된~:~*
+CREATED_AFTER 후에 생성된~:~*
+CREATED_AFTER 후에 추가된~:~*
+ADDED_BY 추가한 사람~:~*
+ASSIGNED_TO 할당된 사람~:~*
+ASSIGNED_BY 할당한 사람~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DUE_BEFORE 전에 마감~:~*
+DUE_AFTER 후에 마감~:~*
+DATE_BEFORE 전에 날짜~:~*
+DATE_AFTER 후에 날짜~:~*
+CREATED added~:~*
+WORKSPACE_SINGLE 작업 영역~:~*
+PROJECT_SINGLE 프로젝트~:~*
+DATE date~:~*
+DUE due~:~*
+DEADLINE 마감일~:~*
+CREATED 생성된~:~*
+CREATED 추가된~:~*
+LABEL 라벨~:~*
+DUE 마감~:~*
+DATE 날짜~:~*
+SEARCH 검색~:~*
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+DEADLINE_BEFORE *전에 마감일
+DEADLINE_AFTER *후에 마감일
+CREATED_BEFORE *전에 생성된
+CREATED_BEFORE *전에 추가된
+CREATED_AFTER *후에 생성된
+CREATED_AFTER *후에 추가된
+PROJECT ##~*
+DUE_BEFORE *전에 마감
+DUE_AFTER *후에 마감
+DEADLINE *에 마감일
+DATE_BEFORE *전에 날짜
+DATE_AFTER *후에 날짜
+WITHIN_DAYS next~N~days
+CREATED *에 생성된
+CREATED *에 추가된
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+DUE *에 마감
+PRIORITY priority~:~P
+WITHIN_DAYS 다음~N~일
+WITHIN_DAYS N~days
+WITHIN_DAYS N~일 이내
+PRIORITY 우선 순위~:~P
+PRIORITY priority~P
+WITHIN_DAYS N~일
+PRIORITY 우선 순위~P
+UNCOMPLETABLE uncompletable
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+NO_LABELS no labels
+DUE_RECURRING recurring
+TO_OTHERS to others
+NO_PRIORITY 우선 순위 없음
+NO_LABELS no label
+NO_DUE_DATE 마감 날짜 없음
+ASSIGNED assigned
+TO_OTHERS 다름 사람들에게
+VIEW_ALL view all
+OVERDUE overdue
+OVERDUE 마감일이 지난
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+UNCOMPLETABLE 완료 불가능한
+OVERDUE 기한이 지난
+OVERDUE 마감이 지난
+NO_DEADLINE 마감일 없음
+SHARED shared
+NO_LABELS 라벨 없음
+NO_DATE 날짜 없음
+NO_TIME 시간 없음
+TO_ME to me
+SUBTASK 하위 작업
+VIEW_ALL 모두 보기
+VIEW_ALL 전체 보기
+ALL :all:
+SHARED 공유된
+ASSIGNED 할당된
+TO_ME 나에게
+ALL all
+DUE_RECURRING 반복
+OVERDUE od
+ALL 모두
+ALL 전체
+
+[nb]
+DUE_AFTER forfaller etter~:~*
+DUE_AFTER må gjøres etter~:~*
+DEADLINE_BEFORE deadline before~:~*
+CREATED_AFTER opprettet etter~:~*
+DEADLINE_AFTER deadline after~:~*
+DEADLINE_AFTER deadline etter~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER lagt til etter~:~*
+DUE_BEFORE forfaller før~:~*
+DUE_BEFORE må gjøres før~:~*
+DUE_AFTER forfalt etter~:~*
+DEADLINE_AFTER frist passert~:~*
+CREATED_BEFORE opprettet før~:~*
+CREATED_AFTER created after~:~*
+CREATED_AFTER tilføyd etter~:~*
+WORKSPACE_SINGLE arbeidsområde~:~*
+DEADLINE_BEFORE deadline før~:~*
+DATE_AFTER dato passert~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE lagt til før~:~*
+ASSIGNED_BY tilordnet av~:~*
+WORKSPACE_SINGLE arbeidsplass~:~*
+DUE_BEFORE forfalt før~:~*
+DEADLINE_BEFORE frist innen~:~*
+DEADLINE_AFTER frist etter~:~*
+DATE_BEFORE date before~:~*
+CREATED_BEFORE tilføyd før~:~*
+CREATED_AFTER added after~:~*
+CREATED_AFTER laget etter~:~*
+ADDED_BY lagt til av~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_TO tildelt til~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_BEFORE dato innen~:~*
+DATE_AFTER date after~:~*
+DATE_AFTER dato etter~:~*
+ADDED_BY tilføyd av~:~*
+ASSIGNED_BY tildelt av~:~*
+DUE forfaller~:~*
+DUE må gjøres~:~*
+DUE_AFTER due after~:~*
+DEADLINE_BEFORE frist før~:~*
+CREATED opprettet~:~*
+CREATED_BEFORE laget før~:~*
+SEARCH søk etter~:~*
+WORKSPACE_SINGLE workspace~:~*
+PROJECT_SINGLE prosjekt~:~*
+DEADLINE deadline~:~*
+DATE_BEFORE dato før~:~*
+CREATED lagt til~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+LABEL etikett~:~*
+DUE forfalt~:~*
+CREATED created~:~*
+CREATED tilføyd~:~*
+ASSIGNED_TO tildelt~:~*
+ASSIGNED_BY gitt av~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DEADLINE frist~:~*
+CREATED added~:~*
+CREATED laget~:~*
+DATE date~:~*
+DATE dato~:~*
+DUE due~:~*
+SEARCH søk~:~*
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS innen~N~dager
+WITHIN_DAYS neste~N~dager
+WITHIN_DAYS within~N~days
+WITHIN_DAYS N~neste dagene
+PROJECT ##~*
+WITHIN_DAYS før~N~dager
+WITHIN_DAYS innen~N~dag
+WITHIN_DAYS next~N~days
+WITHIN_DAYS N~neste dager
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+PRIORITY prioritet~:~P
+PRIORITY priority~:~P
+NO_TIME ikke forfallstidspunkt
+WITHIN_DAYS N~dager
+SUBTASK underliggende oppgave
+UNCOMPLETABLE ikke mulig å fullføre
+WITHIN_DAYS N~days
+NO_DUE_DATE mangler forfallsdato
+PRIORITY prioritet~P
+PRIORITY viktighet~P
+NO_LABELS ikke noen etiketter
+WITHIN_DAYS N~dag
+PRIORITY priority~P
+NO_DUE_DATE ingen forfallsdato
+NO_TIME ikke noe tidspunkt
+UNCOMPLETABLE kan ikke fullføres
+NO_PRIORITY mangler prioritet
+NO_PRIORITY prioritet mangler
+NO_LABELS ikke noen etikett
+NO_LABELS mangler etiketter
+NO_DUE_DATE ikke forfallsdato
+NO_DUE_DATE uten forfallsdato
+NO_PRIORITY ingen prioritet
+NO_LABELS ingen etiketter
+NO_LABELS mangler etikett
+DUE_RECURRING tilbakevendende
+NO_DEADLINE har ikke frist
+NO_TIME ikke tidspunkt
+NO_LABELS ingen etikett
+NO_DATE har ikke dato
+TO_OTHERS tildelt andre
+SUBTASK under-oppgave
+VIEW_ALL alle oppgaver
+UNCOMPLETABLE uncompletable
+DUE_RECURRING returnerende
+NO_DATE mangler dato
+SUBTASK underoppgave
+PRIORITY p~P
+NO_PRIORITY no priority
+DUE_RECURRING gjentagende
+OVERDUE har forfalt
+NO_DUE_DATE no due date
+NO_DEADLINE ingen frist
+NO_DEADLINE no deadline
+TO_ME tildelt meg
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+UNCOMPLETABLE ufullførbar
+OVERDUE har utløpt
+NO_DEADLINE ikke frist
+NO_DATE ingen dato
+NO_LABELS no labels
+DUE_RECURRING recurring
+OVERDUE er utløpt
+NO_DATE uten dato
+NO_TIME ingen tid
+ASSIGNED tilordnet
+TO_OTHERS for andre
+TO_OTHERS til andre
+TO_OTHERS to others
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+VIEW_ALL vis alle
+OVERDUE forfalt
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+ASSIGNED tildelt
+TO_ME :to me:
+TO_ME :to_me:
+TO_ME for meg
+TO_ME til meg
+SUBTASK subtask
+VIEW_ALL se alle
+OVERDUE utløpt
+SHARED shared
+TO_ME to me
+ALL :all:
+SHARED delt
+ASSIGNED gitt
+ALL alle
+ALL all
+ALL alt
+OVERDUE od
+
+[nl]
+DEADLINE_BEFORE deadline before~:~*
+CREATED_BEFORE aangemaakt voor~:~*
+CREATED_BEFORE toegevoegd voor~:~*
+ADDED_BY toegevoegd door~:~*
+ASSIGNED_BY toegewezen door~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+ASSIGNED_TO toegewezen aan~:~*
+DEADLINE_BEFORE deadline voor~:~*
+CREATED toegevoegd op~:~*
+CREATED_AFTER aangemaakt na~:~*
+CREATED_AFTER created after~:~*
+CREATED_AFTER toegevoegd na~:~*
+DUE_BEFORE te doen voor~:~*
+CREATED_BEFORE added before~:~*
+DEADLINE_AFTER deadline na~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DUE_AFTER te doen na~:~*
+DATE_BEFORE datum voor~:~*
+DATE_AFTER date after~:~*
+CREATED aangemaakt~:~*
+CREATED toegevoegd~:~*
+ASSIGNED_TO toegewezen~:~*
+WORKSPACE_SINGLE werkruimte~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+DATE_AFTER datum na~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+DUE te doen~:~*
+CREATED created~:~*
+SEARCH search~:~*
+SEARCH zoeken~:~*
+LABEL label~:~*
+DATE datum~:~*
+WITHIN_DAYS aankomende~N~dagen
+CREATED added~:~*
+DATE date~:~*
+SEARCH zoek~:~*
+DUE due~:~*
+WITHIN_DAYS komende~N~dagen
+PROJECT p~:~*
+WITHIN_DAYS binnen~N~dagen
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS in~N~dagen
+PRIORITY prioriteit~:~P
+PRIORITY priority~:~P
+WITHIN_DAYS N~dagen
+PRIORITY prioriteit~P
+WITHIN_DAYS N~days
+PRIORITY priority~P
+NO_PRIORITY zonder prioriteit
+UNCOMPLETABLE niet voltooibaar
+NO_PRIORITY geen prioriteit
+NO_DEADLINE zonder deadline
+NO_DUE_DATE zonder termijn
+VIEW_ALL alles bekijken
+NO_LABELS zonder labels
+OVERDUE over deadline
+NO_DEADLINE geen deadline
+UNCOMPLETABLE onvoltooibaar
+UNCOMPLETABLE uncompletable
+NO_LABELS zonder label
+NO_DUE_DATE geen termijn
+NO_DATE zonder datum
+VIEW_ALL bekijk alles
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_LABELS geen labels
+DUE_RECURRING terugkerend
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_TIME zonder tijd
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+TO_OTHERS aan anderen
+NO_LABELS geen label
+OVERDUE over datum
+NO_DATE geen datum
+ASSIGNED toegewezen
+NO_LABELS no labels
+DUE_RECURRING recurring
+OVERDUE over tijd
+NO_TIME geen tijd
+TO_OTHERS to others
+VIEW_ALL zie alles
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+SHARED gedeeld
+TO_ME :to me:
+TO_ME :to_me:
+TO_ME aan mij
+SUBTASK subtaak
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+ALL :all:
+ALL alles
+ALL alle
+ALL all
+OVERDUE od
+
+[pl]
+DEADLINE_BEFORE termin ostateczny przed~:~*
+DEADLINE_AFTER termin ostateczny po~:~*
+DUE_BEFORE do wykonania przed~:~*
+DUE_BEFORE do zrobienia przed~:~*
+WORKSPACE_SINGLE przestrzeń robocza~:~*
+DEADLINE termin ostateczny~:~*
+ASSIGNED_BY przypisane przez~:~*
+DUE_AFTER do wykonania po~:~*
+DUE_AFTER do zrobienia po~:~*
+DEADLINE_BEFORE deadline before~:~*
+CREATED_BEFORE utworzone przed~:~*
+CREATED_BEFORE utworzono przed~:~*
+DEADLINE_BEFORE deadline przed~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+ASSIGNED_TO przypisane dla~:~*
+DEADLINE_BEFORE dedlajn przed~:~*
+CREATED_AFTER created after~:~*
+ASSIGNED_TO przypisane do~:~*
+DUE do wykonania~:~*
+DUE do zrobienia~:~*
+DATE_BEFORE termin przed~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE dodane przed~:~*
+CREATED_BEFORE dodano przed~:~*
+CREATED_AFTER utworzone po~:~*
+CREATED_AFTER utworzono po~:~*
+ADDED_BY dodane przez~:~*
+ADDED_BY dodano przez~:~*
+DEADLINE_AFTER deadline po~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DEADLINE_AFTER dedlajn po~:~*
+DATE_AFTER date after~:~*
+WORKSPACE_SINGLE przestrzeń~:~*
+DUE_AFTER due after~:~*
+DATE_AFTER termin po~:~*
+CREATED utworzone~:~*
+CREATED utworzono~:~*
+CREATED_AFTER dodane po~:~*
+CREATED_AFTER dodano po~:~*
+WORKSPACE_SINGLE workspace~:~*
+LABEL etykieta~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+SEARCH wyszukaj~:~*
+PROJECT_SINGLE project~:~*
+PROJECT_SINGLE projekt~:~*
+DEADLINE dedlajn~:~*
+CREATED created~:~*
+DATE termin~:~*
+CREATED dodane~:~*
+CREATED dodano~:~*
+SEARCH search~:~*
+SEARCH szukaj~:~*
+SEARCH znajdź~:~*
+LABEL label~:~*
+CREATED added~:~*
+DATE date~:~*
+DUE due~:~*
+WITHIN_DAYS w trakcie~N~dni
+PROJECT p~:~*
+WITHIN_DAYS następne~N~dni
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS kolejne~N~dni
+WITHIN_DAYS w ciągu~N~dni
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+NO_DEADLINE brak terminu ostatecznego
+WITHIN_DAYS za~N~dni
+NO_DEADLINE bez terminu ostatecznego
+UNCOMPLETABLE niemożliwe do ukończenia
+PRIORITY priorytet~:~P
+PRIORITY priority~:~P
+WITHIN_DAYS N~dzień
+WITHIN_DAYS N~days
+PRIORITY priorytet~P
+WITHIN_DAYS N~dni
+PRIORITY priority~P
+VIEW_ALL zobacz wszystkie
+NO_PRIORITY brak priorytetu
+VIEW_ALL pokaż wszystkie
+VIEW_ALL zobacz wszystko
+NO_PRIORITY bez priorytetu
+VIEW_ALL pokaż wszystko
+NO_LABELS brak etykiety
+NO_DEADLINE brak deadline
+SHARED współdzielone
+UNCOMPLETABLE uncompletable
+NO_LABELS bez etykiety
+NO_LABELS brak etykiet
+NO_DUE_DATE brak terminu
+NO_DEADLINE bez deadline
+NO_TIME brak godziny
+SHARED udostępnione
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_LABELS bez etykiet
+DUE_RECURRING powtarzalne
+NO_DUE_DATE bez terminu
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_TIME bez godziny
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+SUBTASK pod zadanie
+SUBTASK pod-zadanie
+ASSIGNED przypisane
+TO_OTHERS dla innych
+SUBTASK podzadanie
+NO_LABELS no labels
+DUE_RECURRING cykliczne
+DUE_RECURRING recurring
+NO_DATE brak daty
+TO_OTHERS do innych
+TO_OTHERS to others
+ALL wszystkie
+NO_LABELS no label
+NO_DATE bez daty
+ASSIGNED assigned
+TO_ME dla mnie
+VIEW_ALL view all
+ALL wszystko
+OVERDUE overdue
+OVERDUE zaległe
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+TO_ME do mnie
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+ALL :all:
+ALL all
+OVERDUE od
+
+[pt]
+DUE_AFTER com vencimento depois de~:~*
+DUE_BEFORE com vencimento antes de~:~*
+CREATED_AFTER adicionadas depois de~:~*
+DUE_AFTER para fazer depois de~:~*
+DATE_AFTER vencimento depois de~:~*
+CREATED_BEFORE adicionadas antes de~:~*
+CREATED_AFTER adicionada depois de~:~*
+CREATED_AFTER adicionado depois de~:~*
+DUE_BEFORE para fazer antes de~:~*
+DATE_BEFORE vencimento antes de~:~*
+CREATED_BEFORE adicionada antes de~:~*
+CREATED_BEFORE adicionado antes de~:~*
+WORKSPACE_SINGLE espaço de trabalho~:~*
+DUE com vencimento em~:~*
+CREATED_AFTER criadas depois de~:~*
+CREATED_BEFORE criadas antes de~:~*
+CREATED_AFTER criada depois de~:~*
+CREATED_AFTER criado depois de~:~*
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER prazo depois de~:~*
+CREATED_BEFORE criada antes de~:~*
+CREATED_BEFORE criado antes de~:~*
+DEADLINE_BEFORE prazo antes de~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED adicionadas em~:~*
+CREATED_BEFORE created before~:~*
+ADDED_BY adicionado por~:~*
+CREATED adicionada em~:~*
+CREATED adicionado em~:~*
+CREATED_AFTER created after~:~*
+ASSIGNED_BY delegadas por~:~*
+CREATED_BEFORE added before~:~*
+ASSIGNED_BY delegada por~:~*
+ASSIGNED_BY delegado por~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_TO delegadas a~:~*
+ASSIGNED_BY assigned by~:~*
+DUE para fazer~:~*
+DUE_BEFORE due before~:~*
+DATE vencimento~:~*
+DATE_AFTER date after~:~*
+CREATED criadas em~:~*
+ASSIGNED_TO delegada a~:~*
+ASSIGNED_TO delegado a~:~*
+DUE_AFTER due after~:~*
+CREATED criada em~:~*
+CREATED criado em~:~*
+SEARCH Pesquisar~:~*
+WORKSPACE_SINGLE workspace~:~*
+LABEL etiqueta~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+PROJECT_SINGLE projeto~:~*
+CREATED created~:~*
+SEARCH Buscar~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DEADLINE prazo~:~*
+CREATED added~:~*
+DATE date~:~*
+DUE due~:~*
+WITHIN_DAYS dentro de~N~dias
+WITHIN_DAYS próximos~N~dias
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS em~N~dias
+PRIORITY prioridade~:~P
+PRIORITY priority~:~P
+NO_DUE_DATE sem data de vencimento
+NO_DUE_DATE sem data de conclusão
+PRIORITY prioridade~P
+WITHIN_DAYS N~days
+WITHIN_DAYS N~dias
+PRIORITY priority~P
+NO_PRIORITY nenhuma prioridade
+UNCOMPLETABLE não completável
+NO_PRIORITY sem prioridade
+TO_OTHERS para terceiros
+NO_LABELS sem etiquetas
+SHARED compartilhado
+UNCOMPLETABLE incompletável
+UNCOMPLETABLE uncompletable
+NO_LABELS sem etiqueta
+NO_DEADLINE sem deadline
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_TIME sem horário
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+TO_OTHERS para outros
+DUE_RECURRING recorrente
+ASSIGNED delegada a
+NO_LABELS no labels
+DUE_RECURRING recurring
+OVERDUE atrasadas
+NO_DEADLINE sem prazo
+ASSIGNED delegadas
+TO_OTHERS to others
+SUBTASK subtarefa
+VIEW_ALL ver todas
+VIEW_ALL ver todos
+NO_LABELS no label
+OVERDUE atrasada
+OVERDUE atrasado
+OVERDUE vencidas
+NO_DATE sem data
+ASSIGNED assigned
+ASSIGNED delegada
+ASSIGNED delegado
+TO_ME para mim
+VIEW_ALL ver tudo
+VIEW_ALL view all
+OVERDUE overdue
+OVERDUE vencida
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+SHARED shared
+TO_ME to me
+ALL :all:
+ALL todas
+ALL todos
+ALL tudo
+ALL all
+OVERDUE od
+
+[ru]
+WORKSPACE_SINGLE рабочее пространство~:~*
+DUE_AFTER к выполнению после~:~*
+DUE_BEFORE к выполнению до~:~*
+DUE_AFTER выполнить после~:~*
+DEADLINE_BEFORE deadline before~:~*
+CREATED_AFTER добавлено после~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+DEADLINE_AFTER дедлайн после~:~*
+CREATED_AFTER created after~:~*
+CREATED_AFTER создана после~:~*
+CREATED_AFTER создано после~:~*
+ASSIGNED_TO Назначено для~:~*
+DUE к выполнению~:~*
+DUE_BEFORE выполнить до~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE добавлено до~:~*
+WORKSPACE_SINGLE пространство~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_TO исполнитель~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DEADLINE_BEFORE дедлайн до~:~*
+DATE_AFTER date after~:~*
+DATE_AFTER срок после~:~*
+CREATED_BEFORE создана до~:~*
+CREATED_BEFORE создано до~:~*
+DUE выполнить~:~*
+DUE_AFTER due after~:~*
+CREATED добавлено~:~*
+ASSIGNED_BY назначено~:~*
+ASSIGNED_BY назначила~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+ADDED_BY добавила~:~*
+ASSIGNED_BY назначил~:~*
+PROJECT_SINGLE project~:~*
+DEADLINE дедлайн~:~*
+DATE_BEFORE срок до~:~*
+CREATED created~:~*
+CREATED создана~:~*
+CREATED создано~:~*
+ADDED_BY добавил~:~*
+PROJECT_SINGLE проект~:~*
+SEARCH search~:~*
+LABEL label~:~*
+LABEL метка~:~*
+CREATED added~:~*
+SEARCH поиск~:~*
+DATE date~:~*
+DATE срок~:~*
+DUE due~:~*
+WITHIN_DAYS следующие~N~дней
+WITHIN_DAYS следующий~N~день
+WITHIN_DAYS следующие~N~дня
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS за~N~день
+WITHIN_DAYS за~N~дней
+WITHIN_DAYS за~N~дня
+PRIORITY приоритет~:~P
+PRIORITY priority~:~P
+WITHIN_DAYS N~days
+WITHIN_DAYS N~день
+WITHIN_DAYS N~дней
+PRIORITY приоритет~P
+WITHIN_DAYS N~дня
+PRIORITY priority~P
+NO_PRIORITY без приоритета
+NO_PRIORITY нет приоритета
+VIEW_ALL посмотреть все
+DUE_RECURRING повторяющиеся
+UNCOMPLETABLE uncompletable
+UNCOMPLETABLE незавершаемая
+UNCOMPLETABLE незавершаемые
+DUE_RECURRING рекуррентные
+OVERDUE просроченные
+NO_DEADLINE без дедлайна
+NO_DEADLINE нет дедлайна
+VIEW_ALL показать все
+PRIORITY p~P
+NO_PRIORITY no priority
+DUE_RECURRING повторяется
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_TIME без времени
+NO_TIME нет времени
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+OVERDUE просрочено
+NO_LABELS no labels
+NO_LABELS без метки
+NO_LABELS без меток
+NO_LABELS нет метки
+NO_LABELS нет меток
+DUE_RECURRING recurring
+OVERDUE посрочены
+NO_DUE_DATE без срока
+NO_DUE_DATE нет срока
+ASSIGNED назначена
+ASSIGNED назначено
+TO_OTHERS to others
+TO_OTHERS остальные
+SUBTASK подзадача
+NO_LABELS no label
+NO_DATE без даты
+NO_DATE нет даты
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+SHARED shared
+TO_OTHERS другие
+TO_OTHERS другим
+SHARED общая
+SHARED общие
+TO_ME to me
+ALL :all:
+TO_ME мне
+ALL all
+ALL все
+ALL всё
+OVERDUE od
+
+[sv]
+DUE_BEFORE förfaller innan~:~*
+DUE_AFTER förfaller efter~:~*
+DEADLINE_BEFORE deadline before~:~*
+DUE_BEFORE förfaller före~:~*
+DEADLINE_BEFORE deadline innan~:~*
+DEADLINE_AFTER deadline after~:~*
+DEADLINE_AFTER deadline efter~:~*
+CREATED_BEFORE created before~:~*
+CREATED_BEFORE skapades innan~:~*
+CREATED_BEFORE tillagda innan~:~*
+CREATED_AFTER skapades efter~:~*
+CREATED_AFTER tillagda efter~:~*
+ASSIGNED_TO tilldelad till~:~*
+ASSIGNED_TO tilldelat till~:~*
+ASSIGNED_BY tilldelades av~:~*
+DEADLINE_BEFORE deadline före~:~*
+CREATED_BEFORE tillagd innan~:~*
+CREATED_BEFORE tillagda före~:~*
+CREATED_BEFORE tillagt innan~:~*
+CREATED_AFTER created after~:~*
+CREATED_AFTER skapade efter~:~*
+CREATED_AFTER tillagd efter~:~*
+CREATED_AFTER tillagt efter~:~*
+CREATED_BEFORE added before~:~*
+CREATED_BEFORE skapad innan~:~*
+CREATED_BEFORE skapat innan~:~*
+CREATED_BEFORE tillagd före~:~*
+CREATED_AFTER skapad efter~:~*
+CREATED_AFTER skapat efter~:~*
+ASSIGNED_BY tilldelad av~:~*
+ASSIGNED_BY tilldelat av~:~*
+DATE_BEFORE date before~:~*
+DATE_BEFORE datum innan~:~*
+DATE_AFTER datum efter~:~*
+CREATED_BEFORE skapad före~:~*
+CREATED_BEFORE skapat före~:~*
+CREATED_AFTER added after~:~*
+ADDED_BY tillagda av~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DUE_BEFORE förf innan~:~*
+DUE_AFTER förf efter~:~*
+DATE_BEFORE datum före~:~*
+DATE_AFTER date after~:~*
+ADDED_BY tillagd av~:~*
+ADDED_BY tillagt av~:~*
+DUE förfaller~:~*
+DUE_BEFORE förf före~:~*
+DUE_AFTER due after~:~*
+ASSIGNED_TO tilldelad~:~*
+ASSIGNED_TO tilldelat~:~*
+SEARCH sök efter~:~*
+WORKSPACE_SINGLE arbetsyta~:~*
+WORKSPACE_SINGLE workspace~:~*
+DUE_AFTER ff efter~:~*
+DEADLINE deadline~:~*
+CREATED skapades~:~*
+CREATED tillades~:~*
+CREATED tillagda~:~*
+ADDED_BY added by~:~*
+ASSIGNED_TO ansvarig~:~*
+PROJECT_SINGLE project~:~*
+PROJECT_SINGLE projekt~:~*
+LABEL etikett~:~*
+DUE_BEFORE ff före~:~*
+CREATED created~:~*
+CREATED skapade~:~*
+CREATED tillagd~:~*
+CREATED tillagt~:~*
+SEARCH sökning~:~*
+CREATED skapad~:~*
+CREATED skapat~:~*
+SEARCH search~:~*
+SEARCH sök på~:~*
+LABEL label~:~*
+DATE datum~:~*
+CREATED added~:~*
+DUE förf~:~*
+DATE date~:~*
+DUE due~:~*
+DATE dat~:~*
+WITHIN_DAYS kommande~N~dagar
+SEARCH sök~:~*
+DUE ff~:~*
+PROJECT p~:~*
+WITHIN_DAYS kommande~N~dar
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS nästa~N~dagar
+WITHIN_DAYS within~N~days
+WITHIN_DAYS inom~N~dagar
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+WITHIN_DAYS nästa~N~dar
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS inom~N~dar
+PRIORITY prioritet~:~P
+PRIORITY priority~:~P
+WITHIN_DAYS N~dagar
+UNCOMPLETABLE går inte att slutföra
+WITHIN_DAYS N~days
+PRIORITY prioritet~P
+WITHIN_DAYS N~dar
+NO_DUE_DATE inget förfallodatum
+PRIORITY prio~:~P
+PRIORITY priority~P
+NO_DUE_DATE utan förfallodatum
+NO_PRIORITY ingen prioritet
+NO_DEADLINE deadline saknas
+UNCOMPLETABLE inte slutförbar
+PRIORITY prio~P
+NO_PRIORITY utan prioritet
+NO_LABELS inga etiketter
+NO_LABELS utan etiketter
+NO_DEADLINE ingen deadline
+NO_LABELS ingen etikett
+OVERDUE har förfallit
+NO_DEADLINE utan deadline
+UNCOMPLETABLE ej slutförbar
+UNCOMPLETABLE uncompletable
+NO_LABELS utan etikett
+DUE_RECURRING återkommande
+OVERDUE är förfallna
+NO_DATE datum saknas
+SUBTASK underuppgift
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+NO_DATE ingen datum
+NO_DATE inget datum
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+UNCOMPLETABLE oslutförbar
+NO_PRIORITY ingen prio
+NO_DUE_DATE ingen förf
+NO_DUE_DATE inget förf
+NO_DATE utan datum
+NO_TIME tid saknas
+TO_OTHERS till andra
+NO_PRIORITY utan prio
+NO_LABELS no labels
+DUE_RECURRING recurring
+DUE_RECURRING upprepade
+OVERDUE förfallen
+OVERDUE förfallet
+OVERDUE förfallna
+NO_DUE_DATE utan förf
+NO_TIME ingen tid
+ASSIGNED tilldelad
+TO_OTHERS to others
+SUBTASK underuppg
+VIEW_ALL visa alla
+NO_LABELS no label
+DUE_RECURRING upprepad
+NO_DATE ej datum
+NO_TIME utan tid
+ASSIGNED ansvarig
+ASSIGNED assigned
+TO_ME till mej
+TO_ME till mig
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+VIEW_ALL se alla
+NO_TIME ej tid
+SHARED delade
+SHARED shared
+DUE_RECURRING återk
+SHARED delad
+SHARED delat
+TO_ME to me
+TO_OTHERS andra
+ALL :all:
+ALL alla
+TO_ME mej
+TO_ME mig
+ALL all
+OVERDUE od
+SUBTASK uu
+
+[tr]
+CREATED_AFTER oluşturulma tarihi şundan sonra~:~*
+CREATED_BEFORE oluşturulma tarihi şundan önce~:~*
+CREATED_AFTER şu tarihten sonra oluşturulan~:~*
+CREATED_AFTER şu tarihten sonra oluşturuldu~:~*
+DEADLINE_AFTER son tarihi şu tarihten sonra~:~*
+CREATED_BEFORE şu tarihten önce oluşturulan~:~*
+CREATED_BEFORE şu tarihten önce oluşturuldu~:~*
+DEADLINE_BEFORE son tarihi şu tarihten önce~:~*
+DUE_AFTER bitiş tarihi şundan sonra~:~*
+CREATED_AFTER şu tarihten sonra eklendi~:~*
+DUE_BEFORE bitiş tarihi şundan önce~:~*
+DATE_AFTER tarihi şu tarihten sonra~:~*
+CREATED_BEFORE şu tarihten önce eklendi~:~*
+ADDED_BY şunun tarafından eklendi~:~*
+DEADLINE_AFTER son tarihi şundan sonra~:~*
+DATE_BEFORE tarihi şu tarihten önce~:~*
+DEADLINE_BEFORE son tarihi şundan önce~:~*
+DEADLINE_AFTER son tarih şundan sonra~:~*
+DEADLINE_BEFORE son tarih şundan önce~:~*
+CREATED_AFTER şundan sonra eklendi~:~*
+DUE_AFTER bitişi şundan sonra~:~*
+DATE_AFTER tarihi şundan sonra~:~*
+CREATED oluşturulduğu tarih~:~*
+CREATED_BEFORE şundan önce eklendi~:~*
+DUE_AFTER şundan sonra biten~:~*
+DATE_BEFORE tarihi şundan önce~:~*
+DATE_AFTER tarih şundan sonra~:~*
+CREATED oluşturulma tarihi~:~*
+CREATED şu tarihte eklendi~:~*
+DUE_BEFORE şundan önce biten~:~*
+DATE_BEFORE tarih şundan önce~:~*
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED eklenme tarihi~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+WORKSPACE_SINGLE çalışma alanı~:~*
+DUE bitiş tarihi~:~*
+DUE bitiş zamanı~:~*
+CREATED_BEFORE added before~:~*
+ADDED_BY ekleyen kişi~:~*
+WORKSPACE_SINGLE çalışmaalanı~:~*
+LABEL etiket ismi~:~*
+DUE_BEFORE şundan önce~:~*
+DATE_BEFORE date before~:~*
+CREATED oluşturuldu~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_TO atanan kişi~:~*
+ASSIGNED_TO şuna atanan~:~*
+ASSIGNED_BY assigned by~:~*
+ASSIGNED_BY atayan kişi~:~*
+PROJECT_SINGLE proje ismi~:~*
+DUE_BEFORE due before~:~*
+DEADLINE son tarihi~:~*
+DATE_AFTER date after~:~*
+ASSIGNED_BY *tarafından atanan
+DUE_AFTER due after~:~*
+DEADLINE son tarih~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+SEARCH şunu ara~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+CREATED eklendi~:~*
+ADDED_BY ekleyen~:~*
+LABEL etiket~:~*
+DATE tarihi~:~*
+ASSIGNED_TO atanan~:~*
+ASSIGNED_BY atayan~:~*
+SEARCH search~:~*
+PROJECT_SINGLE proje~:~*
+LABEL label~:~*
+DUE bitiş~:~*
+DATE tarih~:~*
+CREATED added~:~*
+DATE date~:~*
+SEARCH arat~:~*
+DUE due~:~*
+SEARCH ara~:~*
+PRIORITY öncelik seviyesi~:~P
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS gelecek~N~gün
+WITHIN_DAYS sonraki~N~gün
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+WITHIN_DAYS N~gün boyunca
+ASSIGNED_TO +~*
+PRIORITY öncelik seviyesi~P
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS N~gün içinde
+PRIORITY priority~:~P
+PRIORITY önceliği~:~P
+PRIORITY öncelik~:~P
+WITHIN_DAYS N~günde
+NO_PRIORITY öncelik seviyesi yok
+WITHIN_DAYS N~days
+WITHIN_DAYS N~gün
+PRIORITY priority~P
+PRIORITY önceliği~P
+NO_DEADLINE son tarihi olmayan
+PRIORITY öncelik~P
+NO_DUE_DATE bitiş tarihi yok
+NO_DEADLINE son tarihi yok
+UNCOMPLETABLE tamamlanamayan
+NO_DEADLINE son tarih yok
+VIEW_ALL tümünü göster
+UNCOMPLETABLE uncompletable
+NO_PRIORITY önceliği yok
+OVERDUE zamanı geçen
+NO_DEADLINE son tarihsiz
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_PRIORITY öncelik yok
+DUE_RECURRING tekrar eden
+DUE_RECURRING tekrarlayan
+OVERDUE günü geçmiş
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+TO_OTHERS başkalarına
+TO_OTHERS diğerlerine
+VIEW_ALL hepsini gör
+NO_LABELS etiket yok
+OVERDUE geç kalmış
+NO_DATE tarihi yok
+SHARED paylaşılan
+SHARED paylaşıldı
+VIEW_ALL tümünü gör
+NO_LABELS etiketsiz
+NO_LABELS no labels
+DUE_RECURRING recurring
+DUE_RECURRING yinelenen
+NO_DATE tarih yok
+NO_TIME zaman yok
+TO_OTHERS başkaları
+TO_OTHERS to others
+SUBTASK alt görev
+SUBTASK alt-görev
+NO_LABELS no label
+OVERDUE gecikmiş
+NO_DATE tarihsiz
+NO_TIME saat yok
+NO_TIME zamansız
+ASSIGNED assigned
+SUBTASK altgörev
+VIEW_ALL view all
+OVERDUE geciken
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+ASSIGNED atanmış
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+SHARED shared
+ASSIGNED atanan
+ASSIGNED atandı
+TO_ME to me
+ALL :all:
+ALL hepsi
+TO_ME bana
+ALL tümü
+TO_ME ben
+ALL all
+OVERDUE od
+
+[zh_cn]
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+CREATED_BEFORE added before~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_AFTER date after~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+CREATED_BEFORE 在此前已创建~:~*
+CREATED_AFTER 在此后已创建~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DUE_BEFORE 在此前到期~:~*
+DUE_AFTER 在此后到期~:~*
+DEADLINE_BEFORE 截止期限前~:~*
+DEADLINE_AFTER 截止期限后~:~*
+DATE_BEFORE 在此日期前~:~*
+DATE_AFTER 在此日期后~:~*
+CREATED added~:~*
+CREATED_BEFORE 在此前创建~:~*
+CREATED_BEFORE 在此前添加~:~*
+CREATED_AFTER 在此后创建~:~*
+CREATED_AFTER 在此后添加~:~*
+DEADLINE 截止期限~:~*
+DATE date~:~*
+WORKSPACE_SINGLE 办公空间~:~*
+WORKSPACE_SINGLE 工作空间~:~*
+DUE due~:~*
+CREATED 已创建~:~*
+ADDED_BY 创建者~:~*
+ADDED_BY 创建自~:~*
+ADDED_BY 添加自~:~*
+ASSIGNED_TO 分配给~:~*
+ASSIGNED_BY 分配人~:~*
+ASSIGNED_BY 分配者~:~*
+ASSIGNED_BY 分配自~:~*
+PROJECT_SINGLE 项目~:~*
+LABEL 标签~:~*
+DUE 到期~:~*
+DATE 日期~:~*
+CREATED 创建~:~*
+CREATED 添加~:~*
+SEARCH 搜索~:~*
+SEARCH 查找~:~*
+SEARCH 查询~:~*
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS 接下来~N~天
+PRIORITY priority~:~P
+WITHIN_DAYS 在~N~天内
+WITHIN_DAYS 未来~N~天
+WITHIN_DAYS N~days
+PRIORITY priority~P
+WITHIN_DAYS N~天内
+PRIORITY 优先级~:~P
+WITHIN_DAYS N~天
+PRIORITY 优先级~P
+UNCOMPLETABLE uncompletable
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+NO_LABELS no labels
+DUE_RECURRING recurring
+TO_OTHERS to others
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+NO_DEADLINE 没有截止期限
+SHARED shared
+NO_PRIORITY 没有优先级
+TO_ME to me
+ALL :all:
+NO_PRIORITY 无优先级
+NO_LABELS 没有标签
+DUE_RECURRING 循环任务
+NO_DUE_DATE 没有日期
+NO_TIME 没有时间
+SHARED 共享任务
+TO_OTHERS 给其他人
+VIEW_ALL 查看全部
+VIEW_ALL 查看所有
+UNCOMPLETABLE 不能完成
+NO_LABELS 无标签
+NO_DATE 无日期
+NO_TIME 无时间
+ASSIGNED 已分配
+TO_OTHERS 给别人
+SUBTASK 子任务
+ALL all
+DUE_RECURRING 循环
+DUE_RECURRING 重复
+OVERDUE od
+OVERDUE 到期
+OVERDUE 过期
+SHARED 共享
+SHARED 分享
+ASSIGNED 分配
+TO_ME 给我
+ALL 全部
+ALL 所有
+
+[zh_tw]
+DEADLINE_BEFORE deadline before~:~*
+DEADLINE_AFTER deadline after~:~*
+CREATED_BEFORE created before~:~*
+CREATED_AFTER created after~:~*
+CREATED_BEFORE added before~:~*
+DATE_BEFORE date before~:~*
+CREATED_AFTER added after~:~*
+ASSIGNED_TO assigned to~:~*
+ASSIGNED_BY assigned by~:~*
+DUE_BEFORE due before~:~*
+DATE_AFTER date after~:~*
+DUE_AFTER due after~:~*
+WORKSPACE_SINGLE workspace~:~*
+DEADLINE deadline~:~*
+ADDED_BY added by~:~*
+PROJECT_SINGLE project~:~*
+CREATED created~:~*
+CREATED_BEFORE 在此前已創建~:~*
+CREATED_AFTER 在此後已創建~:~*
+SEARCH search~:~*
+LABEL label~:~*
+DUE_BEFORE 在此前到期~:~*
+DUE_AFTER 在此後到期~:~*
+DEADLINE_BEFORE 截止期限前~:~*
+DEADLINE_AFTER 截止期限後~:~*
+DATE_BEFORE 在此日期前~:~*
+DATE_AFTER 在此日期後~:~*
+CREATED added~:~*
+CREATED_BEFORE 在此前創建~:~*
+CREATED_BEFORE 在此前添加~:~*
+CREATED_AFTER 在此後創建~:~*
+CREATED_AFTER 在此後添加~:~*
+DEADLINE 截止期限~:~*
+DATE date~:~*
+WORKSPACE_SINGLE 工作空間~:~*
+WORKSPACE_SINGLE 辦公空間~:~*
+DUE due~:~*
+CREATED 已創建~:~*
+ADDED_BY 創建者~:~*
+ADDED_BY 創建自~:~*
+ADDED_BY 添加自~:~*
+ASSIGNED_TO 分配給~:~*
+ASSIGNED_BY 分配人~:~*
+ASSIGNED_BY 分配者~:~*
+ASSIGNED_BY 分配自~:~*
+PROJECT_SINGLE 專案~:~*
+PROJECT_SINGLE 項目~:~*
+LABEL 標籤~:~*
+DUE 到期~:~*
+DATE 日期~:~*
+CREATED 創建~:~*
+CREATED 添加~:~*
+SEARCH 搜尋~:~*
+SEARCH 查找~:~*
+SEARCH 查詢~:~*
+PROJECT p~:~*
+SEARCH q~:~*
+DEADLINE {~*}
+WITHIN_DAYS within~N~days
+PROJECT ##~*
+WITHIN_DAYS next~N~days
+ASSIGNED_TO +~*
+SECTION /~*
+PROJECT_SINGLE #~*
+PROJECT_SINGLE №~*
+LABEL %~*
+LABEL @~*
+WITHIN_DAYS 接下來~N~天
+PRIORITY priority~:~P
+WITHIN_DAYS 在~N~天內
+WITHIN_DAYS 未來~N~天
+WITHIN_DAYS N~days
+PRIORITY priority~P
+WITHIN_DAYS N~天內
+PRIORITY 優先級~:~P
+WITHIN_DAYS N~天
+PRIORITY 優先級~P
+UNCOMPLETABLE uncompletable
+PRIORITY p~P
+NO_PRIORITY no priority
+NO_DUE_DATE no due date
+NO_DEADLINE no deadline
+TO_OTHERS :to others:
+TO_OTHERS :to_others:
+NO_LABELS no labels
+DUE_RECURRING recurring
+TO_OTHERS to others
+NO_LABELS no label
+ASSIGNED assigned
+VIEW_ALL view all
+OVERDUE overdue
+NO_DATE no date
+NO_TIME no time
+TO_ME :to me:
+TO_ME :to_me:
+SUBTASK subtask
+NO_DEADLINE 沒有截止期限
+SHARED shared
+NO_PRIORITY 沒有優先級
+TO_ME to me
+ALL :all:
+NO_PRIORITY 無優先級
+NO_LABELS 沒有標籤
+DUE_RECURRING 循環任務
+NO_DUE_DATE 沒有日期
+NO_TIME 沒有時間
+SHARED 共享任務
+TO_OTHERS 給其他人
+VIEW_ALL 查看全部
+VIEW_ALL 查看所有
+UNCOMPLETABLE 不能完成
+NO_LABELS 無標籤
+NO_DATE 無日期
+NO_TIME 無時間
+ASSIGNED 已分配
+TO_OTHERS 給別人
+SUBTASK 子任務
+ALL all
+DUE_RECURRING 循環
+DUE_RECURRING 重複
+OVERDUE od
+OVERDUE 到期
+OVERDUE 過期
+SHARED 共享
+SHARED 分享
+ASSIGNED 分配
+TO_ME 給我
+ALL 全部
+ALL 所有

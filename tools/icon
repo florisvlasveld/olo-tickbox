@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+"""Draws Tickbox's icon: a box standing on the desk as Olo's icons do, and
+the tick as a thick shape coming out of it.
+
+  tools/icon > data/io.github.florisvlasveld.Tickbox.svg
+
+Change a shape here, and draw the file again.
+"""
+import math, sys
+def mul(p): x,y=p; return (16+x, 21-x/4+y)          # the front plane
+A,B,C=(8.2,17.6),(17.0,27.4),(37.0,-1.6); W=7.6
+def off(p,q,d):
+    dx,dy=q[0]-p[0],q[1]-p[1]; n=math.hypot(dx,dy); return (-dy/n*d, dx/n*d)
+def meet(p,u,q,v):
+    d=u[0]*v[1]-u[1]*v[0]; t=((q[0]-p[0])*v[1]-(q[1]-p[1])*v[0])/d; return (p[0]+u[0]*t,p[1]+u[1]*t)
+def side(d):
+    n1,n2=off(A,B,d),off(B,C,d)
+    a=(A[0]+n1[0],A[1]+n1[1]); b1=(B[0]+n1[0],B[1]+n1[1]); b2=(B[0]+n2[0],B[1]+n2[1]); c=(C[0]+n2[0],C[1]+n2[1])
+    return a, meet(a,(B[0]-A[0],B[1]-A[1]),b2,(C[0]-B[0],C[1]-B[1])), c
+lo=side(W/2); hi=side(-W/2)                           # below the tick, above it
+front=[mul(p) for p in (hi[0],hi[1],hi[2],lo[2],lo[1],lo[0])]
+back=[(x-3.2,y-1.6) for x,y in front]
+f=lambda ps: "M"+"L".join(f"{x:.2f} {y:.2f}" for x,y in ps)+"Z"
+def hull(a,b,c,d): return f([a,b,c,d])
+faces=[]
+n=len(front)
+for i in range(n):
+    p,q=front[i],front[(i+1)%n]; P,Q=back[i],back[(i+1)%n]
+    # (which way the wall faces: the walls that show face up or left)
+    nx,ny=(q[1]-p[1]),-(q[0]-p[0])
+    if nx*-3.2+ny*-1.6>0: faces.append((hull(p,q,Q,P),nx,ny))
+walls="".join(f'<path fill="{"#ff9a92" if ny<0 and abs(ny)>abs(nx)*.6 else "#a81212"}" d="{d}"/>' for d,nx,ny in faces)
+sil="".join(f'<path class="o" fill="#a81212" d="{d}"/>' for d,_,_ in faces)
+svg=f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Tickbox: a box standing on the desk, open at the front, a thick tick coming out of it. -->
+<style>.o{{paint-order:stroke;stroke:#1b1b1f;stroke-width:1.2;stroke-linejoin:round}}.h{{fill:none;stroke:#fff;stroke-linecap:round}}</style>
+<defs>
+<linearGradient id="shadow" x1="30" y1="56" x2="31" y2="60.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-opacity=".22"/><stop offset="1" stop-opacity="0"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#eef2f8"/><stop offset="1" stop-color="#b4c0d3"/></linearGradient>
+<linearGradient id="well" x1="5" y1="5" x2="33" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eceff6"/></linearGradient>
+<linearGradient id="red" x1="22" y1="14" x2="46" y2="44" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff5a4e"/><stop offset="1" stop-color="#d81c1c"/></linearGradient>
+<clipPath id="box"><path d="M8 18.8Q8 17.2 9.6 16.8L44.6 8.05Q46 7.7 47.3 8.35L52.6 11Q54 11.7 54 13.2L54 47.9Q54 49.5 52.5 49.88L17.5 58.62Q16 59 14.7 58.35L9.4 55.7Q8 55 8 53.5Z"/></clipPath>
+</defs>
+<path class="from48" fill="url(#shadow)" d="M9 58.6L54 48L57.5 51L15 62Z"/>
+<path class="o" fill="#74829c" d="M8 18.8Q8 17.2 9.6 16.8L44.6 8.05Q46 7.7 47.3 8.35L52.6 11Q54 11.7 54 13.2L54 47.9Q54 49.5 52.5 49.88L17.5 58.62Q16 59 14.7 58.35L9.4 55.7Q8 55 8 53.5Z"/>
+<g clip-path="url(#box)">
+<path fill="#74829c" d="M4 15L16 21L16 62L4 62Z"/>
+<path fill="#f9fbfe" d="M4 15L16 21L58 10.5L58 4L4 4Z"/>
+<g transform="matrix(1 -.25 0 1 16 21)"><path fill="url(#face)" d="M0 0H40V40H0Z"/>
+<rect x="4.5" y="4.5" width="29" height="29" rx="3" fill="#66758f"/><path fill="url(#well)" d="M7 9.2Q7 7 9.2 7H33.5V30.5Q33.5 33.5 30.5 33.5H7Z"/></g>
+<path class="h from48" stroke-opacity=".8" stroke-width=".55" d="M16.6 21.1L53.4 11.9M16.3 22V57.6"/>
+</g>
+{sil}{walls}
+<path fill="url(#red)" d="{f(front)}"/>
+<path class="h from48" stroke-opacity=".5" stroke-width=".6" d="{"M"+"L".join(f"{x+.3:.2f} {y+.45:.2f}" for x,y in front[:3])}"/>
+</svg>
+'''
+sys.stdout.write(svg)

@@ -1,0 +1,172 @@
+#!/usr/bin/python3
+"""Olo's layout lint (tools/dev/ui-lint in the Olo checkout), for Tickbox.
+
+  tools/ui-lint [the options of Olo's ui-lint] [ENTRY...]
+
+Each entry is a window of Tickbox in a state worth a look, signed in to a
+stand-in Todoist of its own. It lints the checkout that tools/build made
+(OLO_TREE, or work/olo-TAG), its debug build, and keeps nothing between
+runs. `--list` names the entries, `--help` says the options. The runs
+before a release:
+
+  tools/ui-lint --review --screen 2560x1600 --scales 1,1.25,1.5,1.75,2
+  tools/ui-lint --tiles --screen 2560x1600 --scales 2
+
+It needs Olo's app_server and olo-fakesound built beside Tickbox.
+"""
+import atexit, importlib.machinery, importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.request
+from pathlib import Path
+
+desk = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk", importlib.machinery.SourceFileLoader("desk", str(Path(__file__).resolve().parent / "desk"))))
+desk.__spec__.loader.exec_module(desk)
+
+ENTRIES = {
+    "Today": ("ordinary", []),
+    "A Project": ("ordinary", ["--show", "#Kitchen"]),
+    "A Board": ("board", ["--show", "#Kitchen"]),
+    "A Task": ("ordinary", ["--show", "Choose the worktop"]),
+    "Many Projects": ("full", []),
+    "A Locked Project": ("over", ["--show", "#Band"]),
+    "Nothing Yet": ("empty", []),
+    "Signed Out": (None, []),
+    "Quick Add": ("ordinary", ["--quick"]),
+    "A Table": ("ordinary", ["--show", "#Kitchen"]),
+    "A Week": ("ordinary", ["--show", "#Kitchen"]),
+    "A Month": ("ordinary", ["--show", "#Kitchen"]),
+    "Notifications": ("shared", []),
+    "Filters & Labels": ("shared", []),
+    "Activity": ("shared", []),
+    "Display": ("shared", ["--show", "#Kitchen"]),
+    "Share": ("shared", ["--show", "#Trip to Texel"]),
+    "Share in a Team": ("shared", ["--show", "#New website"]),
+    "Status": ("shared", []),
+    "Productivity": ("ordinary", []),
+    "Templates": ("ordinary", []),
+    "Backups": ("ordinary", []),
+    "Print": ("ordinary", []),
+    "Edit Project": ("ordinary", ["--show", "#Kitchen"]),
+    "New Filter": ("ordinary", []),
+    "Mail to a Project": ("ordinary", ["--show", "#Kitchen"]),
+    "Save as Template": ("ordinary", ["--show", "#Kitchen"]),
+    "Location": ("ordinary", ["--show", "Choose the worktop"]),
+    "Account": ("ordinary", []),
+}
+# What is done in a window before it is looked at. A command that ends in
+# a colon gets the ID of the project that shows.
+THEN = {
+    "A Table": ["layout:table"],
+    "A Week": ["layout:calendar"],
+    "A Month": ["layout:calendar", "calendar-days:0"],
+    "Notifications": ["place:notifications"],
+    "Filters & Labels": ["place:labels"],
+    "Activity": ["place:activity"],
+    "Display": ["display"],
+    "Share": ["share"],
+    "Share in a Team": ["share"],
+    "Status": ["status"],
+    "Productivity": ["productivity"],
+    "Templates": ["templates"],
+    "Backups": ["backups"],
+    "Print": ["print"],
+    "Edit Project": ["edit-project"],
+    "New Filter": ["new-filter"],
+    "Mail to a Project": ["project-mail:"],
+    "Save as Template": ["project-template:"],
+    "Location": ["location"],
+    "Account": ["account"],
+}
+# Narrower windows show the card alone (FILLS in app/src/card.rs).
+CARD_FILLS = 728
+WORK = Path(tempfile.mkdtemp(prefix="ui-lint-", dir=desk.DESKS))
+STANDINS = []
+TO_DO = {}
+
+
+def end():
+    for p in STANDINS:
+        p.terminate()
+        p.wait(10)
+    shutil.rmtree(WORK)
+
+
+def tell(port, **what):
+    return json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/standin", json.dumps(what).encode(), timeout=10))
+
+
+def entry(name):
+    account, args = ENTRIES[name]
+    here = WORK / name.lower().replace(" ", "-")
+    (here / "secrets").mkdir(parents=True, mode=0o700)
+    (here / "config/tickbox").mkdir(parents=True)
+    # (No service: it would outlive the window that is looked at.)
+    (here / "config/tickbox/settings.json").write_text('{"background":false}')
+    port = desk.free_port()
+    env = {"XDG_DATA_HOME": str(here / "data"), "XDG_CONFIG_HOME": str(here / "config"), "TICKBOX_SERVER": f"http://127.0.0.1:{port}", "TICKBOX_SECRETS": str(here / "secrets")}
+    log = open(here / "standin.log", "w")
+    server = subprocess.Popen(
+        [desk.BIN / "examples/standin", "ordinary" if account in (None, "board") else account, str(port), *(["--sign-in"] if account else [])],
+        env=os.environ | env, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+    )
+    STANDINS.append(server)
+    desk.until("the stand-in", lambda: server.poll() is not None or "http" in (here / "standin.log").read_text())
+    if account == "board":
+        kitchen = next(p["id"] for p in tell(port, all="projects") if p["name"] == "Kitchen")
+        r = tell(port, elsewhere={"type": "project_update", "args": {"id": kitchen, "view_style": "board"}})
+        assert "error" not in r, r
+        subprocess.run([desk.BIN / "tickbox", "--sync"], env=os.environ | env, check=True, timeout=60)
+    if args and not args[-1].startswith(("#", "--")):
+        args = [args[0], next(t["id"] for t in tell(port, all="items") if t["content"] == args[-1])]
+    if name in THEN:
+        shown = args[-1][1:] if args and args[-1].startswith("#") else ""
+        project = next((p["id"] for p in tell(port, all="projects") if p["name"] == shown), "")
+        TO_DO[str(here / "secrets")] = [c + project if c.endswith(":") else c for c in THEN[name]]
+    return (name, ["tickbox", *args], env, False)
+
+
+def begin(lint, pid):
+    """Runs an entry's commands, once, in the window that has just opened,
+    and waits for the one they open."""
+    env = dict(e.split("=", 1) for e in Path(f"/proc/{pid}/environ").read_text().split("\0") if "=" in e)
+    todo = TO_DO.pop(env.get("TICKBOX_SECRETS"), [])
+    for c in todo:
+        window = (lint.ask_app(pid, {"tree": True}) or [])[0]
+        r = lint.ask_app(pid, {"invoke_in": {"surface": window["surface"], "command": c}})
+        assert r and r.get("ok"), f"{c}: {r}"
+    if todo and todo[0] not in ("layout:table", "layout:calendar") and not todo[0].startswith("place:"):
+        desk.until(f"the window of {todo[-1]}", lambda: len(lint.ask_app(pid, {"tree": True}) or []) > 1)
+
+
+def main():
+    path = desk.TREE / "tools/dev/ui-lint"
+    # (It reads which build it looks at while it loads.)
+    sys.argv[:] = [str(path), "--dev", *sys.argv[1:]]
+    lint = importlib.util.module_from_spec(importlib.util.spec_from_loader("olo_ui_lint", importlib.machinery.SourceFileLoader("olo_ui_lint", str(path))))
+    lint.__spec__.loader.exec_module(lint)
+    # (Olo's own results, in the person's home, stay as they are.)
+    lint.CACHE = str(WORK / "cache.json")
+    atexit.register(end)
+    said = [a for a in sys.argv[1:] if a in ENTRIES]
+    names = said or list(ENTRIES)
+    listed = {"--list", "--help", "-h"} & set(sys.argv)
+    made = [(n, ["tickbox"], {}, False) for n in ENTRIES] if listed else [entry(n) for n in names]
+    lint.apps = lambda home: made
+    drawn = lint.drawn
+
+    def ours(pid, *a, **k):
+        """Without what isn't Tickbox's to mend: Olo's keyboard profiles
+        list Olo's own apps alone, and the review compares an open card
+        with the list it covers."""
+        found = drawn(pid, *a, **k)
+        if found is not None and TO_DO:
+            begin(lint, pid)
+            found = drawn(pid, *a, **k)
+        nodes = [n for w in lint.ask_app(pid, {"tree": True}) or [] for n in w["nodes"]]
+        over = any(n["role"] == "Dialog" and n["width"] < CARD_FILLS for n in nodes) and any(n["role"] == "Window" and n["width"] >= CARD_FILLS for n in nodes)
+        return found and [(t, f) for t, f in found if not (f["kind"] == "menus" and "keyboard profile" in f["text"]) and not (over and f["kind"] in ("text-over-control", "text-over-text", "overlap", "near-level", "near-edge", "near-height", "seam", "crowded", "crowded-lines"))]
+
+    lint.drawn = ours
+    return lint.main()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

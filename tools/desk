@@ -1,0 +1,208 @@
+#!/usr/bin/python3
+"""The app on a headless Olo desktop, against the stand-in Todoist.
+
+  desk start NAME [WxH] [--light|--dark] [--scale N] [--account A] [--read-only] [--signed-out]
+  desk app NAME [ARGS...]           starts tickbox (--print and the like print here)
+  desk do NAME COMMAND [WINDOW]     a menu command, in the window with this in its title
+  desk windows NAME                 the windows: title and size
+  desk tree NAME [WINDOW]           what a window shows, as its tree
+  desk menus NAME                   the menu commands and whether they can be chosen
+  desk shot NAME OUT.png [X Y W H]  a picture
+  desk tell NAME JSON               tells the stand-in: {"fault": ["refuse", "item_add", "why"]},
+                                    {"fault": ["status", 503]}, {"fault": ["hang"]}, {"clear": true},
+                                    {"elsewhere": {"type": "item_update", "args": {…}}},
+                                    {"asked": true}, {"all": "items"}
+  desk shell NAME                   starts Olo's notifications and Deskbar there (build them in
+                                    the checkout first: cargo build -p olo-notifications -p olo-deskbar)
+  desk quit NAME                    closes the app; the desktop stays
+  desk stop NAME
+  desk ANYTHING NAME ...            goes to tsession (click, key, type, theme, scale, review)
+
+Nothing of it reaches the person's session, files, keyring or Todoist:
+the desktop has a home, a bus and a runtime folder of its own, and the
+app gets the stand-in's address and a folder for the stand-in's token.
+OLO_TREE names the Olo checkout that tools/build made (work/olo-TAG).
+"""
+import json, os, shutil, signal, socket, subprocess, sys, time, urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+TREE = Path(os.environ.get("OLO_TREE") or sorted((HERE / "work").glob("olo-v*"))[-1])
+DESKS = os.environ.setdefault("TSESSION_DIR", "/var/tmp/olo-todoist-desk")
+os.makedirs(DESKS, mode=0o700, exist_ok=True)
+BIN = TREE / "target" / os.environ.get("TSESSION_PROFILE", "debug")
+
+
+def ts(command, *args, **more):
+    return subprocess.run(["/usr/bin/python3", str(TREE / "tools/dev/tsession"), command, *map(str, args)], text=True, timeout=90, **more)
+
+
+def until(what, read, seconds=20):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if found := read():
+            return found
+        time.sleep(0.05)
+    sys.exit(f"desk: {what} didn't come")
+
+
+class Desk:
+    def __init__(self, name):
+        self.name = name
+        self.dir = Path(DESKS) / "desks" / name
+
+    def own(self):
+        own = json.loads((self.dir / "env.json").read_text())
+        for k in ("HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):  # (a display is named within its runtime folder)
+            assert own.get(k) and own[k] != os.environ.get(k), f"the desktop has no {k} of its own"
+        return own
+
+    def env(self):
+        own = self.own()
+        e = dict(os.environ) | {k: v for k, v in own.items() if isinstance(v, str)}
+        port = (self.dir / "standin.port").read_text()
+        e |= {"TICKBOX_SERVER": f"http://127.0.0.1:{port}", "TICKBOX_SECRETS": str(self.dir / "secrets")}
+        if now := os.environ.get("TICKBOX_NOW"):
+            e["TICKBOX_NOW"] = now
+        return e
+
+    def ask(self, pid, question, seconds=10):
+        path = Path(self.env()["XDG_RUNTIME_DIR"]) / f"olo-menus-{pid}.sock"
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(seconds)
+            s.connect(str(path))
+            s.sendall((json.dumps(question) + "\n").encode())
+            return json.loads(s.makefile().readline())
+
+    def windows(self):
+        r = json.loads(ts("ipc", self.name, '{"type":"list_windows"}', capture_output=True).stdout)
+        return [w for w in r["windows"] if w.get("app_id", "").startswith("io.github.florisvlasveld.Tickbox")]
+
+    def window(self, title=""):
+        found = [w for w in self.windows() if title.lower() in w["title"].lower()]
+        return next((w for w in found if w.get("focused")), found[0] if found else None)
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def start(name, args):
+    def take(flag, default=None):
+        if flag not in args:
+            return default
+        i = args.index(flag)
+        value = args[i + 1]
+        del args[i : i + 2]
+        return value
+
+    account = take("--account", "ordinary")
+    mine = [a for a in ("--read-only", "--signed-out") if a in args]
+    rest = [a for a in args if a not in mine]
+    d = Desk(name)
+    # (tsession leaves a stopped desktop's folder: its logs. The next one
+    # starts with an empty home.)
+    if d.dir.exists():
+        ts("stop", name, capture_output=True)
+        shutil.rmtree(d.dir)
+    if ts("start", name, *rest, "--owner", "none").returncode:
+        sys.exit(1)
+    data = Path(d.own()["XDG_DATA_HOME"])
+    for f in (HERE / "data").iterdir():
+        to = data / ("applications" if f.suffix == ".desktop" else "icons/hicolor/scalable/apps")
+        to.mkdir(parents=True, exist_ok=True)
+        (to / f.name).write_text(f.read_text().replace("Exec=tickbox", f"Exec={BIN / 'tickbox'}"))
+    port = free_port()
+    (d.dir / "standin.port").write_text(str(port))
+    (d.dir / "secrets").mkdir(mode=0o700, exist_ok=True)
+    flags = ([] if "--signed-out" in mine else ["--sign-in"]) + [a for a in mine if a == "--read-only"]
+    log = open(d.dir / "standin.log", "w")
+    p = subprocess.Popen([BIN / "examples/standin", account, str(port), *flags], env=d.env(), stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+    (d.dir / "standin.pid").write_text(str(p.pid))
+    until("the stand-in", lambda: p.poll() is not None or "http" in (d.dir / "standin.log").read_text())
+    if p.poll() is not None:
+        sys.exit((d.dir / "standin.log").read_text())
+
+
+def program(d, args):
+    e = d.env()
+    if args and args[0] in ("--print", "--add", "--done", "--sync", "--help", "--version"):
+        return sys.exit(subprocess.run([BIN / "tickbox", *args], env=e, timeout=90).returncode)
+    log = open(d.dir / "tickbox.log", "a")
+    before = len(d.windows())
+    subprocess.Popen([BIN / "tickbox", *args], env=e, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+    if "--service" not in args and "--show" not in args:
+        until("the window", lambda: len(d.windows()) > before)
+        time.sleep(0.6)
+
+
+def show(node, depth=0):
+    words = [node.get("role", "?")]
+    if node.get("name"):
+        words.append(json.dumps(node["name"], ensure_ascii=False))
+    if node.get("value"):
+        words.append("= " + json.dumps(node["value"], ensure_ascii=False))
+    words += [k for k in ("checked", "selected", "focused") if node.get(k)]
+    if node.get("enabled") is False:
+        words.append("off")
+    print("  " * depth + " ".join(words))
+    for c in node.get("children", []):
+        show(c, depth + 1)
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(__doc__)
+    verb, name, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+    d = Desk(name)
+    if verb == "start":
+        start(name, args)
+    elif verb == "app":
+        program(d, args)
+    elif verb == "do":
+        w = d.window(args[1] if len(args) > 1 else "") or sys.exit("desk: no such window")
+        r = d.ask(w["pid"], {"invoke_in": {"surface": w["surface"], "command": args[0]}})
+        time.sleep(0.4)
+        if not r.get("ok"):
+            sys.exit(f"desk: {args[0]}: {r}")
+    elif verb == "windows":
+        for w in d.windows():
+            print(w["title"], {k: w[k] for k in ("pid", "x", "y", "width", "height", "focused") if k in w})
+    elif verb == "tree":
+        w = d.window(args[0] if args else "") or sys.exit("desk: no such window")
+        for t in d.ask(w["pid"], {"tree": True}):
+            if t.get("title") == w["title"]:
+                for n in t.get("nodes") or t.get("children") or []:
+                    show(n)
+    elif verb == "menus":
+        w = d.window() or sys.exit("desk: no window")
+        for m in d.ask(w["pid"], {"menus_in": w["surface"]}).get("entries", []):
+            print(("" if m.get("enabled") else "- ") + " ▸ ".join(filter(None, [m.get("menu"), m.get("label")])), m.get("command"), m.get("shortcut") or "")
+    elif verb == "tell":
+        url = d.env()["TICKBOX_SERVER"] + "/standin"
+        print(json.dumps(json.load(urllib.request.urlopen(url, args[0].encode(), timeout=10)), ensure_ascii=False, indent=1))
+    elif verb == "shell":
+        bus = d.own()["DBUS_SESSION_BUS_ADDRESS"]
+        ts("run", name, BIN / "olo-notifications", "--bus", bus, stdout=subprocess.DEVNULL)
+        ts("run", name, BIN / "olo-deskbar", stdout=subprocess.DEVNULL)
+        time.sleep(1)
+    elif verb == "quit":
+        for w in d.windows():
+            ts("ipc", name, json.dumps({"type": "close", "id": w["id"]}), capture_output=True)
+        until("the end of the app", lambda: not d.windows())
+    elif verb == "stop":
+        pid = d.dir / "standin.pid"
+        if pid.exists():
+            try:
+                os.kill(int(pid.read_text()), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        ts("stop", name)
+    else:
+        sys.exit(ts(verb, name, *args).returncode)
+
+
+if __name__ == "__main__":
+    main()

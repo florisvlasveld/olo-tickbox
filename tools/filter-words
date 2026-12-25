@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""Writes engine/src/filter/words.txt, the words of Todoist's filter queries
+in its 19 languages, from Doist's TypeScript SDK (MIT).
+
+  tools/filter-words SDK        SDK: a checkout of Doist/todoist-sdk-typescript
+
+A line is a kind and a pattern, in the order they are tried. In a pattern
+  ~   any spaces, or none          P   a priority, 1 to 4
+  N   a whole number, or -N        *   a name or a date, up to an operator
+and all else is itself, whatever its case or accents.
+"""
+import re, sys
+from pathlib import Path
+
+sdk = Path(sys.argv[1])
+s = (sdk / "src/utils/filter-query-definitions.ts").read_text()
+notice = (sdk / "LICENSE").read_text().strip()
+source = re.search(r"// Source: (\S+)", s)[1]
+operand = r"((?:[^()|&!,\\]|\\.)+)"
+order = re.findall(r"'(\w+)'", re.search(r"FILTER_QUERY_TOKENS = \[(.*?)\]", s, re.S)[1])
+body = s[s.index("FILTER_QUERY_PATTERNS:"):]
+out = ["# Written by tools/filter-words. The words of Todoist's filter queries, from", f"# {source}, as published in Doist's TypeScript SDK:", "#"]
+out += [f"# {l}".rstrip() for l in notice.splitlines()]
+
+
+def text(literal):
+    """A JavaScript literal's value."""
+    quote, inner = literal[0], literal[1:-1]
+    if quote == "`":
+        inner = inner.replace("${OPERAND}", "\0")
+    return re.sub(r"\\(.)", r"\1", inner).replace("\0", operand)
+
+
+for lang, block in re.findall(r"\n    (\w+): \{\n(.*?)\n    \},", body, re.S):
+    found = {}
+    for token, items in re.findall(r"\b([A-Z_]+): \[(.*?)\],?\n(?=        [A-Z_]+: \[|$)", block + "\n", re.S):
+        found[token] = [text(m) for m in re.findall(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|`[^`]*`", items)]
+    assert list(found) == order, (lang, set(order) ^ set(found))
+    rows = [(t, p) for t in order for p in found[t]]
+    rows.sort(key=lambda r: -len(r[1]))
+    out += ["", f"[{lang}]"]
+    for t, p in rows:
+        if t in ("LEFT", "RIGHT", "NOT", "AND", "OR"):
+            continue
+        q = p.replace(operand, "*").replace(r"(-?[1-9]+\d*)", "N").replace("([1-4])", "P").replace(r"\s*", "~")
+        q = q.replace(r"\{", "{").replace(r"\}", "}").replace(r"\+", "+").replace(r"\/", "/")
+        assert not re.search(r"[\\()\[\]?|]", q), (lang, t, p, q)
+        assert not re.search(r"[NP*~]", re.sub(r"[NP*~]", "", q))
+        out.append(f"{t} {q}")
+Path(__file__).resolve().parents[1].joinpath("engine/src/filter/words.txt").write_text("\n".join(out) + "\n")

@@ -1,0 +1,1831 @@
+# Tickbox in zh-Hant: the words that aren't in Olo's own catalog, or mean something else here. The format: app/src/words.rs.
+
+Complete
+完成
+
+Display
+檢視選項
+
+Section
+區段
+
+No Section
+無區段
+
+New Section
+新增區段
+
+New Section…
+新增區段…
+
+Inbox
+收件匣
+
+Comment
+評論
+
+As chosen in Todoist
+與 Todoist 中的選擇相同
+
+Last synced {}.
+上次同步：{}。
+
+Not synced yet.
+尚未同步。
+
+Todoist no longer accepts the token.
+Todoist 不再接受此權杖。
+
+The login keyring is locked, so the app can't sign in.
+登入鑰匙圈已鎖定，App 無法登入。
+
+The copy on this computer can't be used: {}
+無法使用這部電腦上的副本：{}
+
+Todoist asked to wait until {}.
+Todoist 要求等到 {}。
+
+Offline. Last synced {}.
+離線。上次同步：{}。
+
+Offline.
+離線。
+
+Can't reach Todoist. Last synced {}.
+無法連線到 Todoist。上次同步：{}。
+
+Can't reach Todoist.
+無法連線到 Todoist。
+
+Sign out? The copy of your tasks on this computer is removed. Todoist keeps them.
+要登出嗎？這部電腦上的任務副本會移除，Todoist 中的任務會保留。
+
+Sign Out Anyway
+仍要登出
+
+Sync First
+先同步
+
+Manage in Todoist
+在 Todoist 中管理
+
+Read-Only
+唯讀
+
+Nothing you change here is sent to Todoist.
+您在這裡所做的更改不會傳送到 Todoist。
+
+Open with:
+啟動時開啟：
+
+Week starts on:
+每週開始於：
+
+“Next week” is:
+「下週」是：
+
+“Weekend” is:
+「週末」是：
+
+Automatic reminder:
+自動提醒：
+
+Reopen subtasks when a repeating task is completed
+完成重複任務時重新開啟子任務
+
+In your Todoist account
+您的 Todoist 帳號中的設定
+
+Todoist doesn't know this token. Copy it again from its settings.
+Todoist 不認得此權杖。請從 Todoist 設定中重新拷貝。
+
+Can't reach Todoist. Check the network and try again.
+無法連線到 Todoist。請檢查網路後再試一次。
+
+The login keyring is locked. Unlock it to store the token.
+登入鑰匙圈已鎖定。請解鎖以儲存權杖。
+
+The login keyring can't be used: {}
+無法使用登入鑰匙圈：{}
+
+This token is for another account. Sign out of {} first.
+此權杖屬於另一個帳號。請先登出 {}。
+
+Sign In to Todoist
+登入 Todoist
+
+API Token
+API 權杖
+
+API Token:
+API 權杖：
+
+Asking Todoist…
+正在詢問 Todoist…
+
+Todoist shows your API token under Settings ▸ Integrations ▸ Developer.
+Todoist 在「設定 ▸ 整合 ▸ 開發人員」中顯示您的 API 權杖。
+
+It is kept in this computer's login keyring.
+權杖保存在這部電腦的登入鑰匙圈中。
+
+Open Todoist's Settings
+開啟 Todoist 設定
+
+This app is not created by, affiliated with, or supported by Todoist.
+此 App 並非由 Todoist 製作，與 Todoist 沒有關聯，也未獲 Todoist 支援。
+
+New Task
+新增任務
+
+Reopen
+重新開啟
+
+Deadline
+截止日期
+
+Duration
+時長
+
+Labels
+標籤
+
+Reorder
+調整順序
+
+Fold
+收合
+
+Label
+標籤
+
+Your plan has {} projects. Archive one, or change the plan in Todoist.
+您的方案有 {} 個專案。請封存一個，或在 Todoist 中更改方案。
+
+{} has {} sections, the most Todoist allows.
+{} 有 {} 個區段，已達 Todoist 上限。
+
+{} has {} open tasks, the most Todoist allows.
+{} 有 {} 個未完成任務，已達 Todoist 上限。
+
+Sorted by {}. Choose Manual in Display to reorder.
+排序方式：{}。若要調整順序，請在檢視選項中選擇「手動」。
+
+New Subtask
+新增子任務
+
+{} is {}. Your plan allows {}.
+{} 的大小為 {}。您的方案最多允許 {}。
+
+Delete this comment? This can't be undone.
+要刪除此評論嗎？此動作無法還原。
+
+The Task Before
+上一個任務
+
+The Task After
+下一個任務
+
+It isn't known whether Todoist got the last change.
+不知道 Todoist 是否收到了上次更改。
+
+Todoist refused the last change: {}
+Todoist 拒絕了上次更改：{}
+
+Discard Change
+捨棄更改
+
+Subtasks
+子任務
+
+Comments
+評論
+
+Not sent yet
+尚未傳送
+
+{}, click to stop
+{}，按一下以停止
+
+Getting it…
+正在取得…
+
+Attach a File…
+附加檔案…
+
+Leave the File Out
+移除檔案
+
+Add Comment
+加入評論
+
+⌘Return
+⌘Return
+
+Not in your plan
+您的方案不包含此功能
+
+No Duration
+無時長
+
+Reschedule
+改期
+
+“fri 9:00”, “every 2 weeks”
+“fri 9:00”, “every 2 weeks”
+
+“fri”, “15 jan”
+“fri”, “15 jan”
+
+A deadline is one day, without a time or a repeat.
+截止日期只能是某一天，不能有時間或重複。
+
+Tickbox can't read “{}” as a date.
+Tickbox 無法將「{}」讀作日期。
+
+Every Week on {}
+每週{}
+
+Every Month on Day {}
+每月 {} 日
+
+Every Year on {}
+每年{}
+
+Every
+每
+
+Until
+直到
+
+Type how many, from 1 to 999.
+請輸入 1 到 999 之間的數字。
+
+Tickbox can't read that time. Try “9:00”.
+Tickbox 無法讀取這個時間。請試試「9:00」。
+
+No deadline
+無截止日期
+
+For each of the tasks
+套用到每個任務
+
+No date
+無日期
+
+Todoist will read this when it syncs.
+Todoist 會在同步時讀取。
+
+No Deadline
+無截止日期
+
+No Date
+無日期
+
+In This Time Zone
+使用此時區
+
+Duration:
+時長：
+
+Custom…
+自訂…
+
+Repeat:
+重複：
+
+days
+天
+
+weekdays
+個工作日
+
+weeks
+週
+
+months
+個月
+
+years
+年
+
+Every:
+每：
+
+Unit
+單位
+
+The date
+任務日期
+
+The day it was completed
+完成當天
+
+Count from:
+起算日：
+
+Set Date
+設定日期
+
+Set Deadline
+設定截止日期
+
+Manual
+手動
+
+Smart
+智慧型
+
+Sort by:
+排序方式：
+
+Ascending
+遞增
+
+Descending
+遞減
+
+Completed Tasks
+已完成的任務
+
+Read-only. Changes are off.
+唯讀。更改已關閉。
+
+Edit Project
+編輯專案
+
+Edit Section
+編輯區段
+
+Edit Label
+編輯標籤
+
+New Label
+新增標籤
+
+You have a label “{}” already.
+您已有標籤「{}」。
+
+Under:
+上層：
+
+Favourite
+最愛
+
+Make Project
+建立專案
+
+Make Section
+建立區段
+
+Make Label
+建立標籤
+
+Todoist doesn't have it any more.
+Todoist 中已沒有此內容。
+
+Todoist refused it: {}
+Todoist 拒絕了：{}
+
+The app is busy with another sync.
+App 正在進行另一次同步。
+
+Tasks
+任務
+
+Sections
+區段
+
+New task
+新任務
+
+New title
+新標題
+
+New date
+新日期
+
+New deadline
+新截止日期
+
+New priority
+新優先順序
+
+Other labels
+更改標籤
+
+New duration
+新時長
+
+Moved
+已移動
+
+Completed
+已完成
+
+Reopened
+已重新開啟
+
+Deleted
+已刪除
+
+New order
+新順序
+
+New comment
+新評論
+
+Changed comment
+已更改評論
+
+New reminder
+新提醒
+
+Changed reminder
+已更改提醒
+
+New project
+新專案
+
+New section
+新區段
+
+New label
+新標籤
+
+Changed project
+已更改專案
+
+Changed section
+已更改區段
+
+Changed label
+已更改標籤
+
+Changed settings
+已更改設定
+
+{}: “{}”
+{}：「{}」
+
+Getting the archived projects…
+正在取得已封存的專案…
+
+Getting completed tasks…
+正在取得已完成的任務…
+
+New Label…
+新增標籤…
+
+New Task in {}
+在 {} 中新增任務
+
+{}, favourite
+{}，最愛
+
+{}. Todoist refused it: {}
+{}。Todoist 拒絕了：{}
+
+{}. Waits for the next sync.
+{}。等待下次同步。
+
+{}. It isn't known whether Todoist got it.
+{}。不知道 Todoist 是否已收到。
+
+Copy as Text
+拷貝為文字
+
+not sent yet
+尚未傳送
+
+Nothing in the Inbox. Press ⌘N to add a task.
+收件匣是空的。按 ⌘N 加入任務。
+
+Nothing left for today.
+今天沒有剩餘任務。
+
+Nothing planned. Give a task a date and it shows here.
+沒有計畫。為任務設定日期後會顯示在這裡。
+
+No tasks in {}. Press ⌘N to add one.
+{} 中沒有任務。按 ⌘N 加入。
+
+No tasks have the label “{}”.
+沒有帶標籤「{}」的任務。
+
+Nothing completed yet.
+尚未完成任何任務。
+
+No labels. New Label… makes one.
+沒有標籤。使用「新增標籤…」建立。
+
+No archived projects.
+沒有已封存的專案。
+
+Type a word from a title, a description, a comment or a name.
+請輸入標題、描述、評論或名稱中的字詞。
+
+Nothing found for “{}”.
+找不到「{}」。
+
+Search Completed Tasks
+搜尋已完成的任務
+
+Task, “fri 9:00”, #project, @label, p1
+任務、“fri 9:00”、#專案、@標籤、p1
+
+Discard this change? Todoist never gets it, and this can't be undone.
+要捨棄此更改嗎？Todoist 將不會收到，且此動作無法還原。
+
+Move to Project…
+移到專案…
+
+Copy of {}
+{} 的副本
+
+Delete the section “{}”?
+要刪除區段「{}」嗎？
+
+This can't be undone.
+此動作無法還原。
+
+Next date comes with the next sync
+下次同步後確定下一個日期
+
+Todoist refused the last change
+Todoist 拒絕了上次更改
+
+{}, repeats
+{}，重複
+
+Deadline {}
+截止日期 {}
+
+{} of {} subtasks done
+子任務已完成 {}/{}
+
+These keys work while you aren't typing.
+不在輸入文字時可以使用這些按鍵。
+
+Single Keys
+單一按鍵
+
+No project or section has that name.
+沒有這個名稱的專案或區段。
+
+Move Section To
+將區段移到
+
+Type a name to make a label.
+輸入名稱以建立標籤。
+
+Labels of {} Tasks
+{} 個任務的標籤
+
+Go To
+前往
+
+Nothing has that name.
+沒有這個名稱的內容。
+
+Quick Add
+快速加入
+
+Task
+任務
+
+Leave without adding this task?
+要不加入此任務就關閉嗎？
+
+Leave
+關閉
+
+No Reminder
+無提醒
+
+You are signed out. Open Tickbox to sign in.
+您已登出。請開啟 Tickbox 登入。
+
+Add Task
+加入任務
+
+Date and Time
+日期與時間
+
+“tomorrow 9:00”
+“tomorrow 9:00”
+
+Type a time too, as in “tomorrow 9:00”.
+請同時輸入時間，例如“tomorrow 9:00”。
+
+This task has no reminders.
+此任務沒有提醒。
+
+Remove: {}
+移除：{}
+
+Give the task a time to be reminded before it.
+為任務設定時間後，可以提前提醒。
+
+At:
+時間：
+
+Remind again:
+再次提醒：
+
+In 10 Minutes
+10 分鐘後
+
+In 1 Hour
+1 小時後
+
+Tomorrow Morning
+明天早上
+
+Snooze…
+稍後提醒…
+
+Favourites
+最愛
+
+New Project Under It…
+在其下新增專案…
+
+Delete the project “{}”?
+要刪除專案「{}」嗎？
+
+Delete the label “{}”?
+要刪除標籤「{}」嗎？
+
+Try Now
+立即重試
+
+This project is archived. Its tasks can't be changed.
+此專案已封存，其中的任務無法更改。
+
+Your plan allows {} projects, so this one is locked.
+您的方案允許 {} 個專案，此專案已鎖定。
+
+Changes are sent only in the project “{}”.
+只傳送專案「{}」中的更改。
+
+Reminders aren't running.
+提醒未在執行。
+
+Your Todoist tasks, on this computer
+在這部電腦上查看您的 Todoist 任務
+
+Sign in with your Todoist account to see them here. The app keeps a copy, so it works offline too.
+使用您的 Todoist 帳號登入後，任務會顯示在這裡。App 會保留副本，因此離線時也能使用。
+
+{}, {} overdue
+{}，{} 個已逾期
+
+Getting your tasks…
+正在取得您的任務…
+
+Your tasks aren't on this computer yet.
+您的任務尚未儲存到這部電腦。
+
+Show the Sidebar
+顯示側邊欄
+
+The Week Before
+上一週
+
+The Week After
+下一週
+
+Display… ({})
+檢視選項…（{}）
+
+Display…
+檢視選項…
+
+Date…
+日期…
+
+Move To…
+移到…
+
+Labels…
+標籤…
+
+Filters & Labels
+篩選器與標籤
+
+Archived Projects
+已封存的專案
+
+Unsent Changes
+未傳送的更改
+
+No Longer in Todoist
+Todoist 中已不存在
+
+Search tasks, projects, labels and comments
+搜尋任務、專案、標籤和評論
+
+Add {} tasks?
+要加入 {} 個任務嗎？
+
+Add {} Tasks
+加入 {} 個任務
+
+Add as One
+加入為一個任務
+
+Delete “{}”?
+要刪除「{}」嗎？
+
+Delete {} tasks?
+要刪除 {} 個任務嗎？
+
+Quick Add…
+快速加入…
+
+Show Completed
+顯示已完成的任務
+
+Fold All
+全部收合
+
+Edit Project…
+編輯專案…
+
+Complete for Good
+徹底完成
+
+Postpone
+延後
+
+Deadline…
+截止日期…
+
+Reminders…
+提醒…
+
+New Task Above
+在上方新增任務
+
+New Task Below
+在下方新增任務
+
+Open in Todoist
+在 Todoist 中開啟
+
+You are signed out. Sign in to change tasks.
+您已登出。請登入以更改任務。
+
+Couldn't save the change. The disk is full.
+無法儲存更改。磁碟已滿。
+
+When it's due
+到時提醒
+
+Priority 1
+優先順序 1
+
+Priority 2
+優先順序 2
+
+Priority 3
+優先順序 3
+
+Priority 4
+優先順序 4
+
+a newer version of Tickbox made it
+它由較新版本的 Tickbox 建立
+
+the disk is full
+磁碟已滿
+
+Berry Red
+莓紅色
+
+Olive Green
+橄欖綠
+
+Lime Green
+萊姆綠
+
+Mint Green
+薄荷綠
+
+Sky Blue
+天藍色
+
+Light Blue
+淺藍色
+
+Grape
+葡萄紫
+
+Violet
+紫羅蘭色
+
+Lavender
+薰衣草色
+
+Salmon
+鮭魚紅
+
+Charcoal
+炭黑色
+
+Grey
+灰色
+
+Taupe
+灰褐色
+
+Choose the task, for several at once
+選取任務，用於同時處理多個
+
+Set the priority
+設定優先順序
+
+Show or hide the sidebar
+顯示或隱藏側邊欄
+
+Up, down
+向上、向下
+
+Make it a subtask, or stop it being one
+設為子任務，或取消
+
+New Task Here
+在此新增任務
+
+Go To…
+前往…
+
+Layout:
+檢視方式：
+
+Syncing…
+正在同步…
+
+Edit
+編輯
+
+Remove “{}” from this computer? Todoist no longer has it, so this is the last copy.
+要從這台電腦移除「{}」嗎？Todoist 中已沒有它，這是最後一份副本。
+
+Nothing in the Inbox.
+收件匣是空的。
+
+This computer has no tasks of {}.
+這台電腦上沒有{}的任務。
+
+No tasks in {}.
+{} 中沒有任務。
+
+Single Keys…
+單一按鍵…
+
+A Day
+一天
+
+A Month
+一個月
+
+A Week
+一週
+
+A parenthesis is missing.
+缺少一個括號。
+
+A street, a shop, a station
+街道、商店、車站
+
+Accepted
+已接受
+
+Add and Edit
+新增和編輯
+
+Add to {}
+新增至 {}
+
+Added by
+新增者
+
+Aeroplane
+飛機
+
+All Projects
+所有專案
+
+Answer to an invitation
+對邀請的回覆
+
+Apple
+蘋果
+
+Arriving at {}
+抵達 {} 時
+
+Assign
+指派
+
+Assign To
+指派給
+
+Assign To…
+指派給…
+
+Assigned to Me
+指派給我的
+
+Assigned to nobody
+未指派給任何人
+
+Assigned to {}
+已指派給 {}
+
+Assignee
+負責人
+
+Assignee:
+負責人：
+
+Backups…
+備份…
+
+Ball
+球
+
+Beach
+海灘
+
+Beach Umbrella
+遮陽傘
+
+Book
+書
+
+Briefcase
+公事包
+
+Broom
+掃帚
+
+Cake
+蛋糕
+
+Change Status…
+更改狀態…
+
+Changed
+已更改
+
+Changed Tasks
+更改的任務
+
+Changed filter
+更改的篩選器
+
+Changed folder
+更改的資料夾
+
+Changed sharing
+更改的共享
+
+Chart
+圖表
+
+Checklist
+檢查清單
+
+Colour by:
+著色依據：
+
+Columns:
+欄：
+
+Comment added
+已新增評論
+
+Comment changed
+已更改評論
+
+Comment deleted
+已刪除評論
+
+Complete Tasks
+完成任務
+
+Completed tasks
+已完成的任務
+
+Completed:
+已完成：
+
+Cup
+杯子
+
+Daily goal:
+每日目標：
+
+Date changed to {}
+日期改為 {}
+
+Date removed
+已移除日期
+
+Date:
+日期：
+
+Days off:
+休息日：
+
+Deadline:
+截止日期：
+
+Declined
+已拒絕
+
+Delete Template
+刪除範本
+
+Delete the filter “{}”? Its tasks stay.
+要刪除篩選器「{}」嗎？其中的任務會保留。
+
+Delete the folder “{}”? Its projects stay.
+要刪除資料夾「{}」嗎？其中的專案會保留。
+
+Delete the template “{}”? This can't be undone. Projects made from it stay.
+要刪除範本「{}」嗎？此操作無法復原。用它建立的專案會保留。
+
+Deleted Tasks
+刪除的任務
+
+Description changed
+已更改描述
+
+Diagram
+示意圖
+
+Dog
+狗
+
+E-mail address
+電子郵件地址
+
+Each day:
+每天：
+
+Each week:
+每週：
+
+Edit Filter
+編輯篩選器
+
+Edit Filter…
+編輯篩選器…
+
+Edit Tasks
+編輯任務
+
+Envelope
+信封
+
+Every task has a date.
+每個任務都有日期。
+
+Everybody in the team can use it
+團隊中的每個人都可以使用
+
+Export as CSV
+匯出為 CSV
+
+Export as CSV…
+匯出為 CSV…
+
+Filters
+篩選器
+
+Filters of {}
+{} 的篩選器
+
+Flag
+旗幟
+
+Flask
+燒瓶
+
+Getting the activity…
+正在取得活動…
+
+Gift
+禮物
+
+Goal: {}
+目標：{}
+
+Goals
+目標
+
+Graduation Cap
+學士帽
+
+Group by:
+分組依據：
+
+Headset
+耳機
+
+Heart
+愛心
+
+House
+房子
+
+Icon:
+圖示：
+
+Ill
+生病
+
+Import from CSV
+從 CSV 匯入
+
+Import from CSV…
+從 CSV 匯入…
+
+Invitation
+邀請
+
+Invitations
+邀請
+
+Invite
+邀請
+
+Invited
+已邀請
+
+Invited, {}
+已邀請，{}
+
+Karma:
+Karma：
+
+Keep Karma points
+記錄 Karma 積分
+
+Keep notifications and sync running when no window is open
+沒有開啟視窗時仍保持通知和同步
+
+Labels:
+標籤：
+
+Laptop
+筆記型電腦
+
+Last 4 Weeks
+最近 4 週
+
+Last 7 Days
+最近 7 天
+
+Leave Project
+退出專案
+
+Leave Project…
+退出專案…
+
+Leave “{}”? It goes from your list, and coming back takes a new invitation.
+要退出「{}」嗎？它會從您的清單中消失，重新加入需要新的邀請。
+
+Leaving {}
+離開 {} 時
+
+Light Bulb
+燈泡
+
+Location…
+位置…
+
+Made It
+建立者
+
+Mail Address…
+電子郵件地址…
+
+Mail to a Project
+寄信到專案
+
+Mail to this address becomes a task in “{}”. The subject is its title.
+寄到此地址的郵件會成為「{}」中的任務。郵件主旨就是標題。
+
+Make Filter
+建立篩選器
+
+Make It Your Own
+加入您的標籤
+
+Me
+我
+
+Me or Nobody
+我或無人
+
+Meal
+用餐
+
+Money
+錢
+
+Moon
+月亮
+
+My Projects
+我的專案
+
+New Filter
+新增篩選器
+
+New Filter…
+新增篩選器…
+
+New Folder…
+新增資料夾…
+
+New Tasks
+新任務
+
+New filter
+新篩選器
+
+New project in:
+新專案位於：
+
+Next layout
+下一個版面
+
+No Icon
+無圖示
+
+No Label
+無標籤
+
+No notifications.
+沒有通知。
+
+No place has that name.
+沒有這個名稱的地點。
+
+No status
+無狀態
+
+No tasks fit what Display is set to show.
+沒有符合檢視選項的任務。
+
+No tasks match it now.
+目前沒有符合的任務。
+
+No tasks match “{}”.
+沒有符合「{}」的任務。
+
+No templates of your own. Save as Template… in a project's menu makes one.
+您還沒有自己的範本。用專案選單中的「儲存為範本…」可以建立一個。
+
+Nobody
+無人
+
+Nobody in the project has that name.
+專案中沒有叫這個名字的人。
+
+Nothing found.
+找不到任何內容。
+
+Nothing in this period.
+這段時間內沒有內容。
+
+Nothing is assigned to you.
+沒有指派給您的任務。
+
+Notifications for:
+通知內容：
+
+Notify
+通知
+
+Notify…
+通知…
+
+On Arriving
+抵達時
+
+On Leaving
+離開時
+
+On holiday: missed days don't count
+休假中：錯過的日子不計入
+
+Only the project's administrators can invite people.
+只有專案管理員可以邀請他人。
+
+Only you are in this project.
+此專案中只有您。
+
+Only “{}”
+僅「{}」
+
+Others
+其他人
+
+Paintbrush
+畫筆
+
+Palette
+調色盤
+
+Party
+派對
+
+Pills
+藥丸
+
+Pizza
+披薩
+
+Place:
+地點：
+
+Places you used before:
+以前用過的地點：
+
+Plan
+規劃
+
+Plane
+飛機
+
+Printing…
+正在列印…
+
+Priority:
+優先順序：
+
+Productivity
+生產力
+
+Project added
+已新增專案
+
+Project archived
+已封存專案
+
+Project deleted
+已刪除專案
+
+Project unarchived
+已取消封存專案
+
+Puzzle Piece
+拼圖塊
+
+Query
+查詢
+
+Query:
+查詢：
+
+Reaction
+回應
+
+Remove Address
+移除地址
+
+Remove from Tasks…
+從任務中移除…
+
+Remove {} from “{}”? Coming back takes a new invitation.
+要將 {} 從「{}」中移除嗎？重新加入需要新的邀請。
+
+Remove {}…
+移除 {}…
+
+Rename Folder
+重新命名資料夾
+
+Rename Shared Label
+重新命名共享標籤
+
+Renamed from “{}”
+已重新命名，原名「{}」
+
+Save Backup
+儲存備份
+
+Save as Template
+儲存為範本
+
+Save as Template…
+儲存為範本…
+
+Save for Everyone
+為所有人儲存
+
+Section added
+已新增區段
+
+Section archived
+已封存區段
+
+Section deleted
+已刪除區段
+
+Section unarchived
+已取消封存區段
+
+Set Status…
+設定狀態…
+
+Share {}
+共享 {}
+
+Shared Labels
+共享標籤
+
+Show only
+僅顯示
+
+Smile
+微笑
+
+Sofa
+沙發
+
+Somebody left
+有人退出
+
+Somebody was invited
+有人被邀請
+
+Something is missing at its end.
+結尾缺少內容。
+
+Sparkles
+閃光
+
+Stethoscope
+聽診器
+
+Target
+靶心
+
+Tasks each day
+每天的任務數
+
+Tasks each week
+每週的任務數
+
+Tasks given to you
+指派給您的任務
+
+Team
+團隊
+
+Team:
+團隊：
+
+Telescope
+望遠鏡
+
+Templates
+範本
+
+Templates…
+範本…
+
+The activity log isn't in your plan.
+您的方案不包含活動記錄。
+
+The address is removed. Mail to it no longer arrives.
+地址已移除。寄到該地址的郵件不會再送達。
+
+The file can't be read: {}
+無法讀取檔案：{}
+
+The file can't be written: {}
+無法寫入檔案：{}
+
+The file is too large for a list of tasks.
+作為任務清單，這個檔案太大了。
+
+The query is empty.
+查詢是空的。
+
+The search for places didn't answer.
+地點搜尋沒有回應。
+
+The task has as many places as your plan allows.
+此任務的地點數已達到您方案的上限。
+
+This Week
+本週
+
+Three Days
+三天
+
+Todoist has no copies yet.
+Todoist 還沒有備份。
+
+Todoist is reading the file…
+Todoist 正在讀取檔案…
+
+Todoist is writing the file…
+Todoist 正在寫入檔案…
+
+Todoist makes a copy of your account each day. A copy is a ZIP file with a CSV file for each project.
+Todoist 每天都會為您的帳號建立備份。備份是一個 ZIP 檔案，其中每個專案有一個 CSV 檔案。
+
+Todoist sends the invitation by e-mail.
+Todoist 會透過電子郵件傳送邀請。
+
+Todoist sends {} an e-mail.
+Todoist 會向 {} 傳送電子郵件。
+
+Todoist sent no templates.
+Todoist 沒有傳送任何範本。
+
+Todoist takes at most 1024 characters.
+Todoist 最多接受 1024 個字元。
+
+Todoist's
+Todoist 提供
+
+Week of {}
+{} 起的一週
+
+Weekly goal:
+每週目標：
+
+What you type here goes to Photon, a search over OpenStreetMap. Todoist's app on your phone rings for these reminders, and this computer doesn't.
+您在此輸入的內容會傳送給 Photon，這是一個 OpenStreetMap 搜尋服務。這些提醒由手機上的 Todoist 應用程式發出，這台電腦不會提醒。
+
+With a Date
+有日期
+
+With a Deadline
+有截止日期
+
+Without a name
+無名稱
+
+Words
+對話氣泡
+
+Words such as today, overdue, p1, #project and @label, with & for “and”, | for “or” and ! for “not”.
+可用 today、overdue、p1、#專案 和 @標籤 等詞，& 表示「且」，| 表示「或」，! 表示「非」。
+
+You reached this week's goal
+您達到了本週的目標
+
+You reached today's goal
+您達到了今天的目標
+
+Your plan has no calendar and table.
+您的方案不包含行事曆和表格。
+
+Your plan has no filters.
+您的方案不包含篩選器。
+
+Your plan has {} filters.
+您的方案允許 {} 個篩選器。
+
+Yours
+您的
+
+a task
+一個任務
+
+by {}
+作者：{}
+
+day off
+休息日
+
+p1 & overdue
+p1 & overdue
+
+repeats
+重複
+
+tasks
+個任務
+
+{} (you)
+{}（您）
+
+{} archived {}
+{} 封存了 {}
+
+{} commented on {}
+{} 評論了 {}
+
+{} completed {}
+{} 完成了 {}
+
+{} declined your invitation to the team {}
+{} 拒絕了您加入團隊 {} 的邀請
+
+{} declined your invitation to {}
+{} 拒絕了您加入 {} 的邀請
+
+{} gave you a task
+{} 指派了一個任務給您
+
+{} invites you to the team {}
+{} 邀請您加入團隊 {}
+
+{} invites you to {}
+{} 邀請您加入 {}
+
+{} joined the team {}
+{} 加入了團隊 {}
+
+{} joined {}
+{} 加入了 {}
+
+{} left {}
+{} 退出了 {}
+
+{} removed you from the team {}
+{} 將您移出了團隊 {}
+
+{} removed {} from {}
+{} 將 {} 移出了 {}
+
+{} reopened {}
+{} 重新開啟了 {}
+
+{} to {}
+{} 至 {}
+
+{}, at most {}
+{}，最多 {}
+
+{}, going down
+{}，下降中
+
+{}, going up
+{}，上升中
+
+“{}” can't stand there.
+「{}」不能放在那裡。
+
+“{}” means nothing in a filter.
+「{}」在篩選器中沒有意義。
+
+Filter
+篩選器
+
+Table
+表格
+
+Any
+任意
+
+from {}
+從 {} 起
+
+You
+您
+
+Clear Status
+清除狀態
+
+Don't count these days for my goals
+這些天不計入我的目標
+
+For 30 minutes
+30 分鐘
+
+For an hour
+1 小時
+
+In a meeting, on leave
+開會中、休假中
+
+Pause notifications about what others do
+暫停有關他人操作的通知
+
+People you share projects with see it.
+與您共享專案的人會看到。
+
+Sign:
+標誌：
+
+Until I change it
+直到我更改
+
+{} until {}
+{}，直到{}
+
+Status
+狀態
+
+all day
+全天
+
+Now
+現在
+
+Read-only. Todoist doesn't get this view. It lasts until you close Tickbox.
+唯讀。Todoist 不會收到此檢視。它會保留到您關閉 Tickbox。
+
+{n} changes haven't reached Todoist. They are lost when you sign out now.
+other: 有 {n} 項更改尚未到達 Todoist。現在登出會遺失這些更改。
+
+{n} too many
+other: 超出 {n} 個
+
+{n} characters left
+other: 還可輸入 {n} 個字元
+
+Its {n} tasks go too.
+other: 其中的 {n} 個任務也會刪除。
+
+{n} tasks
+other: {n} 個任務
+
+{n} comments
+other: {n} 則評論
+
+{n} characters too many
+other: 超出 {n} 個字元
+
+{n} reminders while you were away
+other: 您離開期間有 {n} 個提醒
+
+So do the {n} projects under it.
+other: 其下的 {n} 個專案也會刪除。
+
+It is taken off its {n} tasks.
+other: 將從 {n} 個任務中移除。
+
+Todoist no longer accepts the token. {n} changes are waiting.
+other: Todoist 不再接受此權杖。有 {n} 項更改正在等待。
+
+Todoist refused {n} changes.
+other: Todoist 拒絕了 {n} 項更改。
+
+Can't reach Todoist. Trying again in {n} minutes.
+other: 無法連線到 Todoist。{n} 分鐘後重試。
+
+Offline. {n} changes go to Todoist when you're back.
+other: 離線。恢復連線後會將 {n} 項更改傳送到 Todoist。
+
+Its {n} subtasks go too.
+other: 其 {n} 個子任務也會刪除。
+
+{n} weeks before
+other: 提前 {n} 週
+
+{n} days before
+other: 提前 {n} 天
+
+{n} hours before
+other: 提前 {n} 小時
+
+{n} minutes before
+other: 提前 {n} 分鐘
+
+{n} to do
+other: {n} 個待辦
+
+{n} days
+other: {n} 天
+
+{n} bytes
+other: {n} 位元組
+
+Take the label “{}” off its {n} tasks?
+other: 要從 {n} 個任務中移除標籤「{}」嗎？
+
+Your plan has room for {n} people in a project.
+other: 您的方案允許每個專案有 {n} 人。
+
+Your plan shows {n} days.
+other: 您的方案可顯示 {n} 天。
+
+{n} days in a row
+other: 連續 {n} 天
+
+{n} sections
+other: {n} 個區段
+
+{n} tasks completed
+other: 完成了 {n} 個任務
+
+{n} unread
+other: {n} 則未讀
+
+{n} weeks in a row
+other: 連續 {n} 週

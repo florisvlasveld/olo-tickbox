@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Packs a built Tickbox as a release's archive.
+#
+#   tools/package BIN TREE RELEASE ARCH OUT
+#
+# BIN      the program tools/build made (a release build)
+# TREE     the Olo checkout it was built in (for Olo's licence and tag)
+# RELEASE  the Tickbox release it is for, such as v2026.12.23-1
+# ARCH     x86_64 or aarch64
+# OUT      the folder the archive and its SHA-256 go into
+#
+# The archive, tickbox-RELEASE-ARCH.tar.zst (RELEASE without its v), holds
+# one folder, tickbox/: bin/tickbox with its debug information taken out
+# (its symbols kept, so a crash report names functions, as Olo's own
+# programs do), the desktop entries and the icon under share/, install.sh,
+# uninstall.sh, the README, Tickbox's licence, Olo's and Doist's (Olo's
+# code and the filter words of Doist's SDK are built into it), and BUILT-FOR, the Olo release tag and commit.
+set -euo pipefail
+[ $# -eq 5 ] || { echo "usage: tools/package BIN TREE RELEASE ARCH OUT" >&2; exit 2; }
+BIN=$1 TREE=$2 REL=$3 ARCH=$4 OUT=$5
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+ID=io.github.florisvlasveld.Tickbox
+STAGE=$(mktemp -d "${TMPDIR:-/var/tmp}/tickbox-package.XXXXXX")
+trap 'rm -rf "$STAGE"' EXIT
+S="$STAGE/tickbox"
+install -Dm755 "$BIN" "$S/bin/tickbox"
+objcopy --strip-debug "$S/bin/tickbox"
+for entry in "$ID" "$ID.QuickAdd"; do
+    install -Dm644 "$REPO/data/$entry.desktop" "$S/share/applications/$entry.desktop"
+done
+install -Dm644 "$REPO/data/$ID.svg" "$S/share/icons/hicolor/scalable/apps/$ID.svg"
+install -Dm755 "$REPO/tools/install.sh" "$S/install.sh"
+install -Dm755 "$REPO/tools/uninstall.sh" "$S/uninstall.sh"
+install -Dm644 "$REPO/README.md" "$S/README.md"
+install -Dm644 "$REPO/LICENSE" "$S/LICENSE"
+install -Dm644 "$TREE/LICENSE" "$S/LICENSE-OLO"
+# (The notice at the top of the filter words.)
+sed -n '/^# The MIT License/,/^[^#]/{/^#/s/^# \{0,1\}//p}' "$REPO/engine/src/filter/words.txt" > "$S/LICENSE-DOIST"
+grep -q "Copyright (c) .* Doist" "$S/LICENSE-DOIST" && grep -q "OTHER DEALINGS IN THE" "$S/LICENSE-DOIST" || { echo "package: no notice of Doist's in words.txt" >&2; exit 1; }
+printf 'Olo %s %s\n' "$(git -C "$TREE" describe --tags --exact-match HEAD 2> /dev/null || echo unknown)" "$(git -C "$TREE" rev-parse HEAD)" > "$S/BUILT-FOR"
+mkdir -p "$OUT"
+NAME="tickbox-${REL#v}-$ARCH.tar.zst"
+tar -C "$STAGE" --owner=0 --group=0 --numeric-owner -cf - tickbox | zstd -19 -q -o "$OUT/$NAME" -f
+(cd "$OUT" && sha256sum "$NAME" > "$NAME.sha256")
+echo "$OUT/$NAME"

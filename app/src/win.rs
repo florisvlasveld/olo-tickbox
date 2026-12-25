@@ -1,0 +1,2434 @@
+//! The main window: the sidebar and a place, with a task over them when
+//! one is open. A task's own window is the same view with only its card
+//! ([`Main::alone`]), so each command works in both.
+
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use jiff::{Zoned, civil::Date};
+use olo_kit::{
+    Child, Cx, FocusHandle, KeyDownEvent, Menu, ScrollHandle, View, WindowHandle, WindowOptions,
+    due::Due as Alarm,
+    open_window, px,
+    widgets::{SidePane, TextField, TextFieldEvent, open_alert, text_field},
+};
+use serde::{Deserialize, Serialize};
+use tickbox_core::{
+    Book, Command, Id, World,
+    account::Account,
+    edit::{self, History, New, Step},
+    look::{Layout, Only},
+    model::{Due, Task, Tint},
+    places::{self, By, Counts, Group, Heading, Look, Place, Sort},
+    quick::{self, Quick},
+    store::Trouble,
+    when::{self, Context, plus},
+};
+
+use crate::{
+    acts::{self, Act},
+    board, card,
+    card::Card,
+    hub::{Ear, Not, Sync, Told, hub, now},
+    list::{self, Line},
+    say, side,
+    words::{self, count, w},
+};
+
+pub const HEADER: f32 = 46.0;
+/// A completed row stays this long before it goes.
+const LINGER: Duration = Duration::from_secs(2);
+pub const MIN: (f32, f32) = (346.0, 220.0);
+
+/// What this computer keeps about the windows. Everything about tasks is
+/// in Todoist.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub sidebar: bool,
+    pub sidebar_width: Option<f32>,
+    /// The headings folded in the sidebar.
+    pub folded: Vec<String>,
+    /// Reminders and the sync go on with no window open.
+    pub background: bool,
+    pub reminders: bool,
+    /// What others did is told with a notification.
+    pub comments: bool,
+    pub assignments: bool,
+    pub completed: bool,
+    pub people: bool,
+    /// The service listens on Todoist's push address, which Todoist
+    /// doesn't document. No window sets it: it is off until one
+    /// connection has shown what comes.
+    pub push: bool,
+    /// What is to be planned stands beside a calendar.
+    pub plan: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            sidebar: true,
+            sidebar_width: None,
+            folded: Vec::new(),
+            background: true,
+            reminders: true,
+            comments: true,
+            assignments: true,
+            completed: false,
+            people: true,
+            push: false,
+            plan: false,
+        }
+    }
+}
+
+pub fn settings_path() -> PathBuf {
+    olo_xdg::user_config_home().unwrap_or_else(|| PathBuf::from("/nonexistent")).join("tickbox").join("settings.json")
+}
+
+impl Settings {
+    /// What there can be notifications for: its word, its name, whether
+    /// it is on.
+    pub fn told(&self) -> [(&'static str, olo_kit::SharedString, bool); 5] {
+        [
+            ("reminders", w("Reminders"), self.reminders),
+            ("comments", w("Comments"), self.comments),
+            ("assignments", w("Tasks given to you"), self.assignments),
+            ("completed", w("Completed tasks"), self.completed),
+            ("people", w("Invitations"), self.people),
+        ]
+    }
+
+    pub fn tell(&mut self, word: &str, on: bool) -> bool {
+        let which = match word {
+            "reminders" => &mut self.reminders,
+            "comments" => &mut self.comments,
+            "assignments" => &mut self.assignments,
+            "completed" => &mut self.completed,
+            "people" => &mut self.people,
+            _ => return false,
+        };
+        *which = on;
+        true
+    }
+
+    pub fn load() -> Settings {
+        olo_kit::store::load(&settings_path()).unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        olo_kit::store::save(settings_path(), self);
+    }
+}
+
+/// What follows once an edit is on the disk.
+#[derive(Debug, Clone, PartialEq)]
+pub enum After {
+    /// It goes in this window's Undo.
+    Step,
+    /// It doesn't (a fold).
+    Quiet,
+    /// It is chosen in the list.
+    Show(Id),
+    /// The new-task line empties, if it still says this.
+    Added(String),
+    /// So does the comment field, and the subtask line.
+    Said(Id, String),
+    Subtask(String),
+    Place(Place),
+}
+
+pub enum Msg {
+    Told(Told),
+    Made(Result<Step, Not>, After),
+    Act(Vec<Id>, Act),
+    Change(Step, After),
+    Go(Place),
+    Open(Id),
+    Command(String),
+    EntryChanged,
+    EntryEntered,
+    AddLines(Vec<String>),
+    SearchChanged,
+    Pasted(String),
+    Older(u64, Result<list::Older, String>),
+    Log(u32, crate::log::Page),
+    Files(crate::files::Msg),
+    Card(card::Msg),
+    Tick,
+    Again,
+}
+
+/// Where the line for a new task stands.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Spot {
+    End(Heading),
+    Before(Id),
+    After(Id),
+    Under(Id),
+    /// A day of the calendar, or from a minute of it for so many.
+    Slot(Date, Option<(i32, i64)>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Adding {
+    pub at: Spot,
+    /// What the place gives a task made there.
+    pub into: New,
+}
+
+pub struct Main {
+    pub book: Arc<Book>,
+    /// What the list shows: the book, with what was completed a moment
+    /// ago still in its place.
+    pub world: Arc<World>,
+    pub account: Option<Account>,
+    pub loaded: bool,
+    pub sync: Sync,
+    pub running: bool,
+    pub now: Zoned,
+    pub counts: Counts,
+    pub settings: Settings,
+    pub pane: SidePane,
+    pub side: side::State,
+
+    pub place: Place,
+    back: Vec<Place>,
+    forward: Vec<Place>,
+    /// The first day Upcoming shows.
+    pub from: Option<Date>,
+    pub groups: Vec<Group>,
+    pub lines: Vec<Line>,
+    /// A row of them has somebody's letter.
+    pub lines_have_people: bool,
+    pub tops: Rc<[f32]>,
+    pub scale: f32,
+    pub scroll: ScrollHandle,
+    pub on: Option<Id>,
+    pub chosen: Vec<Id>,
+    /// Where a run of chosen rows begins.
+    anchor: Option<Id>,
+    pub lingering: HashMap<Id, (Instant, Arc<Task>)>,
+    /// Folded here only: with Read-Only on, a fold isn't sent.
+    pub folds: HashMap<Id, bool>,
+    pub hover: Option<usize>,
+    /// The pointer is on that row's circle.
+    pub on_circle: bool,
+    pub drag: Option<list::Drag>,
+    pub older: list::Reaching,
+    pub log: crate::log::Log,
+    pub found_done: bool,
+    pub board: board::State,
+    pub cal: crate::cal::State,
+    pub table: crate::table::State,
+
+    pub entry: Child<TextField>,
+    pub adding: Option<Adding>,
+    pub typed: Quick,
+    /// Words of the line that are to stay words.
+    pub plain: Vec<String>,
+    pub search: Child<TextField>,
+    pub renaming: Option<(Id, Child<TextField>)>,
+
+    pub card: Option<Card>,
+    /// A task's own window.
+    pub alone: bool,
+
+    pub history: History,
+    pub focus: FocusHandle,
+    /// Whether the list has the keyboard: its selection is brighter.
+    pub focused: bool,
+    /// The names offered under the new-task line.
+    pub names: Option<crate::quick::Suggest>,
+    /// Closes the panel or form that is open.
+    pub picker: Option<crate::panel::Closer>,
+    pub account_window: Option<Box<dyn Fn() -> bool>>,
+    /// The windows there is one of, by their names: each comes to the
+    /// front, or says that it closed.
+    windows: HashMap<&'static str, Box<dyn Fn() -> bool>>,
+    /// What is being read, written or printed.
+    pub doing: crate::files::Doing,
+    /// A project Todoist made, to go to when the sync brings it.
+    pub expected: Option<Id>,
+    g: Option<Instant>,
+    alarm: Alarm,
+    active: bool,
+    /// The service that rings reminders: None until it was looked for.
+    pub service: Option<bool>,
+    _ear: Ear,
+    /// What it was before an upgrade, or was asked to open, until the
+    /// copy is read.
+    starting: Option<(Saved, Option<Id>)>,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Saved {
+    place: String,
+    on: Option<String>,
+    chosen: Vec<String>,
+    entry: String,
+    adding: Option<String>,
+    card: Option<card::Saved>,
+    alone: bool,
+    title: String,
+    /// The day the person went to, in Upcoming or a calendar.
+    from: Option<String>,
+    history: serde_json::Value,
+}
+
+/// What each window keeps while the app becomes a newer one.
+#[derive(Serialize, Deserialize)]
+pub enum Kept {
+    Main(Box<Saved>),
+    QuickAdd(crate::quick::Saved),
+}
+
+/// A place as one word, for commands and for coming back to it.
+pub fn place_word(p: &Place) -> String {
+    match p {
+        Place::Inbox => "inbox".into(),
+        Place::Today => "today".into(),
+        Place::Upcoming => "upcoming".into(),
+        Place::Labels => "labels".into(),
+        Place::Completed => "completed".into(),
+        Place::Archived => "archived".into(),
+        Place::Unsent => "unsent".into(),
+        Place::Lost => "lost".into(),
+        Place::Project(id) => format!("project:{id}"),
+        Place::Label(n) => format!("label:{n}"),
+        Place::Search(t) => format!("search:{t}"),
+        Place::Filter(id) => format!("filter:{id}"),
+        Place::Mine => "mine".into(),
+        Place::Activity => "activity".into(),
+        Place::Notices => "notifications".into(),
+    }
+}
+
+/// A heading as one word, for the command that adds a task under it.
+pub fn heading_word(h: &Heading) -> String {
+    let day = |d: &Option<Date>| d.map_or_else(|| "none".into(), |d| d.to_string());
+    match h {
+        Heading::Section(id) => id.to_string(),
+        Heading::Day(d) => d.to_string(),
+        Heading::NoDate => "no-date".into(),
+        Heading::Added(d) => format!("added-{d}"),
+        Heading::Deadline(d) => format!("deadline-{}", day(d)),
+        Heading::Priority(p) => format!("p{p}"),
+        Heading::Label(l) => format!("@{}", l.as_deref().unwrap_or("")),
+        Heading::Who(w) => format!("+{}", w.as_deref().unwrap_or("")),
+        Heading::In(p) => format!("#{p}"),
+        Heading::Query(t) => format!("={t}"),
+        _ => String::new(),
+    }
+}
+
+/// The place a word names: one of the above, or a project's or label's
+/// name.
+pub fn place_of(word: &str, world: &World) -> Option<Place> {
+    Some(match word {
+        "inbox" => Place::Inbox,
+        "today" => Place::Today,
+        "upcoming" => Place::Upcoming,
+        "labels" => Place::Labels,
+        "completed" => Place::Completed,
+        "archived" => Place::Archived,
+        "unsent" => Place::Unsent,
+        "lost" => Place::Lost,
+        "mine" => Place::Mine,
+        "activity" => Place::Activity,
+        "notifications" => Place::Notices,
+        _ => {
+            // (Todoist's words for the page to begin with.)
+            if let Some((kind, name)) = word.split_once("?id=").or(word.split_once("?name=")) {
+                return place_of(&format!("{kind}:{name}"), world);
+            }
+            let filter = |n: &str| world.filters.get(n).or_else(|| world.filters.values().find(|f| f.name.eq_ignore_ascii_case(n))).map(|f| Place::Filter(f.id.clone()));
+            if let Some(n) = word.strip_prefix("filter:") {
+                return filter(n);
+            }
+            if let Some(t) = word.strip_prefix("search:") {
+                return Some(Place::Search(t.into()));
+            }
+            if let Some(n) = word.strip_prefix("label:").or(word.strip_prefix('@')) {
+                let shared = || world.shared_labels().into_iter().find(|l| l == n);
+                return world.label(n).map(|l| l.name.clone()).or_else(shared).map(Place::Label);
+            }
+            let name = word.strip_prefix("project:").or(word.strip_prefix('#')).unwrap_or(word);
+            let Some(p) = world.projects.get(name).or_else(|| world.projects.values().find(|p| p.name.eq_ignore_ascii_case(name))) else {
+                // (A filter's ID or name alone, after the projects.)
+                return filter(word);
+            };
+            if p.inbox { Place::Inbox } else { Place::Project(p.id.clone()) }
+        }
+    })
+}
+
+pub fn place_name(v: &Main, p: &Place) -> olo_kit::SharedString {
+    match p {
+        Place::Inbox => w("Inbox"),
+        Place::Today => w("Today"),
+        Place::Upcoming => w("Upcoming"),
+        Place::Labels => w("Filters & Labels"),
+        Place::Completed => w("Completed"),
+        Place::Archived => w("Archived Projects"),
+        Place::Unsent => w("Unsent Changes"),
+        Place::Lost => w("No Longer in Todoist"),
+        Place::Search(_) => w("Search"),
+        Place::Project(id) => v.book.shown.projects.get(id).map(|p| p.name.clone().into()).unwrap_or_default(),
+        Place::Label(n) => n.clone().into(),
+        Place::Filter(id) => v.book.shown.filters.get(id).map(|f| f.name.clone().into()).unwrap_or_default(),
+        Place::Mine => w("Assigned to Me"),
+        Place::Activity => w("Activity"),
+        Place::Notices => w("Notifications"),
+    }
+}
+
+impl Main {
+    pub fn new(cx: &mut Cx<Main>, only: Option<Id>, saved: Saved) -> Main {
+        let settings = Settings::load();
+        let entry = text_field(cx, |f| f.name(w("New Task")).no_controls().window_handles_paste().with_text(saved.entry.clone()));
+        cx.subscribe(&entry, |_: &mut Main, e: &TextFieldEvent, cx| match e {
+            TextFieldEvent::Changed => cx.send(Msg::EntryChanged),
+            TextFieldEvent::Entered => cx.send(Msg::EntryEntered),
+            _ => {}
+        });
+        let search = text_field(cx, |f| f.name(w("Search")).hint(w("Search tasks, projects, labels and comments")).no_controls());
+        cx.subscribe(&search, |_: &mut Main, e: &TextFieldEvent, cx| {
+            if matches!(e, TextFieldEvent::Changed) {
+                cx.send(Msg::SearchChanged);
+            }
+        });
+        olo_kit::app_menu::on_about(cx, crate::panel::about);
+        olo_kit::agent::tree_from(cx, |cx, mut tree| {
+            card::cover(tree.nodes());
+            tree.finish(cx);
+        });
+        let to = cx.messenger();
+        let ear = hub().listen(move |t| {
+            to.send(Msg::Told(t));
+        });
+        let to = cx.messenger();
+        // (The clock's hours, the language.)
+        olo_kit::settings::watch(move |_| _ = to.send(Msg::Tick));
+        let h = hub();
+        let (sync, running) = h.state();
+        let pane = SidePane::new(192.0, 140.0).first(olo_kit::widgets::side_pane::Front::Rest).restored(settings.sidebar_width, !settings.sidebar);
+        let mut v = Main {
+            book: h.book(),
+            world: Arc::default(),
+            account: h.account(),
+            loaded: h.loaded(),
+            sync,
+            running,
+            now: now(),
+            counts: Counts::default(),
+            settings,
+            pane,
+            side: side::State::default(),
+            place: Place::Today,
+            back: Vec::new(),
+            forward: Vec::new(),
+            from: None,
+            groups: Vec::new(),
+            lines: Vec::new(),
+            lines_have_people: false,
+            tops: Rc::from([0.0]),
+            scale: cx.scale_factor(),
+            scroll: ScrollHandle::new(),
+            on: saved.on.clone().map(Into::into),
+            chosen: saved.chosen.iter().map(|i| i.as_str().into()).collect(),
+            anchor: None,
+            lingering: HashMap::new(),
+            folds: HashMap::new(),
+            hover: None,
+            on_circle: false,
+            drag: None,
+            older: list::Reaching::default(),
+            log: crate::log::Log::default(),
+            found_done: false,
+            board: board::State::default(),
+            cal: crate::cal::State::default(),
+            table: crate::table::State::default(),
+            entry,
+            adding: None,
+            typed: Quick::default(),
+            plain: Vec::new(),
+            search,
+            renaming: None,
+            card: None,
+            alone: only.is_some() || saved.alone,
+            history: History::restore(&saved.history),
+            focus: FocusHandle::new(),
+            focused: false,
+            names: None,
+            picker: None,
+            account_window: None,
+            windows: HashMap::new(),
+            doing: crate::files::Doing::default(),
+            expected: None,
+            g: None,
+            alarm: Alarm::default(),
+            active: false,
+            service: None,
+            _ear: ear,
+            starting: None,
+        };
+        v.focus.focus(cx);
+        v.starting = Some((saved, only));
+        if v.loaded {
+            v.begin(cx);
+        }
+        v.rework(cx);
+        v.look_for_service(cx);
+        v
+    }
+
+    /// Goes where the window was, or where the person begins, once the
+    /// copy is there to look in.
+    fn begin(&mut self, cx: &mut Cx<Self>) {
+        let Some((saved, only)) = self.starting.take() else { return };
+        let world = self.book.shown.clone();
+        // (The page the person chose in Todoist to begin with.)
+        let first = if saved.place.is_empty() { world.user.start_page.clone() } else { saved.place };
+        self.place = place_of(&first, &world).unwrap_or(Place::Today);
+        if let Place::Search(t) = &self.place {
+            let t = t.clone();
+            self.search.update(cx, |f, cx| f.set_text(t, cx));
+        }
+        self.rework(cx);
+        if let Some(day) = saved.from.and_then(|d| d.parse::<Date>().ok()) {
+            if self.is_calendar() {
+                self.cal.from = Some(day)
+            } else {
+                self.from = Some(day)
+            }
+            self.rework(cx);
+        }
+        if let Some(at) = saved.adding {
+            self.adding = self.adding_at(&at);
+            self.read_entry(cx);
+        }
+        if let Some(c) = saved.card {
+            card::open_saved(self, c, cx);
+        }
+        if let Some(id) = only {
+            card::open(self, &self.book.now(&id), cx);
+        }
+    }
+
+    pub fn save(&self) {
+        self.settings.save();
+    }
+
+    pub fn shown(&self) -> &World {
+        &self.book.shown
+    }
+
+    pub fn context(&self) -> Context {
+        crate::words::reads(self.now.clone(), &self.book.shown.user)
+    }
+
+    pub fn read_only(&self) -> bool {
+        self.book.setting("read_only") == Some("1")
+    }
+
+    /// Whether a new task can be typed in the place shown.
+    pub fn may_add(&self) -> bool {
+        !self.read_only() && self.project().is_none_or(|p| self.may_change(&p))
+    }
+
+    /// Whether what is in this project can be changed.
+    pub fn may_change(&self, project: &str) -> bool {
+        !self.read_only() && self.book.shown.projects.get(project).is_none_or(|p| !p.frozen && !p.archived)
+    }
+
+    pub fn task(&self, id: &str) -> Option<&Arc<Task>> {
+        self.book.shown.tasks.get(id).or_else(|| self.book.shown.done.get(id))
+    }
+
+    /// The project new things go in from here.
+    pub fn project(&self) -> Option<Id> {
+        self.place.project(&self.book.shown).cloned()
+    }
+
+    /// What the place shows, worked out again.
+    pub fn rework(&mut self, cx: &mut Cx<Self>) {
+        let shown = &self.book.shown;
+        self.folds.retain(|id, _| shown.tasks.contains_key(id) || shown.sections.contains_key(id) || shown.projects.contains_key(id) || shown.workspaces.contains_key(id));
+        self.world = if self.lingering.is_empty() && self.folds.is_empty() {
+            Arc::new(shown.clone())
+        } else {
+            let mut world = shown.clone();
+            for (id, (_, t)) in &self.lingering {
+                world.done.remove(id);
+                world.tasks.insert(id.clone(), t.clone());
+            }
+            for (id, on) in &self.folds {
+                if let Some(t) = world.tasks.get_mut(id) {
+                    Arc::make_mut(t).collapsed = *on;
+                }
+                if let Some(s) = world.sections.get_mut(id) {
+                    Arc::make_mut(s).collapsed = *on;
+                }
+                if let Some(p) = world.projects.get_mut(id) {
+                    Arc::make_mut(p).collapsed = *on;
+                }
+                if let Some(s) = world.workspaces.get_mut(id) {
+                    Arc::make_mut(s).collapsed = *on;
+                }
+            }
+            Arc::new(world)
+        };
+        // (A project or label that went: its place goes with it. A new
+        // project has another ID once Todoist knows it.)
+        let place = match &self.place {
+            Place::Project(id) => {
+                let id = self.book.now(id);
+                if self.world.projects.contains_key(&id) || !self.loaded || self.book.synced().is_none() { Place::Project(id) } else { Place::Today }
+            }
+            Place::Label(n) if self.loaded && self.world.label(n).is_none() && !self.world.tasks.values().any(|t| t.labels.contains(n)) => Place::Labels,
+            Place::Filter(id) => {
+                let id = self.book.now(id);
+                if self.world.filters.contains_key(&id) || !self.loaded || self.book.synced().is_none() { Place::Filter(id) } else { Place::Labels }
+            }
+            Place::Unsent if self.loaded && self.book.queue.iter().all(|q| !q.unsent() && q.refusal.is_none()) => Place::Today,
+            Place::Lost if self.loaded && self.book.lost.is_empty() => Place::Today,
+            p => p.clone(),
+        };
+        self.place = place;
+        for id in self.on.iter_mut().chain(self.chosen.iter_mut()).chain(self.anchor.iter_mut()) {
+            *id = self.book.now(id);
+        }
+        let world = self.world.clone();
+        self.chosen.retain(|id| world.tasks.contains_key(id));
+        self.counts = places::counts(&self.book.shown, &self.now);
+        // (A query is run where its figure shows: the favourites, and all
+        // of them in their list.)
+        let every = self.place == Place::Labels;
+        self.counts.filters = places::found(&self.book.shown, self.book.shown.filters.values().filter(|f| every || f.favorite), &self.now);
+        let look = Look { show_completed: self.show_completed(), from: self.from };
+        self.groups = places::lay(&world, &self.place, &look, &self.now);
+        self.scale = cx.scale_factor();
+        list::lay(self);
+        side::lay(self);
+        if self.place.board(&world) {
+            board::lay(self);
+        }
+        if self.is_calendar() {
+            crate::cal::lay(self);
+        }
+        // (The row that had the focus is gone: the one that took its
+        // place has it.)
+        if let Some(on) = &self.on
+            && !self.lines.iter().any(|l| l.id() == Some(on))
+            && !self.is_board()
+            && !self.is_calendar()
+            && self.loaded
+        {
+            self.on = None;
+        }
+        card::follow(self, cx);
+        self.wake(cx);
+        cx.invalidate();
+    }
+
+    pub fn is_board(&self) -> bool {
+        self.place.board(&self.world)
+    }
+
+    pub fn is_calendar(&self) -> bool {
+        self.lays() && self.place.layout(&self.world) == Layout::Calendar
+    }
+
+    pub fn is_table(&self) -> bool {
+        self.lays() && self.place.layout(&self.world) == Layout::Table
+    }
+
+    pub fn show_completed(&self) -> bool {
+        match &self.place {
+            Place::Search(_) => self.found_done,
+            p => p.view_key(&self.book.shown).and_then(|k| self.book.shown.views.get(k.as_str())).is_some_and(|v| v.show_completed),
+        }
+    }
+
+    /// One timer for what comes next: a date that passes, midnight, a
+    /// completed row that goes.
+    fn wake(&mut self, cx: &mut Cx<Self>) {
+        let tz = self.now.time_zone();
+        let midnight = plus(self.now.date(), 1).to_zoned(tz.clone()).map(|z| z.timestamp()).ok();
+        let next = self.world.tasks.values().filter_map(|t| t.due.as_ref()?.at.as_ref()?.moment(tz)).filter(|t| *t > self.now.timestamp()).min();
+        let at = [midnight, next].into_iter().flatten().min().map(|t| Instant::now() + Duration::from_secs((t.as_second() - self.now.timestamp().as_second()).max(1) as u64));
+        let at = self.lingering.values().map(|l| l.0).chain(at).min();
+        self.alarm.at(at, cx, |v: &mut Main, cx| v.tick(cx));
+    }
+
+    fn tick(&mut self, cx: &mut Cx<Self>) {
+        self.now = now();
+        let at = Instant::now();
+        self.lingering.retain(|_, l| l.0 > at);
+        self.rework(cx);
+    }
+
+    /// Does an edit: written first, shown when it is written.
+    pub fn change(&mut self, step: Step, after: After, cx: &mut Cx<Self>) {
+        if step.is_empty() {
+            return;
+        }
+        let to = cx.messenger();
+        hub().change(step, move |r| {
+            to.send(Msg::Made(r, after));
+        });
+    }
+
+    pub fn act(&mut self, ids: &[Id], act: &Act, cx: &mut Cx<Self>) {
+        if ids.is_empty() || self.read_only() {
+            return;
+        }
+        // (A row completed twice in its two seconds is one that is to
+        // come back.)
+        let step = acts::step(&self.book.shown, ids, act, &self.now);
+        if matches!(act, Act::Complete | Act::ForGood) && !self.show_completed() {
+            for id in ids {
+                if let Some(t) = self.book.shown.tasks.get(id) {
+                    self.lingering.insert(id.clone(), (Instant::now() + LINGER, t.clone()));
+                }
+            }
+        }
+        self.change(step, After::Step, cx);
+    }
+
+    /// Checks a task, or takes the check back.
+    pub fn check(&mut self, id: &Id, cx: &mut Cx<Self>) {
+        if self.read_only() {
+            return;
+        }
+        if self.lingering.contains_key(id) {
+            self.lingering.remove(id);
+            if self.book.shown.done.contains_key(id) || self.book.shown.tasks.contains_key(id) {
+                self.undo(cx);
+            }
+            return;
+        }
+        if self.book.shown.done.contains_key(id) {
+            self.act(std::slice::from_ref(id), &Act::Uncomplete, cx);
+        } else {
+            self.act(std::slice::from_ref(id), &Act::Complete, cx);
+        }
+    }
+
+    pub fn undo(&mut self, cx: &mut Cx<Self>) {
+        if self.read_only() {
+            return;
+        }
+        let Some(back) = self.history.undo() else { return };
+        self.lingering.clear();
+        let to = cx.messenger();
+        hub().with(
+            move |s| {
+                if !s.withdraw(&back.withdraw)? {
+                    s.enqueue(&back.send, tickbox_core::sync::now())?;
+                }
+                Ok(())
+            },
+            move |r| {
+                hub().soon();
+                if let Err(e) = r {
+                    to.send(Msg::Made(Err(e), After::Quiet));
+                }
+            },
+        );
+        self.rework(cx);
+    }
+
+    pub fn redo(&mut self, cx: &mut Cx<Self>) {
+        if self.read_only() {
+            return;
+        }
+        let book = self.book.clone();
+        let Some(again) = self.history.redo(&|id| book.now(id)) else { return };
+        let to = cx.messenger();
+        hub().with(
+            move |s| s.enqueue(&again, tickbox_core::sync::now()),
+            move |r| {
+                hub().soon();
+                if let Err(e) = r {
+                    to.send(Msg::Made(Err(e), After::Quiet));
+                }
+            },
+        );
+        cx.invalidate();
+    }
+
+    pub fn fold(&mut self, id: &Id, on: bool, cx: &mut Cx<Self>) {
+        let step = if let Some(t) = self.world.tasks.get(id) {
+            edit::fold(t, on)
+        } else if let Some(s) = self.world.sections.get(id) {
+            edit::fold_section(s, on)
+        } else if let Some(p) = self.world.projects.get(id) {
+            edit::set_project(p, "is_collapsed", on.into(), p.collapsed.into())
+        } else if self.world.workspaces.contains_key(id) {
+            edit::fold_workspace(id, on)
+        } else {
+            return;
+        };
+        if self.read_only() {
+            self.folds.insert(id.clone(), on);
+            self.rework(cx);
+        } else {
+            self.change(step, After::Quiet, cx);
+        }
+    }
+
+    pub fn go(&mut self, place: Place, cx: &mut Cx<Self>) {
+        card::close(self, cx);
+        // (A text in it that is too long waits for the person.)
+        if self.card.is_some() {
+            return;
+        }
+        self.pane.show_rest();
+        if self.place == place {
+            cx.invalidate();
+            return;
+        }
+        self.back.push(std::mem::replace(&mut self.place, place));
+        self.forward.clear();
+        self.arrive(cx);
+    }
+
+    fn arrive(&mut self, cx: &mut Cx<Self>) {
+        (self.on, self.anchor, self.hover, self.drag, self.adding, self.renaming, self.from) = (None, None, None, None, None, None, None);
+        self.cal.leave();
+        self.chosen.clear();
+        self.lingering.clear();
+        self.found_done = false;
+        self.scroll.set_offset(cx, olo_kit::point(px(0.0), px(0.0)));
+        if let Place::Search(t) = &self.place {
+            let t = t.clone();
+            if self.search.read(cx).text() != t {
+                self.search.update(cx, |f, cx| f.set_text(t, cx));
+            }
+            self.search.focus(cx);
+        } else {
+            self.focus.focus(cx);
+        }
+        self.rework(cx);
+        if self.place == Place::Completed {
+            list::reach(self, cx);
+        }
+        if self.place == Place::Archived {
+            self.fetch_archived(cx);
+        }
+        if self.place == Place::Activity {
+            let which = self.log.next.take().unwrap_or_default();
+            crate::log::start(self, which, cx);
+        }
+        if self.show_completed() {
+            self.fetch_shown();
+        }
+    }
+
+    /// Completed tasks of a project, or of the task they are under.
+    /// They show when they are in; a failure changes nothing, and the
+    /// next visit asks again.
+    pub fn fetch_completed(&self, project: bool, id: Id) {
+        // (One Todoist doesn't know yet has none.)
+        if self.account.is_none() || self.book.now(&id).contains('-') {
+            return;
+        }
+        std::thread::spawn(move || {
+            use tickbox_core::sync::{Of, fetch_completed};
+            let of = if project { Of::Project(&id) } else { Of::Task(&id) };
+            match crate::hub::ask(|store, api| fetch_completed(store, api, of, tickbox_core::sync::now())) {
+                Ok(()) => hub().refresh(),
+                Err(e) => tracing::info!("fetching completed tasks: {}", list::trouble(&e)),
+            }
+        });
+    }
+
+    /// The place shows its completed tasks: all of them.
+    fn fetch_shown(&self) {
+        let of = match &self.place {
+            Place::Inbox => self.book.shown.inbox().cloned(),
+            Place::Project(p) => Some(p.clone()),
+            _ => None,
+        };
+        if let Some(id) = of {
+            self.fetch_completed(true, id);
+        }
+    }
+
+    fn fetch_archived(&mut self, cx: &mut Cx<Self>) {
+        self.older.run += 1;
+        self.older.busy = true;
+        self.older.trouble = None;
+        let run = self.older.run;
+        cx.work(move || crate::hub::ask(tickbox_core::sync::archived_projects).map(|()| list::Older { ended: true, ..Default::default() }).map_err(|e| list::trouble(&e)), move |r| Msg::Older(run, r));
+    }
+
+    /// The tasks a command is about: the one that is open, else those
+    /// chosen, else the one with the focus.
+    pub fn about(&self) -> Vec<Id> {
+        if let Some(c) = &self.card {
+            return vec![c.task.clone()];
+        }
+        if !self.chosen.is_empty() {
+            return self.chosen.clone();
+        }
+        self.on.iter().filter(|id| self.task(id).is_some()).cloned().collect()
+    }
+
+    /// The IDs of the rows that show, in order.
+    pub fn row_ids(&self) -> Vec<Id> {
+        if self.is_calendar() {
+            return self.cal.ids();
+        }
+        if self.is_board() { self.board.columns.iter().flat_map(|c| c.cards.iter().map(|s| s.row.task.id.clone())).collect() } else { self.lines.iter().filter_map(|l| l.id().cloned()).collect() }
+    }
+
+    pub fn step_focus(&mut self, by: isize, cx: &mut Cx<Self>) {
+        let ids = self.row_ids();
+        if ids.is_empty() {
+            return;
+        }
+        let at = self.on.as_ref().and_then(|on| ids.iter().position(|i| i == on));
+        let to = match at {
+            Some(a) => (a as isize + by).clamp(0, ids.len() as isize - 1) as usize,
+            None if by < 0 => ids.len() - 1,
+            None => 0,
+        };
+        self.on = Some(ids[to].clone());
+        self.reveal(&ids[to].clone());
+        cx.invalidate();
+    }
+
+    pub fn reveal(&mut self, id: &Id) {
+        if self.is_calendar() {
+            crate::cal::reveal(self, id);
+        } else if self.is_board() {
+            board::reveal(self, id);
+        } else {
+            list::reveal(self, id);
+        }
+    }
+
+    /// Adds a row to those chosen, or lets it go; with `run`, all from
+    /// the last one chosen.
+    pub fn choose(&mut self, id: &Id, run: bool, cx: &mut Cx<Self>) {
+        if run && let Some(from) = self.anchor.clone().or(self.on.clone()) {
+            let ids = self.row_ids();
+            if let (Some(a), Some(b)) = (ids.iter().position(|i| *i == from), ids.iter().position(|i| i == id)) {
+                for i in &ids[a.min(b)..=a.max(b)] {
+                    if self.world.tasks.contains_key(i) && !self.chosen.contains(i) {
+                        self.chosen.push(i.clone());
+                    }
+                }
+            }
+        } else if let Some(at) = self.chosen.iter().position(|i| i == id) {
+            self.chosen.remove(at);
+        } else if self.world.tasks.contains_key(id) {
+            self.chosen.push(id.clone());
+        }
+        self.anchor = Some(id.clone());
+        self.on = Some(id.clone());
+        cx.invalidate();
+    }
+
+    /// What a task made at the foot of this group gets.
+    pub fn template(&self, heading: &Heading) -> New {
+        let mut n = New { priority: 1, ..New::default() };
+        n.project = self.project();
+        let on = |d: Date| Some(Due::on(tickbox_core::model::At::Day(d)));
+        if let Place::Label(l) = &self.place {
+            n.labels.push(l.clone());
+        }
+        if let Place::Filter(id) = &self.place
+            && let Some(f) = self.book.shown.filters.get(id)
+        {
+            let query = if let Heading::Query(q) = heading { q } else { &f.query };
+            let g = tickbox_core::look::gives(&self.book.shown, query, &self.context());
+            (n.due, n.project, n.labels) = (g.day.and_then(on), g.project, g.labels);
+            n.priority = g.priority.map_or(1, |p| 5 - p);
+        }
+        match heading {
+            Heading::Section(s) => n.section = Some(s.clone()),
+            Heading::Day(d) if self.place != Place::Completed => n.due = on(*d),
+            Heading::NoDate => n.due = None,
+            Heading::Deadline(d) => n.deadline = *d,
+            Heading::Priority(p) => n.priority = 5 - p,
+            Heading::Label(Some(l)) if !n.labels.contains(l) => n.labels.push(l.clone()),
+            Heading::Who(w) => n.who = w.clone(),
+            Heading::In(p) => n.project = Some(p.clone()),
+            _ => {}
+        }
+        // (What is put together by something else than its day is still
+        // for today when it is made in Today.)
+        if self.place == Place::Today && n.due.is_none() {
+            n.due = on(self.now.date());
+        }
+        n
+    }
+
+    /// The group a new task goes in when no heading was named.
+    fn last_heading(&self) -> Heading {
+        let all = || self.groups.iter().map(|g| &g.heading);
+        let own = all().rfind(|h| matches!(h, Heading::Plain | Heading::Day(_)) && (self.place != Place::Upcoming || **h == Heading::Day(self.now.date())));
+        own.or_else(|| all().rfind(|h| !matches!(h, Heading::Overdue | Heading::Unread(..)))).cloned().unwrap_or(Heading::Plain)
+    }
+
+    fn adding_at(&self, word: &str) -> Option<Adding> {
+        let (kind, id) = word.split_once(':').unwrap_or((word, ""));
+        let id: Id = id.into();
+        let beside = |id: &Id| self.world.tasks.get(id).cloned();
+        Some(match kind {
+            "end" => {
+                let there = self.groups.iter().map(|g| &g.heading).find(|h| !id.is_empty() && heading_word(h) == *id);
+                let h = match (there, id.parse::<Date>()) {
+                    (Some(h), _) => h.clone(),
+                    (None, Ok(d)) => Heading::Day(d),
+                    (None, Err(_)) if self.world.sections.contains_key(&id) => Heading::Section(id),
+                    _ => self.last_heading(),
+                };
+                Adding { into: self.template(&h), at: Spot::End(h) }
+            }
+            // (A day, or a day with a time and how long: 2026-12-24T10:00+60.)
+            "slot" => {
+                let (at, long) = id.split_once('+').unwrap_or((&id, "30"));
+                let (day, minute) = match at.split_once('T') {
+                    Some((d, t)) => {
+                        let t: jiff::civil::Time = t.parse().ok()?;
+                        (d.parse::<Date>().ok()?, Some((t.hour() as i32 * 60 + t.minute() as i32, long.parse().ok()?)))
+                    }
+                    None => (at.parse::<Date>().ok()?, None),
+                };
+                let mut into = self.template(&self.last_heading());
+                into.due = Some(Due::on(match minute {
+                    Some((m, _)) => tickbox_core::model::At::Local(day.at((m / 60) as i8, (m % 60) as i8, 0, 0)),
+                    None => tickbox_core::model::At::Day(day),
+                }));
+                // (Half an hour is what a task without a duration takes
+                // here: it is one that says nothing.)
+                into.minutes = minute.map(|m| m.1).filter(|m| *m != 30 && self.book.shown.limits.durations);
+                Adding { into, at: Spot::Slot(day, minute) }
+            }
+            "under" => {
+                let t = beside(&id)?;
+                Adding { into: New { priority: 1, project: Some(t.project.clone()), section: t.section.clone(), parent: Some(id.clone()), ..New::default() }, at: Spot::Under(id) }
+            }
+            _ => {
+                let t = beside(&id)?;
+                let mut into = New { priority: 1, project: Some(t.project.clone()), section: t.section.clone(), parent: t.parent.clone(), ..New::default() };
+                // (Beside a row in Today: for that day.)
+                if matches!(self.place, Place::Today | Place::Upcoming) {
+                    into.due = t.day(self.now.time_zone()).map(|d| Due::on(tickbox_core::model::At::Day(d.max(self.now.date()))));
+                    (into.parent, into.section) = (None, None);
+                }
+                if kind == "before" {
+                    into.before = Some(id.clone());
+                    Adding { into, at: Spot::Before(id) }
+                } else {
+                    into.after = Some(id.clone());
+                    Adding { into, at: Spot::After(id) }
+                }
+            }
+        })
+    }
+
+    fn adding_word(a: &Adding) -> String {
+        match &a.at {
+            Spot::End(h) => format!("end:{}", heading_word(h)),
+            Spot::Before(id) => format!("before:{id}"),
+            Spot::After(id) => format!("after:{id}"),
+            Spot::Under(id) => format!("under:{id}"),
+            Spot::Slot(d, None) => format!("slot:{d}"),
+            Spot::Slot(d, Some((m, long))) => format!("slot:{d}T{:02}:{:02}+{long}", m / 60, m % 60),
+        }
+    }
+
+    /// Opens the line for a new task.
+    pub fn add_at(&mut self, word: &str, cx: &mut Cx<Self>) {
+        if self.read_only() {
+            return;
+        }
+        // (In a place that takes no tasks, New Task goes to the Inbox.)
+        if !list::takes_tasks(&self.place) {
+            self.go(Place::Inbox, cx);
+        }
+        card::close(self, cx);
+        if self.card.is_some() {
+            return;
+        }
+        self.pane.show_rest();
+        // (A calendar has days to put it on, and no headings.)
+        let day = self.is_calendar().then(|| crate::cal::day_for_new(self)).filter(|_| !word.starts_with("slot:"));
+        let Some(a) = self.adding_at(&day.unwrap_or_else(|| word.to_owned())) else { return };
+        if let Some(p) = &a.into.project {
+            if !self.may_change(p) {
+                return;
+            }
+            if let Some(why) = acts::no_room_for_task(&self.book.shown, p) {
+                self.say(&why, cx);
+                return;
+            }
+        }
+        self.adding = Some(a);
+        self.plain.clear();
+        self.read_entry(cx);
+        self.rework(cx);
+        list::reveal_entry(self);
+        self.entry.focus(cx);
+    }
+
+    pub fn stop_adding(&mut self, cx: &mut Cx<Self>) {
+        self.adding = None;
+        self.names = None;
+        self.entry.update(cx, |f, cx| f.set_text("", cx));
+        self.typed = Quick::default();
+        self.focus.focus(cx);
+        self.rework(cx);
+    }
+
+    fn read_entry(&mut self, cx: &mut Cx<Self>) {
+        let line = self.entry.read(cx).text().to_owned();
+        let into = self.adding.as_ref().and_then(|a| a.into.project.clone());
+        self.typed = quick::read(&line, &self.book.shown, &self.context(), into.as_deref(), &self.plain);
+        let cursor = self.entry.read(cx).selection().end;
+        self.names = self.adding.as_ref().and_then(|_| crate::quick::suggest(&line, cursor, &self.book.shown, into.as_deref(), &self.typed));
+        let colors = crate::quick::colors(&self.typed.marks);
+        self.entry.update(cx, |f, cx| f.set_colors(colors, cx));
+    }
+
+    /// Puts an offered name in the line.
+    pub fn take_name(&mut self, i: usize, cx: &mut Cx<Self>) {
+        if let Some(n) = self.names.take() {
+            crate::quick::put(&self.entry, &n, i, cx);
+            self.entry.focus(cx);
+            self.read_entry(cx);
+            self.rework(cx);
+        }
+    }
+
+    /// The word the cursor was put in, if it was read as a date or a
+    /// name, stays an ordinary word from now on.
+    pub fn unread_word(&mut self, cx: &mut Cx<Self>) {
+        let (line, caret) = (self.entry.read(cx).text().to_owned(), self.entry.read(cx).selection());
+        if let Some(word) = crate::quick::toggled(&line, caret, &self.typed.marks) {
+            self.plain.push(word);
+            self.read_entry(cx);
+            self.rework(cx);
+        }
+    }
+
+    /// The task the line describes, in the place it stands.
+    fn new_task(&self, a: &Adding, q: &Quick) -> New {
+        crate::quick::made(q, &a.into, &self.book.shown)
+    }
+
+    fn enter(&mut self, cx: &mut Cx<Self>) {
+        self.read_entry(cx);
+        let line = self.entry.read(cx).text().to_owned();
+        let Some(a) = self.adding.clone() else { return };
+        if line.trim().is_empty() {
+            self.stop_adding(cx);
+            return;
+        }
+        if self.typed.title.is_empty() || self.typed.title.chars().count() > edit::TITLE {
+            return;
+        }
+        let new = self.new_task(&a, &self.typed);
+        let (step, id) = edit::add(&self.book.shown, &new);
+        // (The next one goes right after it.)
+        if let Some(a) = &mut self.adding
+            && matches!(a.at, Spot::Before(_) | Spot::After(_))
+        {
+            (a.into.before, a.into.after) = (None, Some(id.clone()));
+            a.at = Spot::After(id);
+        }
+        self.change(step, After::Added(line), cx);
+    }
+
+    fn add_lines(&mut self, lines: Vec<String>, cx: &mut Cx<Self>) {
+        let Some(a) = self.adding.clone() else { return };
+        let mut step = Step::new(edit::Did::Add);
+        let mut last = a.into.after.clone();
+        for line in &lines {
+            let q = quick::read(line, &self.book.shown, &self.context(), a.into.project.as_deref(), &[]);
+            let mut new = self.new_task(&a, &q);
+            new.after = last.clone();
+            let (one, id) = edit::add(&self.book.shown, &new);
+            // (In a row after the first: each says its place only to a
+            // task Todoist knows.)
+            if a.into.after.is_some() {
+                last = Some(id);
+            }
+            step = step.and(one);
+        }
+        self.change(step, After::Added(self.entry.read(cx).text().to_owned()), cx);
+    }
+
+    /// Pasted into the new-task line: several lines are several tasks,
+    /// once the person says so.
+    fn paste_into_entry(&mut self, text: String, cx: &mut Cx<Self>) {
+        let lines = quick::lines(&text);
+        if lines.len() < 2 {
+            self.entry.update(cx, |f, cx| f.insert(text.trim(), cx));
+            return;
+        }
+        let ask = say!("Add {} tasks?", lines.len());
+        let many = say!("Add {} Tasks", lines.len());
+        let (to, one) = (cx.messenger(), lines.join(" "));
+        let view = cx.view_ref();
+        let buttons = [w("Cancel"), w("Add as One"), many.into()];
+        let buttons: Vec<&str> = buttons.iter().map(|b| b.as_ref()).collect();
+        open_alert(cx, &w("Paste"), "info", &ask, &buttons, move |c, cx| match c {
+            Some(2) => _ = to.send(Msg::AddLines(lines.clone())),
+            Some(1) => {
+                let one = one.clone();
+                view.update(cx, move |v: &mut Main, cx| v.entry.update(cx, |f, cx| f.insert(&one, cx)));
+            }
+            _ => {}
+        });
+    }
+
+    /// Says something in an alert with one button.
+    pub fn say(&mut self, what: &str, cx: &mut Cx<Self>) {
+        open_alert(cx, "Tickbox", "info", what, &[&w("OK")], |_, _| {});
+    }
+
+    fn not_made(&mut self, why: &Not, cx: &mut Cx<Self>) {
+        let Some(what) = why_not(why) else { return };
+        open_alert(cx, "Tickbox", "warning", &what, &[&w("OK")], |_, _| {});
+    }
+
+    /// Asks, then deletes.
+    pub fn ask_delete(&mut self, ids: Vec<Id>, cx: &mut Cx<Self>) {
+        let ids: Vec<Id> = ids.into_iter().filter(|i| self.task(i).is_some_and(|t| self.may_change(&t.project))).collect();
+        let Some(first) = ids.first().and_then(|i| self.task(i)) else { return };
+        let under = ids.iter().map(|i| self.book.shown.under(i).len()).sum::<usize>();
+        let mut what = if ids.len() == 1 { say!("Delete “{}”?", first.name()) } else { say!("Delete {} tasks?", ids.len()) };
+        if under > 0 {
+            what.push(' ');
+            what.push_str(&count(under, "Its subtask goes too.", "Its {n} subtasks go too."));
+        }
+        what.push(' ');
+        what.push_str(&w("This can't be undone."));
+        let to = cx.messenger();
+        open_alert(cx, &w("Delete"), "warning", &what, &[&w("Cancel"), &w("Delete")], move |c, _| {
+            if *c == Some(1) {
+                to.send(Msg::Act(ids.clone(), Act::Delete));
+            }
+        });
+    }
+
+    /// Asks before something that can't be undone.
+    pub fn ask(&mut self, title: &str, what: &str, verb: &str, step: Step, after: After, cx: &mut Cx<Self>) {
+        let to = cx.messenger();
+        open_alert(cx, title, "warning", what, &[&w("Cancel"), verb], move |c, _| {
+            if *c == Some(1) {
+                to.send(Msg::Change(step.clone(), after.clone()));
+            }
+        });
+    }
+
+    fn look_for_service(&mut self, cx: &mut Cx<Self>) {
+        if self.alone || !self.settings.background {
+            return;
+        }
+        let to = cx.messenger();
+        std::thread::spawn(move || {
+            crate::service::keep_running();
+            to.send(Msg::Again);
+        });
+    }
+
+    fn typing(&self, cx: &Cx<Self>) -> bool {
+        !self.focus.is_focused(cx)
+    }
+
+    /// A key that no field took.
+    pub fn key(&mut self, e: &KeyDownEvent, cx: &mut Cx<Self>) -> bool {
+        let (key, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
+        if key == "escape" {
+            return self.escape(cx);
+        }
+        if m.control && !m.alt && !m.platform && matches!(key, "]" | "[") {
+            return self.command(if key == "]" { "indent" } else { "outdent" }, cx);
+        }
+        if m.modified() && !m.shift || m.control || m.alt || m.platform || self.typing(cx) {
+            return false;
+        }
+        if self.card.is_none() {
+            match key {
+                "up" | "down" | "left" | "right" if self.is_calendar() => return crate::cal::step(self, key, cx),
+                "up" if self.is_board() => return board::step(self, 0, -1, cx),
+                "down" if self.is_board() => return board::step(self, 0, 1, cx),
+                "left" if self.is_board() => return board::step(self, -1, 0, cx),
+                "right" if self.is_board() => return board::step(self, 1, 0, cx),
+                "up" | "k" => {
+                    return {
+                        self.step_focus(-1, cx);
+                        true
+                    };
+                }
+                "down" | "j" => {
+                    return {
+                        self.step_focus(1, cx);
+                        true
+                    };
+                }
+                "left" | "right" => {
+                    let Some(id) = self.on.clone() else { return false };
+                    let folded = self.world.tasks.get(&id).is_some_and(|t| t.collapsed);
+                    let has = self.world.tasks.values().any(|t| t.parent.as_ref() == Some(&id));
+                    if has && folded == (key == "right") {
+                        self.fold(&id, key == "left", cx);
+                    }
+                    return true;
+                }
+                "enter" => {
+                    return match self.on.clone() {
+                        Some(id) if m.shift => {
+                            self.open_window(&id, cx);
+                            true
+                        }
+                        Some(id) => {
+                            card::open(self, &id, cx);
+                            true
+                        }
+                        None => false,
+                    };
+                }
+                "home" => {
+                    return {
+                        self.step_focus(isize::MIN / 2, cx);
+                        true
+                    };
+                }
+                "end" => {
+                    return {
+                        self.step_focus(isize::MAX / 2, cx);
+                        true
+                    };
+                }
+                "x" => {
+                    if let Some(id) = self.on.clone() {
+                        self.choose(&id, false, cx);
+                    }
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        if self.g.take().is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
+            let to = match key {
+                "i" => "place:inbox",
+                "t" => "place:today",
+                "u" => "place:upcoming",
+                "v" => "place:labels",
+                "a" => "place:activity",
+                "n" => "place:notifications",
+                "p" => "go-to",
+                _ => return false,
+            };
+            return self.command(to, cx);
+        }
+        let command = match (key, m.shift) {
+            ("g", false) => {
+                self.g = Some(Instant::now());
+                return true;
+            }
+            ("space", _) | ("e", false) => "complete",
+            ("f2", _) => "rename",
+            ("delete" | "backspace", _) => "delete",
+            ("q", false) => "quick-add",
+            ("a", false) => "new",
+            ("/", _) => "search",
+            ("?", _) => "shortcuts",
+            ("t", false) => "date",
+            ("t", true) => "day:none",
+            ("d", false) => "deadline",
+            ("y", false) => "priority",
+            ("1", false) => "priority:1",
+            ("2", false) => "priority:2",
+            ("3", false) => "priority:3",
+            ("4", false) => "priority:4",
+            ("l", false) => "labels",
+            ("v", false) => "move",
+            ("c", false) => "comment",
+            ("s", false) => "new-section",
+            ("m", false) => "sidebar",
+            ("v", true) => "layout",
+            ("r", true) => "assign",
+            _ => return false,
+        };
+        self.command(command, cx)
+    }
+
+    fn escape(&mut self, cx: &mut Cx<Self>) -> bool {
+        if self.drag.take().is_some() | self.cal.drag.take().is_some() | self.board.drag.take().is_some() | self.side.drag.take().is_some() {
+            cx.invalidate();
+        } else if self.renaming.take().is_some() {
+            self.focus.focus(cx);
+            cx.invalidate();
+        } else if self.card.is_some() {
+            card::escape(self, cx);
+        } else if self.adding.is_some() {
+            self.stop_adding(cx);
+        } else if !self.chosen.is_empty() {
+            self.chosen.clear();
+            cx.invalidate();
+        } else if matches!(self.place, Place::Search(_)) && !self.back.is_empty() {
+            self.command("back", cx);
+        } else if self.pane.alone() && !self.pane.showing() {
+            return false;
+        } else {
+            self.on = None;
+            cx.invalidate();
+        }
+        true
+    }
+
+    /// Brings the window of this name to the front, if it is open.
+    pub fn raised(&self, name: &str) -> bool {
+        self.windows.get(name).is_some_and(|raise| raise())
+    }
+
+    pub fn keep_window(&mut self, name: &'static str, raise: impl Fn() -> bool + 'static) {
+        self.windows.insert(name, Box::new(raise));
+    }
+
+    pub fn open_window(&mut self, id: &Id, cx: &mut Cx<Self>) {
+        let Some(t) = self.task(id) else { return };
+        let (id, name) = (id.clone(), crate::markdown::plain(t.name()));
+        if self.card.is_some() && !self.alone {
+            card::close(self, cx);
+            if self.card.is_some() {
+                return;
+            }
+        }
+        window(&id, name);
+    }
+
+    /// Starts changing a title in its row.
+    fn rename(&mut self, cx: &mut Cx<Self>) {
+        if self.card.is_some() {
+            card::edit_title(self, cx);
+            return;
+        }
+        let Some(t) = self.on.as_ref().and_then(|id| self.book.shown.tasks.get(id)).cloned() else { return };
+        if !self.may_change(&t.project) || self.is_board() {
+            return;
+        }
+        let field = text_field(cx, |f| f.name(w("Title")).no_controls().max_len(edit::TITLE).with_text(t.title.clone()));
+        field.update(cx, |f, cx| f.select_all_text(cx));
+        cx.subscribe(&field, |v: &mut Main, e: &TextFieldEvent, cx| {
+            if matches!(e, TextFieldEvent::Entered) {
+                v.renamed(cx);
+            }
+        });
+        field.focus(cx);
+        self.renaming = Some((t.id.clone(), field));
+        cx.invalidate();
+    }
+
+    pub fn renamed(&mut self, cx: &mut Cx<Self>) {
+        let Some((id, field)) = self.renaming.take() else { return };
+        let title = field.read(cx).text().trim().to_owned();
+        if let Some(t) = self.book.shown.tasks.get(&self.book.now(&id))
+            && !title.is_empty()
+            && title != t.title
+        {
+            let step = edit::title(t, &title);
+            self.change(step, After::Step, cx);
+        }
+        self.focus.focus(cx);
+        cx.invalidate();
+    }
+
+    pub fn menus(&self) -> Vec<Menu> {
+        let about = self.about();
+        let tasks: Vec<&Arc<Task>> = about.iter().filter_map(|i| self.book.shown.tasks.get(i)).collect();
+        let may = !tasks.is_empty() && tasks.iter().all(|t| self.may_change(&t.project));
+        let one = about.len() == 1;
+        let done = one && self.book.shown.done.contains_key(&about[0]);
+        let signed = self.account.is_some();
+        let write = signed && !self.read_only();
+        let project = self.project();
+        let in_project = matches!(self.place, Place::Project(_));
+        let here = project.as_ref().is_some_and(|p| self.may_change(p));
+        let add = |m: Menu, english: &'static str, command: &str| m.item(w(english), command.to_owned()).english(english);
+        // (The kit names About after the app's id, and says the app is a
+        // part of Olo.)
+        let app = Menu::new(w("Tasks"))
+            .item(say!("About {}", "Tickbox"), olo_kit::app_menu::ABOUT)
+            .english("About Tickbox")
+            .separator()
+            .item(say!("{}…", w("Keyboard Shortcuts")), olo_kit::app_menu::SHORTCUTS)
+            .english("Keyboard Shortcuts…");
+        let app = add(app, "Single Keys…", "shortcuts").separator();
+        let mut out = Vec::new();
+        let mut m = add(app, "New Task", "new").key("n").enabled(write);
+        m = add(m, "Quick Add…", "quick-add").enabled(write);
+        if !self.alone {
+            m = add(m, "New Project…", "new-project").shift_key("n").enabled(write);
+            m = add(m, "New Section…", "new-section").enabled(here);
+            m = add(m, "New Label…", "new-label").enabled(write);
+            m = add(m, "New Filter…", "new-filter").enabled(write);
+            m = m.separator();
+            m = add(m, "Templates…", "templates").enabled(signed);
+            m = add(m, "Import from CSV…", "import").enabled(write);
+            m = add(m, "Backups…", "backups").enabled(signed && self.book.shown.limits.backups);
+            if signed && !self.book.shown.limits.backups {
+                m = m.detail(w("Not in your plan"));
+            }
+            m = add(m, "Print…", "print").key("p").enabled(crate::files::prints(self));
+        }
+        m = m.separator();
+        m = add(m, "Sync Now", "sync").key("r").enabled(signed);
+        m = add(m, "Account…", "account");
+        out.push(m.separator().close_quit());
+
+        let named = |d: Option<edit::Did>| d.map(|d| acts::name(d).to_string());
+        let (u, r) = (named(self.history.undo_name()).filter(|_| write), named(self.history.redo_name()).filter(|_| write));
+        let mut m = olo_kit::undo::edit_items_named(Menu::new("Edit"), u.as_deref(), r.as_deref()).separator();
+        m = add(m, "Delete…", "delete").key("backspace").enabled(may);
+        if !self.alone {
+            m = add(m.separator(), "Find…", "search").key("f").enabled(signed);
+        }
+        out.push(m);
+        out.push(self.item_menu(&about, may, one, done));
+        if self.alone {
+            return out;
+        }
+
+        let mut m = add(Menu::new("Go"), "Back", "back").key("[").enabled(!self.back.is_empty());
+        m = add(m, "Forward", "forward").key("]").enabled(!self.forward.is_empty()).separator();
+        for (n, (english, p)) in
+            [("Inbox", Place::Inbox), ("Today", Place::Today), ("Upcoming", Place::Upcoming), ("Filters & Labels", Place::Labels), ("Completed", Place::Completed)].into_iter().enumerate()
+        {
+            m = add(m, english, &format!("place:{}", place_word(&p))).key(&(n + 1).to_string()).checked(self.place == p).enabled(signed);
+        }
+        m = add(m.separator(), "Go To…", "go-to").key("o").enabled(signed);
+        m = add(m, "Archived Projects", "place:archived").checked(self.place == Place::Archived).enabled(signed).separator();
+        m = add(m, "Productivity", "productivity").enabled(signed);
+        m = add(m, "Activity", "place:activity").checked(self.place == Place::Activity).enabled(signed);
+        out.push(add(m, "Notifications", "place:notifications").checked(self.place == Place::Notices).enabled(signed));
+
+        let (board, looks) = (self.is_board(), self.lays());
+        let now = self.place.layout(&self.book.shown);
+        let mut m = Menu::new("View");
+        for (english, l, key) in [("As List", Layout::List, "l"), ("As Board", Layout::Board, "b"), ("As Calendar", Layout::Calendar, ""), ("As Table", Layout::Table, "")] {
+            let has = self.place.allows(l, &self.book.shown);
+            m = add(m, english, &format!("layout:{}", l.word())).checked(looks && now == l).enabled(looks && signed && has);
+            m = if !key.is_empty() {
+                m.key(key)
+            } else if looks && !has {
+                m.detail(w("Not in your plan"))
+            } else {
+                m
+            };
+        }
+        m = m.separator();
+        m = add(m, "Display…", "display").enabled(looks && signed);
+        m = add(m, "Show Completed", "show-completed").checked(self.show_completed()).enabled((looks && signed) || matches!(self.place, Place::Search(_)));
+        m = add(m, "Fold All", "fold-all").enabled(!board && self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds)));
+        m = add(m, "Edit Project…", "edit-project").enabled(in_project && here);
+        m = add(m, "Share…", "share").enabled(matches!(self.place, Place::Project(_)) && self.place.project(&self.book.shown) != self.book.shown.inbox()).separator();
+        out.push(add(m, "Show Sidebar", "sidebar").key("s").checked(self.pane.showing()));
+        out
+    }
+
+    /// The Item menu, which a right click on a task opens too.
+    pub fn item_menu(&self, about: &[Id], may: bool, one: bool, done: bool) -> Menu {
+        let limits = &self.book.shown.limits;
+        let task = about.first().and_then(|i| self.task(i));
+        let repeats = about.iter().filter_map(|i| self.task(i)).any(|t| t.recurring());
+        let dated = about.iter().filter_map(|i| self.task(i)).any(|t| t.due.is_some());
+        let some = !about.is_empty();
+        let may_done = done && task.is_some_and(|t| self.may_change(&t.project));
+        let add = |m: Menu, english: &'static str, command: &str| m.item(w(english), command.to_owned()).english(english);
+        let lacks = |m: Menu, has: bool| if has { m } else { m.enabled(false).detail(w("Not in your plan")) };
+        let mut m = Menu::new("Item");
+        m = add(m, if done { "Reopen" } else { "Complete" }, "complete").key("k").enabled(may && !task.is_some_and(|t| t.uncompletable()) || may_done);
+        m = add(m, "Complete for Good", "complete-for-good").enabled(may && repeats).separator();
+        let mut d = Menu::new(w("Date"));
+        d = add(d, "Today", "day:today").key("t").enabled(may);
+        d = add(d, "Tomorrow", "day:tomorrow").enabled(may);
+        d = add(d, "Next Week", "day:next-week").enabled(may);
+        d = add(d, "Postpone", "postpone").enabled(may && dated);
+        d = add(d, "No Date", "day:none").enabled(may && dated).separator();
+        m = m.submenu(add(d, "Other…", "date").enabled(may));
+        m = lacks(add(m, "Deadline…", "deadline").enabled(may), limits.deadlines);
+        let mut p = Menu::new(w("Priority"));
+        for n in 1..=4u8 {
+            p = p.item(words::priority(n), format!("priority:{n}")).checked(one && task.is_some_and(|t| t.p() == n)).enabled(may);
+        }
+        m = m.submenu(p);
+        m = add(m, "Labels…", "labels").enabled(may);
+        m = add(m, "Move To…", "move").enabled(may);
+        let shared = task.is_some_and(|t| self.book.shown.projects.get(&t.project).is_some_and(|p| p.assigns()));
+        if shared {
+            m = add(m, "Assign To…", "assign").enabled(may && about.iter().filter_map(|i| self.task(i)).all(|t| Some(&t.project) == task.map(|t| &t.project)));
+        }
+        m = add(m, "Reminders…", "reminders").enabled(may && one);
+        m = lacks(add(m, "Location…", "location").enabled(may && one), limits.places > 0).separator();
+        m = add(m, "New Subtask", "subtask").enabled(may && one);
+        if !self.alone {
+            m = add(m, "New Task Above", "above").enabled(may && one && self.card.is_none());
+            m = add(m, "New Task Below", "below").enabled(may && one && self.card.is_none());
+        }
+        m = add(m, "Duplicate", "duplicate").enabled(may).separator();
+        m = add(m, "Copy Link", "copy-link").shift_key("c").enabled(some);
+        m = add(m, "Copy as Text", "copy-text").enabled(some);
+        if !self.alone {
+            m = add(m, "Open in New Window", "open-window").enabled(one);
+        }
+        m = add(m, "Open in Todoist", "open-web").enabled(one);
+        if !self.alone {
+            m = add(m, "Activity", "activity").enabled(one);
+        }
+        m
+    }
+
+    /// A right click on a task: its menu, about it, or about those chosen
+    /// when it is one of them.
+    pub fn task_menu(&mut self, id: &Id, at: olo_kit::Point<olo_kit::Pixels>, cx: &mut Cx<Self>) {
+        self.on = Some(id.clone());
+        if !self.chosen.contains(id) {
+            self.chosen.clear();
+        }
+        let about = self.about();
+        let may = about.iter().filter_map(|i| self.book.shown.tasks.get(i)).all(|t| self.may_change(&t.project)) && about.iter().any(|i| self.book.shown.tasks.contains_key(i));
+        let done = about.len() == 1 && self.book.shown.done.contains_key(&about[0]);
+        let mut menu = self.item_menu(&about, may, about.len() == 1, done).separator();
+        menu = menu.item(w("Delete…"), "delete").english("Delete…").enabled(may);
+        menu.keys_from(&self.menus());
+        let view = cx.view_ref();
+        olo_kit::menu::context_menu(cx, menu, at, move |cmd, cx| {
+            let cmd = cmd.to_owned();
+            view.update(cx, move |v: &mut Main, cx| _ = v.command(&cmd, cx));
+        });
+        cx.invalidate();
+    }
+
+    fn day(&self, word: &str) -> Option<Date> {
+        let today = self.now.date();
+        let c = self.context();
+        Some(match word {
+            "today" => today,
+            "tomorrow" => plus(today, 1),
+            "next-week" => next_weekday(today, c.next_week),
+            "weekend" => next_weekday(today, c.weekend),
+            d => d.parse().ok()?,
+        })
+    }
+
+    pub fn set_view(&mut self, fields: serde_json::Value, cx: &mut Cx<Self>) {
+        let world = &self.book.shown;
+        let Some((kind, object)) = self.place.view_name(world) else { return };
+        let step = edit::view(world, &kind.to_uppercase(), object.as_deref(), fields);
+        self.look(step, cx);
+    }
+
+    /// Changes how a place is looked at. That goes to Todoist too, except
+    /// while Read-Only is on.
+    fn look(&mut self, step: Step, cx: &mut Cx<Self>) {
+        if self.read_only() {
+            hub().look(step.forward);
+        } else {
+            self.change(step, After::Step, cx);
+        }
+    }
+
+    /// Whether the place has layouts to choose from.
+    pub fn lays(&self) -> bool {
+        self.place.view_key(&self.book.shown).is_some()
+    }
+
+    fn set_layout(&mut self, layout: Layout, cx: &mut Cx<Self>) -> bool {
+        let world = &self.book.shown;
+        if !self.lays() || !self.place.allows(layout, world) {
+            return false;
+        }
+        let Some(p) = self.place.project(world).and_then(|p| world.projects.get(p)) else {
+            self.set_view(serde_json::json!({ "view_mode": layout.word() }), cx);
+            return true;
+        };
+        if !self.read_only() && !self.may_change(&p.id) {
+            return false;
+        }
+        if p.view != layout.word() {
+            let step = edit::set_project(p, "view_style", layout.word().into(), p.view.clone().into());
+            self.look(step, cx);
+        }
+        true
+    }
+
+    /// Changes which of the place's tasks are shown.
+    fn set_only(&mut self, name: &str, rest: &str, cx: &mut Cx<Self>) -> bool {
+        use tickbox_core::look::{Days, Whose};
+        let mut o = Only::of(&self.place, &self.book.shown);
+        let days = match rest {
+            "" => None,
+            "overdue" => Some(Days::Overdue),
+            "today" => Some(Days::Today),
+            "week" => Some(Days::Week),
+            "with" => Some(Days::With),
+            "without" => Some(Days::Without),
+            _ => None,
+        };
+        fn turn<T: PartialEq>(all: &mut Vec<T>, it: T) {
+            match all.iter().position(|x| *x == it) {
+                Some(i) => _ = all.remove(i),
+                None => all.push(it),
+            }
+        }
+        match name {
+            "only-date" => o.date = days,
+            "only-deadline" => o.deadline = days,
+            "only-priority" => match rest.parse::<u8>() {
+                Ok(p @ 1..=4) => {
+                    turn(&mut o.priorities, p);
+                    o.priorities.sort();
+                }
+                _ => o.priorities.clear(),
+            },
+            "only-label" if rest.is_empty() => o.labels.clear(),
+            "only-label" => turn(&mut o.labels, rest.to_lowercase()),
+            "only-who" => {
+                o.who = match rest {
+                    "" => None,
+                    "me" => Some(Whose::Me),
+                    "me-or-nobody" => Some(Whose::MeOrNobody),
+                    "others" => Some(Whose::Others),
+                    "nobody" => Some(Whose::Nobody),
+                    name => Some(Whose::Person(name.to_lowercase())),
+                }
+            }
+            "only-other" => o.other.clear(),
+            _ => return false,
+        }
+        let (filtered, deadline) = o.queries();
+        self.set_view(serde_json::json!({ "filtered_by": filtered, "deadline": deadline }), cx);
+        true
+    }
+}
+
+/// Why an edit wasn't kept, in a sentence. Read-Only needs none: the
+/// window says it all the time.
+pub fn why_not(why: &Not) -> Option<String> {
+    Some(match why {
+        Not::ReadOnly => return None,
+        Not::SignedOut => w("You are signed out. Sign in to change tasks.").into(),
+        Not::Store(Trouble::DiskFull) => w("Couldn't save the change. The disk is full.").into(),
+        Not::Store(e) => say!("Couldn't save the change: {}", e),
+    })
+}
+
+/// A task's own window.
+pub fn window(id: &Id, name: String) {
+    let id = id.clone();
+    open_window(WindowOptions::new(name, 680.0, 480.0).min_size(MIN.0, MIN.1).restore_key(format!("task:{id}")), move |cx| Main::new(cx, Some(id), Saved::default()));
+}
+
+/// The main window.
+pub fn main(saved: Saved) -> WindowHandle<Main> {
+    open_window(WindowOptions::new("Tickbox", 900.0, 560.0).min_size(MIN.0, MIN.1).keep_size("main"), |cx| Main::new(cx, None, saved))
+}
+
+/// The windows of the app this one replaced. Returns the main one.
+pub fn restore(state: &str) -> Option<WindowHandle<Main>> {
+    let kept: Vec<String> = serde_json::from_str(state).unwrap_or_default();
+    let mut window = None;
+    let mut added = None;
+    for k in kept.iter().filter_map(|k| serde_json::from_str(k).ok()) {
+        match k {
+            Kept::QuickAdd(s) => added = Some(s),
+            Kept::Main(s) if s.alone => {
+                let Some(id) = s.card.as_ref().map(|c| c.task.clone()) else { continue };
+                open_window(WindowOptions::new(s.title.clone(), 680.0, 480.0).min_size(MIN.0, MIN.1).restore_key(format!("task:{id}")), |cx| Main::new(cx, None, *s));
+            }
+            Kept::Main(s) => window = Some(main(*s)),
+        }
+    }
+    if let Some(s) = added {
+        crate::quick::restore(s, window.as_ref().map(WindowHandle::messenger));
+    }
+    window
+}
+
+/// The next day that is this weekday (1 Monday to 7), after today.
+pub fn next_weekday(today: Date, day: i8) -> Date {
+    let ahead = (day - when::weekday(today)).rem_euclid(7);
+    plus(today, if ahead == 0 { 7 } else { ahead as i32 })
+}
+
+impl View for Main {
+    type Message = Msg;
+
+    fn message(&mut self, message: Msg, cx: &mut Cx<Self>) {
+        match message {
+            Msg::Told(Told::Book(b)) => {
+                self.book = b;
+                self.now = now();
+                if self.loaded {
+                    self.begin(cx);
+                }
+                self.rework(cx);
+                if let Some(p) = self.expected.take_if(|p| self.book.shown.projects.contains_key(p)) {
+                    self.go(Place::Project(p), cx);
+                }
+            }
+            Msg::Told(Told::Sync(s, running)) => {
+                let again = s.stuck() != self.sync.stuck();
+                (self.sync, self.running) = (s, running);
+                if again {
+                    self.rework(cx);
+                }
+            }
+            Msg::Told(Told::Face) => cx.invalidate(),
+            Msg::Told(Told::Account(a)) => {
+                let new = a.is_some() && self.account.is_none() && self.loaded;
+                self.account = a;
+                self.loaded = true;
+                self.history = if new { History::default() } else { std::mem::take(&mut self.history) };
+                if self.alone && self.account.is_none() {
+                    cx.close_window();
+                }
+                self.rework(cx);
+            }
+            Msg::Made(Ok(step), after) => {
+                let quiet = matches!(after, After::Quiet);
+                if !quiet {
+                    self.history.push(step);
+                }
+                match after {
+                    After::Show(id) => {
+                        self.on = Some(id.clone());
+                        self.rework(cx);
+                        self.reveal(&id);
+                    }
+                    // (In a calendar one task fills its place.)
+                    After::Added(_) if matches!(&self.adding, Some(Adding { at: Spot::Slot(..), .. })) => self.stop_adding(cx),
+                    After::Added(line) => {
+                        if self.entry.read(cx).text() == line {
+                            self.entry.update(cx, |f, cx| f.set_text("", cx));
+                            self.plain.clear();
+                            self.read_entry(cx);
+                        }
+                        self.rework(cx);
+                        list::reveal_entry(self);
+                    }
+                    After::Said(id, text) => card::said(self, &id, &text, cx),
+                    After::Subtask(line) => card::added(self, &line, cx),
+                    After::Place(p) => self.go(p, cx),
+                    After::Step | After::Quiet => {}
+                }
+            }
+            Msg::Made(Err(why), _) => {
+                self.lingering.clear();
+                self.rework(cx);
+                self.not_made(&why, cx);
+            }
+            Msg::Act(ids, act) => self.act(&ids, &act, cx),
+            Msg::Change(step, after) => self.change(step, after, cx),
+            Msg::Go(p) => self.go(p, cx),
+            Msg::Open(id) => {
+                // (Asked for by its ID: it may have got its real one.)
+                let id = self.book.now(&id);
+                card::open(self, &id, cx);
+            }
+            Msg::Command(c) => _ = self.command(&c, cx),
+            Msg::EntryChanged => {
+                let was = list::entry_height(self);
+                self.read_entry(cx);
+                if self.adding.is_some() && list::entry_height(self) != was {
+                    self.rework(cx);
+                }
+            }
+            Msg::EntryEntered => self.enter(cx),
+            Msg::AddLines(lines) => self.add_lines(lines, cx),
+            Msg::SearchChanged => {
+                let t = self.search.read(cx).text().to_owned();
+                if matches!(self.place, Place::Search(_)) {
+                    self.place = Place::Search(t);
+                    self.on = None;
+                    self.scroll.set_offset(cx, olo_kit::point(px(0.0), px(0.0)));
+                    self.rework(cx);
+                }
+            }
+            Msg::Pasted(text) => self.paste_into_entry(text, cx),
+            Msg::Older(run, r) => list::reached(self, run, r, cx),
+            Msg::Log(run, r) => crate::log::reached(self, run, r, cx),
+            Msg::Files(m) => crate::files::message(self, m, cx),
+            Msg::Card(m) => card::message(self, m, cx),
+            Msg::Tick => self.tick(cx),
+            Msg::Again => {
+                self.service = Some(crate::service::running());
+            }
+        }
+        cx.invalidate();
+    }
+
+    fn command(&mut self, command: &str, cx: &mut Cx<Self>) -> bool {
+        let about = self.about();
+        let first = about.first().cloned();
+        let may = !about.is_empty() && about.iter().filter_map(|i| self.task(i)).all(|t| self.may_change(&t.project));
+        let (name, rest) = command.split_once(':').unwrap_or((command, ""));
+        let rest = rest.to_owned();
+        match name {
+            "new" if !rest.is_empty() && !self.alone => {
+                self.add_at(&rest, cx);
+                return self.adding.is_some();
+            }
+            "new" => {
+                if self.alone {
+                    crate::quick::open(cx, None);
+                } else {
+                    let at = match self.on.as_ref().and_then(|i| self.world.tasks.get(i)) {
+                        Some(t) if t.section.is_some() && self.project().is_some() => format!("end:{}", t.section.as_ref().unwrap()),
+                        _ => "end:".into(),
+                    };
+                    self.add_at(&at, cx);
+                    return self.adding.is_some();
+                }
+            }
+            "add" => {
+                self.add_at("end:", cx);
+                if self.adding.is_none() {
+                    return false;
+                }
+                self.entry.update(cx, |f, cx| f.set_text(rest, cx));
+                self.enter(cx);
+            }
+            "quick-add" => {
+                if self.read_only() {
+                    return false;
+                }
+                crate::quick::open(cx, self.project());
+            }
+            "new-project" => crate::forms::project(self, None, crate::forms::In::default(), cx),
+            "new-section" => {
+                let Some(p) = self.project().filter(|p| self.may_change(p)) else { return false };
+                crate::forms::section(self, &p, None, cx);
+            }
+            "new-label" => crate::forms::label(self, None, cx),
+            "new-filter" => crate::forms::filter(self, None, (!rest.is_empty()).then(|| rest.as_str().into()), cx),
+            "edit-filter" => {
+                let Place::Filter(id) = self.place.clone() else { return false };
+                crate::forms::filter(self, Some(id), None, cx);
+            }
+            "edit-project" => {
+                let Place::Project(id) = self.place.clone() else { return false };
+                crate::forms::project(self, Some(id), crate::forms::In::default(), cx);
+            }
+            "sync" => hub().sync_now(),
+            "stop-sync" => hub().stop(),
+            "account" => crate::account::open(self, cx),
+            "undo" => {
+                if self.card.is_some() && card::undo_typing(self, false, cx) {
+                    return true;
+                }
+                self.undo(cx);
+            }
+            "redo" => {
+                if self.card.is_some() && card::undo_typing(self, true, cx) {
+                    return true;
+                }
+                self.redo(cx);
+            }
+            "delete" if may => self.ask_delete(about, cx),
+            "delete-now" if may => self.act(&about, &Act::Delete, cx),
+            "search" => {
+                let text = if rest.is_empty() { String::new() } else { rest };
+                if matches!(self.place, Place::Search(_)) {
+                    self.search.update(cx, |f, cx| if text.is_empty() { f.select_all_text(cx) } else { f.set_text(text.clone(), cx) });
+                    self.search.focus(cx);
+                    if !text.is_empty() {
+                        cx.send(Msg::SearchChanged);
+                    }
+                } else {
+                    self.go(Place::Search(text), cx);
+                }
+            }
+            "complete" => {
+                let Some(first) = first else { return false };
+                if about.len() == 1 {
+                    if self.task(&first).is_none_or(|t| t.uncompletable() || !self.may_change(&t.project)) {
+                        return false;
+                    }
+                    self.check(&first, cx);
+                } else {
+                    self.act(&about, &Act::Complete, cx);
+                    self.chosen.clear();
+                }
+                if self.card.is_some() {
+                    card::done(self, cx);
+                }
+            }
+            "complete-for-good" if may => {
+                self.act(&about, &Act::ForGood, cx);
+                card::done(self, cx);
+            }
+            "day" if may && rest == "none" => self.act(&about, &Act::Due(None), cx),
+            "day" if may => {
+                let Some(d) = self.day(&rest) else { return false };
+                self.act(&about, &Act::Day(d), cx);
+            }
+            "postpone" if may => self.act(&about, &Act::Postpone, cx),
+            "reschedule" => {
+                let late: Vec<Id> = self.groups.iter().filter(|g| g.heading == Heading::Overdue).flat_map(|g| g.rows.iter().map(|r| r.task.id.clone())).collect();
+                if late.is_empty() || self.read_only() {
+                    return false;
+                }
+                crate::date::open(self, late, crate::date::What::Reschedule, cx);
+            }
+            "date" if may => {
+                if rest.is_empty() {
+                    crate::date::open(self, about, crate::date::What::Date, cx);
+                } else {
+                    let Some(f) = when::read(&rest, &self.context()) else { return false };
+                    self.act(&about, &Act::Due(f.due()), cx);
+                }
+            }
+            "deadline" if may && self.book.shown.limits.deadlines => match rest.as_str() {
+                "" => crate::date::open(self, about, crate::date::What::Deadline, cx),
+                "none" => self.act(&about, &Act::Deadline(None), cx),
+                d => {
+                    let Some(d) = self.day(d) else { return false };
+                    self.act(&about, &Act::Deadline(Some(d)), cx);
+                }
+            },
+            "duration" if may && self.book.shown.limits.durations => {
+                let Ok(minutes) = rest.parse::<i64>() else { return false };
+                self.act(&about, &Act::Duration((minutes > 0).then_some(minutes)), cx);
+            }
+            "priority" if may => match rest.parse::<u8>() {
+                Ok(p @ 1..=4) => self.act(&about, &Act::Priority(p), cx),
+                _ => self.priority_menu(cx),
+            },
+            "labels" if may => crate::pick::labels(self, about, cx),
+            "label" if may && !rest.is_empty() => {
+                let on = !about.iter().filter_map(|i| self.task(i)).all(|t| t.labels.contains(&rest));
+                self.act(&about, &Act::Label(rest, on), cx);
+            }
+            "move" if may => crate::pick::move_to(self, about, cx),
+            "move-to" if may => {
+                let to = if self.book.shown.sections.contains_key(rest.as_str()) {
+                    edit::To::Section(rest.into())
+                } else if self.book.shown.projects.contains_key(rest.as_str()) {
+                    edit::To::Project(rest.into())
+                } else {
+                    return false;
+                };
+                self.act(&about, &Act::Move(to), cx);
+            }
+            "reminders" if may => {
+                let Some(first) = first else { return false };
+                crate::remind::open(self, first, cx);
+            }
+            "plan" => {
+                self.settings.plan = !self.settings.plan;
+                self.save();
+                self.rework(cx);
+            }
+            "productivity" => crate::goals::open(self, cx),
+            "status" => crate::status::open(self, cx),
+            "templates" => crate::templates::open(self, cx),
+            "import" => crate::files::import(self, None, &rest, cx),
+            "export" => {
+                let Some(p) = self.project() else { return false };
+                crate::files::export(self, p, &rest, cx);
+            }
+            "backups" => crate::files::backups(self, cx),
+            "print" => crate::files::print(self, &rest, cx),
+            "location" if may => {
+                let Some(first) = first else { return false };
+                crate::spot::open(self, first, cx);
+            }
+            "activity" => {
+                let Some(first) = first.filter(|_| !self.alone) else { return false };
+                return self.command(&format!("activity-task:{first}"), cx);
+            }
+            "share" => {
+                let Some(p) = self.project() else { return false };
+                crate::share::open(self, p, cx);
+            }
+            "remind" if may => {
+                let Some((r, _)) = quick::reminder(&rest, &self.context()) else { return false };
+                self.act(&about, &Act::Remind(r), cx);
+            }
+            "subtask" if may => {
+                let Some(first) = first else { return false };
+                if self.card.is_some() || self.is_board() || self.is_calendar() || self.project().is_none() {
+                    card::open(self, &first, cx);
+                    card::new_subtask(self, cx);
+                } else {
+                    if self.world.tasks.get(&first).is_some_and(|t| t.collapsed) {
+                        self.fold(&first, false, cx);
+                    }
+                    self.add_at(&format!("under:{first}"), cx);
+                }
+            }
+            "above" | "below" if may => {
+                let Some(first) = first else { return false };
+                self.add_at(&format!("{}:{first}", if name == "above" { "before" } else { "after" }), cx);
+            }
+            "duplicate" if may => match first.as_ref().filter(|_| about.len() == 1).and_then(|i| self.book.shown.tasks.get(i)) {
+                Some(t) => {
+                    let (step, id) = edit::duplicate(&self.book.shown, t);
+                    self.change(step, After::Show(id), cx);
+                }
+                None => self.act(&about, &Act::Duplicate, cx),
+            },
+            "indent" | "outdent" => {
+                let Some(t) = first.as_ref().and_then(|i| self.book.shown.tasks.get(i)).filter(|t| self.may_change(&t.project)) else { return false };
+                let step = if name == "indent" { edit::indent(&self.book.shown, t) } else { edit::outdent(&self.book.shown, t) };
+                let Some(step) = step else { return false };
+                self.change(step, After::Step, cx);
+            }
+            "copy-link" if first.is_some() => {
+                let links: Vec<String> = about.iter().map(|i| acts::address("task", i)).collect();
+                crate::view::copy(links.join("\n"));
+            }
+            "copy-text" if first.is_some() => crate::view::copy(acts::as_text(&self.book.shown, &about, &self.now)),
+            "open-window" => {
+                let Some(first) = first else { return false };
+                self.open_window(&first, cx);
+            }
+            "open-web" => {
+                let Some(first) = first else { return false };
+                olo_kit::links::open_with_policy(&acts::address("task", &first), olo_kit::links::Policy::WebOnly);
+            }
+            "rename" => self.rename(cx),
+            "comment" => {
+                let Some(first) = first else { return false };
+                card::open(self, &first, cx);
+                card::comment(self, &rest, cx);
+            }
+            "send-comment" => card::send(self, cx),
+            "back" => {
+                if self.card.is_some() && !self.alone {
+                    card::close(self, cx);
+                    return true;
+                }
+                let Some(p) = self.back.pop() else { return false };
+                self.forward.push(std::mem::replace(&mut self.place, p));
+                self.arrive(cx);
+            }
+            "forward" => {
+                let Some(p) = self.forward.pop() else { return false };
+                self.back.push(std::mem::replace(&mut self.place, p));
+                self.arrive(cx);
+            }
+            "place" => {
+                let Some(p) = place_of(&rest, &self.book.shown) else { return false };
+                self.go(p, cx);
+            }
+            "go-to" => crate::pick::go_to(self, cx),
+            "layout" => {
+                let to = match Layout::ALL.into_iter().find(|l| l.word() == rest) {
+                    Some(l) => l,
+                    // (The next one the plan has.)
+                    None => {
+                        let all: Vec<Layout> = Layout::ALL.into_iter().filter(|l| self.place.allows(*l, &self.book.shown)).collect();
+                        let at = all.iter().position(|l| *l == self.place.layout(&self.book.shown)).unwrap_or(0);
+                        all[(at + 1) % all.len()]
+                    }
+                };
+                return self.set_layout(to, cx);
+            }
+            "group" => {
+                let by = tickbox_core::look::By::at(&self.place, &self.book.shown).into_iter().find(|b| b.word() == rest);
+                if by.is_none() && !rest.is_empty() {
+                    return false;
+                }
+                self.set_view(serde_json::json!({ "grouped_by": by.map(|b| b.word()) }), cx);
+            }
+            n if n.starts_with("only-") => return self.set_only(n, &rest, cx),
+            "view-for-all" if !self.read_only() => {
+                let world = &self.book.shown;
+                let Some(p) = self.place.project(world).and_then(|p| world.projects.get(p)).filter(|p| p.assigns()) else { return false };
+                let step = edit::view_for_all(world, &p.id, &p.view, &self.place.view(world));
+                self.change(step, After::Step, cx);
+            }
+            "display" => crate::display::open(self, cx),
+            "show-completed" => {
+                if matches!(self.place, Place::Search(_)) {
+                    self.found_done = !self.found_done;
+                    self.rework(cx);
+                    if self.found_done {
+                        list::reach(self, cx);
+                    }
+                } else {
+                    let on = !self.show_completed();
+                    self.set_view(serde_json::json!({ "show_completed_tasks": on }), cx);
+                    if on {
+                        self.fetch_shown();
+                    }
+                }
+            }
+            "sort" => {
+                let (rest, way) = rest.split_once(':').unwrap_or((&rest, "asc"));
+                let Some(by) = By::ALL.into_iter().find(|b| b.word() == rest) else { return false };
+                // (Todoist's own way has no name in its API.)
+                let by = (by != By::Smart).then(|| by.word());
+                self.set_view(serde_json::json!({ "sorted_by": by, "sort_order": if way == "desc" { "desc" } else { "asc" } }), cx);
+            }
+            "column" => return crate::table::toggle(self, &rest, cx),
+            "descending" => self.set_view(serde_json::json!({ "sort_order": if rest == "true" { "desc" } else { "asc" } }), cx),
+            "calendar-days" | "calendar-colour" => {
+                let mut c = self.place.view(&self.book.shown).calendar;
+                if name == "calendar-days" {
+                    match rest.parse::<u8>() {
+                        Ok(0) => c.month = true,
+                        Ok(n @ (1 | 3 | 7)) => (c.month, c.days) = (false, n),
+                        _ => return false,
+                    }
+                } else {
+                    let Some(t) = Tint::ALL.into_iter().find(|t| t.word() == rest) else { return false };
+                    c.color = t;
+                }
+                self.set_view(serde_json::json!({ "calendar_settings": c.json() }), cx);
+            }
+            "reset-display" => {
+                let world = &self.book.shown;
+                let Some((kind, object)) = self.place.view_name(world) else { return false };
+                let step = edit::reset_view(world, &kind.to_uppercase(), object.as_deref());
+                self.look(step, cx);
+            }
+            "assign" if may => {
+                let mine = self.book.shown.user.id.clone();
+                let who: Option<Id> = match rest.as_str() {
+                    "" => {
+                        crate::pick::assign(self, about, cx);
+                        return true;
+                    }
+                    "nobody" => None,
+                    "me" => Some(mine),
+                    p => Some(p.into()),
+                };
+                self.act(&about, &Act::Assign(who), cx);
+            }
+            "read-only" => {
+                let on = rest != "off";
+                hub().with(
+                    move |s| s.set_meta("read_only", if on { "1" } else { "0" }),
+                    |_| {
+                        hub().refresh();
+                        hub().soon();
+                    },
+                );
+            }
+            // notify:comments:off, or background:off for all of it.
+            "background" | "notify" => {
+                let (word, on) = rest.rsplit_once(':').unwrap_or(("", &rest));
+                let on = on != "off";
+                if name == "background" {
+                    self.settings.background = on;
+                } else if !self.settings.tell(word, on) {
+                    return false;
+                }
+                self.save();
+                if self.settings.background {
+                    // (Once the file says so.)
+                    olo_kit::store::flush();
+                    self.look_for_service(cx);
+                } else {
+                    crate::service::forget();
+                }
+            }
+            // From Quick Add: chosen in the list, if it is there.
+            "added" => {
+                let id = self.book.now(&rest);
+                if self.row_ids().contains(&id) {
+                    self.on = Some(id.clone());
+                    self.reveal(&id);
+                    cx.invalidate();
+                }
+            }
+            // From another program: a task's ID, or a place.
+            "show" => {
+                let id = self.book.now(&rest);
+                if self.starting.is_some() {
+                    cx.after(Duration::from_millis(50), Msg::Command(command.to_owned()));
+                } else if self.task(&id).is_some() {
+                    card::open(self, &id, cx);
+                } else if let Some(p) = place_of(&rest, &self.book.shown) {
+                    self.go(p, cx);
+                } else {
+                    return false;
+                }
+            }
+            "shortcuts" => crate::panel::shortcuts(&mut self.picker),
+            "fold-all" => {
+                let ids: Vec<Id> = self.groups.iter().flat_map(|g| g.rows.iter()).filter(|r| r.folds && !r.folded).map(|r| r.task.id.clone()).collect();
+                if self.read_only() {
+                    self.folds.extend(ids.into_iter().map(|i| (i, true)));
+                    self.rework(cx);
+                } else {
+                    let step = Step::all(edit::Did::Fold, ids.iter().filter_map(|i| self.world.tasks.get(i)).map(|t| edit::fold(t, true)));
+                    self.change(step, After::Quiet, cx);
+                }
+            }
+            "sidebar" => {
+                if self.pane.alone() {
+                    self.pane.toggle();
+                } else {
+                    self.settings.sidebar = !self.settings.sidebar;
+                    self.save();
+                }
+                cx.invalidate();
+            }
+            "select" => {
+                self.on = Some(self.book.now(&rest)).filter(|i| self.task(i).is_some());
+                if let Some(id) = self.on.clone() {
+                    self.reveal(&id);
+                }
+                cx.invalidate();
+            }
+            "choose" => {
+                let id = self.book.now(&rest);
+                self.choose(&id, false, cx);
+            }
+            "let-go" => {
+                self.chosen.clear();
+                cx.invalidate();
+            }
+            "open" => {
+                let id = if rest.is_empty() { first } else { Some(self.book.now(&rest)) };
+                let Some(id) = id.filter(|i| self.task(i).is_some()) else { return false };
+                card::open(self, &id, cx);
+            }
+            "close-card" => card::close(self, cx),
+            "previous" | "next" => card::beside(self, if name == "next" { 1 } else { -1 }, cx),
+            "paste" => {
+                if self.adding.is_some() && self.entry.is_focused(cx) {
+                    let to = cx.messenger();
+                    olo_kit::clipboard::paste_item(move |item| {
+                        if let Some(text) = item.and_then(|i| i.text()) {
+                            to.send(Msg::Pasted(text));
+                        }
+                    });
+                } else if self.card.is_some() {
+                    card::paste(self, cx);
+                } else {
+                    return false;
+                }
+            }
+            "retry" | "discard" => {
+                let Ok(seq) = rest.parse::<i64>() else { return false };
+                let retry = name == "retry";
+                hub().with(move |s| if retry { s.retry(seq) } else { s.discard(seq) }, move |_| hub().soon());
+            }
+            "ask-discard" => {
+                let Ok(seq) = rest.parse::<i64>() else { return false };
+                list::ask_discard(seq, cx);
+            }
+            "forget" => {
+                let Some((kind, id)) = rest.split_once(':') else { return false };
+                let (kind, id) = (kind.to_owned(), Id::from(id));
+                if !self.book.lost.iter().any(|l| l.kind == kind && *l.id == *id) {
+                    return false;
+                }
+                hub().with(move |s| s.forget(&kind, &id), |_| hub().refresh());
+            }
+            "start-service" => {
+                self.service = None;
+                self.look_for_service(cx);
+            }
+            "sign-in" => crate::account::sign_in(self, cx),
+            "close" => cx.close_window(),
+            "quit" => {
+                card::keep_last(self, cx);
+                olo_kit::quit();
+            }
+            _ => return crate::side::command(self, name, &rest, cx),
+        }
+        true
+    }
+
+    fn body(&mut self, cx: &mut Cx<Self>) -> olo_kit::Element {
+        crate::view::body(self, cx)
+    }
+
+    fn window_activated(&mut self, active: bool, cx: &mut Cx<Self>) {
+        if self.active != active {
+            self.active = active;
+            hub().front(active);
+        }
+        if active {
+            self.tick(cx);
+        } else {
+            card::keep(self, cx);
+        }
+    }
+
+    fn window_closing(&mut self, cx: &mut Cx<Self>) {
+        card::keep_last(self, cx);
+        if std::mem::take(&mut self.active) {
+            hub().front(false);
+        }
+    }
+
+    fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {
+        let ids = |l: &[Id]| l.iter().map(|i| i.to_string()).collect();
+        let task = self.card.as_ref().filter(|_| self.alone).and_then(|c| self.task(&c.task));
+        serde_json::to_string(&Kept::Main(Box::new(Saved {
+            place: place_word(&self.place),
+            on: self.on.as_ref().map(|i| i.to_string()),
+            chosen: ids(&self.chosen),
+            entry: self.entry.read(cx).text().to_owned(),
+            adding: self.adding.as_ref().map(Self::adding_word),
+            card: card::saved(self, cx),
+            alone: self.alone,
+            title: task.map(|t| crate::markdown::plain(t.name())).unwrap_or_default(),
+            from: self.from.or(self.cal.from).map(|d| d.to_string()),
+            history: self.history.save(),
+        })))
+        .ok()
+    }
+}
+
+impl Main {
+    /// The priorities as a menu, by the row they are for.
+    fn priority_menu(&mut self, cx: &mut Cx<Self>) {
+        let m = self.priority_items();
+        let at = self.on.clone().and_then(|id| list::place_of(self, &id)).unwrap_or_else(|| cx.mouse_position());
+        let view = cx.view_ref();
+        olo_kit::menu::context_menu(cx, m, at, move |cmd, cx| {
+            let cmd = cmd.to_owned();
+            view.update(cx, move |v: &mut Main, cx| _ = v.command(&cmd, cx));
+        });
+    }
+
+    /// How the place is sorted, said when a drag can't move a row there.
+    pub fn sorted_by(&self) -> String {
+        crate::display::sort_name(Sort::of(&self.place, &self.book.shown).by).to_lowercase()
+    }
+
+    /// The changes Todoist refused, by the task they are about.
+    pub fn refused(&self) -> HashSet<Id> {
+        self.book.undecided().filter_map(|q| q.command.about()).collect()
+    }
+
+    /// The tasks with a change that can't be on its way now.
+    pub fn stuck(&self) -> HashSet<Id> {
+        if !self.sync.stuck() {
+            return HashSet::new();
+        }
+        self.book.queue.iter().filter(|q| q.unsent()).flat_map(|q| about_of(&q.command)).collect()
+    }
+}
+
+/// What a command is about: the task itself, or the one a comment or a
+/// reminder hangs on.
+pub fn about_of(c: &Command) -> Vec<Id> {
+    c.about().into_iter().chain(c.args.get("item_id").and_then(serde_json::Value::as_str).map(Into::into)).collect()
+}
