@@ -1191,6 +1191,24 @@ Notebook
 Last 4 Weeks
 Últimas 4 semanas
 
+favourite
+favorito
+
+Added:
+Adicionada:
+
+Last 30 Days
+Últimos 30 dias
+
+More Than 30 Days Ago
+Há mais de 30 dias
+
+Counts in the Sidebar
+Contagens na barra lateral
+
+Frozen
+Congelado
+
 Last 7 Days
 Últimos 7 dias
 
@@ -1694,9 +1712,6 @@ Tabela
 
 Any
 Qualquer
-
-from {}
-a partir de {}
 
 You
 Você

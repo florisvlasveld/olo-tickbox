@@ -498,6 +498,10 @@ Still not known:
    or read about, and `deadline`, `priority`, `assignee`, `project` and
    `added_by`, which we guessed. Todoist keeps any name, so a write can't tell.
 3. Labels, filters, projects and settings, which aren't in one project.
+4. How Todoist's own apps write Display's filter for when a task was added.
+   Tickbox writes `created after: -7 days` and the like into `filtered_by`, as
+   the help centre has them for a filter. What it reads and has no menu for
+   shows as it is written, with Remove beside it.
 
 These need a second person or a team, which that account doesn't have:
 

@@ -172,11 +172,15 @@ workspace in its API and team in its apps, and Tickbox says team. The order
 never changes, and a heading with nothing under it is left out.
 
 - Counts are open tasks, as in Todoist, and a place with none shows no
-  figure. Today's count includes overdue tasks.
+  figure. Today's count includes overdue tasks. View ▸ Counts in the Sidebar
+  hides them on this computer. What wasn't read or sent yet keeps its figure,
+  because that is news.
 - A project's mark is a dot in its own colour, painted by the app because the
   kit's dots have 10 colours and Todoist has 20. A colour too close to the
   background is moved until it can be seen. Its Todoist icon takes the dot's
-  place if it has one.
+  place if it has one, here and wherever a task says which project it is in.
+- Two people after a name say that the project is shared. A team's projects
+  don't have it, since they are all for more than one.
 - Projects under a project are indented and can be folded. Dragging reorders
   and nests them. Dropping a task on a project moves it there, and on Today
   gives it today's date.
@@ -214,17 +218,19 @@ The second line, in this order, leaving out what the task lacks:
 4. Subtasks done, "1/3", with a branch. A click shows or hides them.
 5. Comments, a figure with a speech bubble.
 6. Reminder, a bell, when it is not the automatic one.
-7. Labels, each a tag in its colour and its name. "+2" stands for two that
+7. A link, a chain, when the description has one. A title's own link is blue
+   and underlined, in a row and on a card.
+8. Labels, each a tag in its colour and its name. "+2" stands for two that
    there is no room for, and a tip names them.
-8. The start of the description, if there is room.
+9. The start of the description, if there is room.
 
 A title has one line. One that is too long is cut where the room ends, inside a
 word too, because an address is one long word. A tip has all of it.
 
 At the right of the title: the assignee's first letter in a circle or their
 picture, and the waiting mark. In Today, filters and labels the project
-stands there. Its dot comes after its name, so the dots line up. A light line
-parts one task from the next.
+stands there. Its dot or picture comes after its name, so these line up. A
+light line parts one task from the next.
 
 **The waiting mark** is an arrow up. It appears when the app is offline or
 the last try failed. An edit that is just on its way shows nothing.
@@ -345,9 +351,9 @@ free. It opens at 680 × 480 and lays itself out as the card does.
 | --- | --- | --- |
 | Inbox | Tasks without a project, with sections if it has them | "Nothing in the Inbox. Press ⌘N to add a task." |
 | Today | Overdue, with Reschedule at its right, then today | "Nothing left for today." |
-| Upcoming | A strip with the week, then a heading for each day with its tasks. ‹ › and Today above | "Nothing planned. Give a task a date and it shows here." |
+| Upcoming | "December 2026 · 17 to do" beside its name, a strip with the week, then a heading for each day with its tasks. ‹ › and Today above | "Nothing planned. Give a task a date and it shows here." |
 | A project | Tasks under their sections | "No tasks in Kitchen. Press ⌘N to add one." |
-| Filters & Labels | Two lists to open, edit, reorder and make favourite. Shared labels have a list of their own | "No labels. New Label… makes one." |
+| Filters & Labels | Two lists to open, edit, reorder and make favourite. Counts stand in a column at the right, with a filter's query before them. Shared labels have a list of their own | "No labels. New Label… makes one." |
 | A label, a filter | Its tasks, in Todoist's order for it | "No tasks match “p1 & overdue”." |
 | Completed | A heading for each day, newest first. Older ones load on scrolling | "Nothing completed yet." |
 | Search | Results for what is typed, under Tasks, Projects, Labels, Filters and Comments | "Nothing found for “tile”." with Search Completed Tasks |
@@ -445,7 +451,7 @@ The other panels are dialogs.
 | Completed Tasks | A check box |
 | Group by | None, Date, Added, Deadline, Priority, Label, Assignee, Project |
 | Sort by | Manual, Smart, Name, Date, Added, Deadline, Priority, Assignee, Project, and the direction |
-| Show only | A menu each for Date, Deadline, Priority, Label and Assignee |
+| Show only | A menu each for Date, Deadline, Added, Priority, Label and Assignee. Added has Today, Last 7 Days, Last 30 Days and More Than 30 Days Ago |
 | Calendar | Days, future occurrences, colour by |
 
 A dot stands before each setting that isn't as it is at first, so the figure
@@ -664,7 +670,7 @@ no key show none.
 - **View**: As List ⌘L, As Board ⌘B, As Calendar, As Table, Display…,
   Show Completed, Fold All, Edit Project…, Share…, Bigger Text ⌘+, Smaller
   Text ⌘−, Default Text Size ⌘0, Row Spacing ▸ (Compact, Standard, Roomy),
-  Show Sidebar ⌥⌘S
+  Show Sidebar ⌥⌘S, Counts in the Sidebar
 
 There is no Zoom in View, because the window's tab has it.
 

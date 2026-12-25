@@ -46,7 +46,7 @@ const PAD: f32 = 4.0;
 pub struct Item {
     pub row: Row,
     pub facts: Vec<Fact>,
-    pub project: Option<(String, String)>,
+    pub project: Option<marks::Home>,
     pub waiting: bool,
     /// Whose it is, in a project with others.
     pub who: Option<String>,
@@ -121,6 +121,14 @@ impl Line {
     pub fn id(&self) -> Option<&Id> {
         match self {
             Line::Task(i) => Some(&i.row.task.id),
+            _ => None,
+        }
+    }
+
+    /// What it counts, for one that stands for a place.
+    fn counts(&self) -> Option<usize> {
+        match self {
+            Line::Label { n, .. } | Line::Filter { n, .. } | Line::Mine(n) => Some(*n),
             _ => None,
         }
     }
@@ -334,7 +342,7 @@ pub fn lay(v: &mut Main, moves: bool) {
             done: t.checked || v.lingering.contains_key(&t.id),
             facts: shown,
             // (A subtask is in the project of the task over it.)
-            project: (elsewhere && row.depth == 0).then(|| marks::project_of(&world, &t.project)).flatten(),
+            project: (elsewhere && row.depth == 0).then(|| marks::Home::of(&world, &t.project)).flatten(),
             waiting: stuck.contains(&t.id),
             // (Where all of them are this person's, nobody needs saying.)
             who: marks::whose(&world, t).filter(|_| v.place != Place::Mine),
@@ -503,6 +511,7 @@ pub fn lay(v: &mut Main, moves: bool) {
             _ => z.row(),
         })
     }));
+    v.lines_count_to = lines.iter().filter_map(Line::counts).max().unwrap_or(0);
     v.lines_have_people = lines.iter().any(|l| matches!(l, Line::Task(i) if i.who.is_some()));
     let (old, was) = (std::mem::replace(&mut v.lines, lines), std::mem::replace(&mut v.tops, tops));
     let way = v.slide.take();
@@ -809,24 +818,14 @@ fn line_shows(v: &Main, i: usize) -> u64 {
                 v.now.date(),
             ))
         }
-        Some(l) => style::key((format!("{l:?}"), hover)),
+        Some(l) => style::key((format!("{l:?}"), hover, l.counts().map(|_| v.lines_count_to))),
     }
 }
 
 /// A task's title in its ink, and in the quiet one with a line through it
-/// as far as it is completed. One that is cut has the whole of it in a tip.
-#[allow(clippy::too_many_arguments)]
-pub fn title(g: &mut Painter, t: &Task, x: Pixels, right: Pixels, cy: Pixels, (ink, quiet): (Hsla, Hsla), done: Tick) {
-    let room = f32::from(right - x).max(0.0);
-    let rich = Rich::line(t.name());
-    let para = |done: bool| rich.one_line(sized().plain(), &marks::plain(), if done { quiet } else { ink }, room, done);
-    let (one, cut) = para(done.line >= 1.0);
-    let at = point(x, style::snap_coord(g, cy - px(one.h / 2.0)));
-    let b = Bounds { origin: at, size: size(px(one.w), px(one.h)) };
-    motion::swept(g, b, done.line, |g, done| para(done).0.paint(g, at));
-    if cut {
-        olo_kit::cut::note(g, rich.text.clone().into(), b);
-    }
+/// as far as it is completed.
+pub fn title(g: &mut Painter, t: &Task, x: Pixels, right: Pixels, cy: Pixels, inks: (Hsla, Hsla), done: Tick) {
+    marks::title(g, &Rich::line(t.name()), x, cy, sized().plain(), right - x, inks, done);
 }
 
 fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>, i: usize) {
@@ -964,9 +963,14 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
             let of = |id: &Id| v.world.projects.get(id).map_or(Sign::None, |p| Sign::of(p));
             let figures = |n: usize, favorite: bool| match (n, favorite) {
                 (0, false) => String::new(),
+                (0, true) => w("favourite").into(),
                 (n, true) => say!("{}, favourite", n),
                 (n, false) => n.to_string(),
             };
+            // (What a line counts stands at its end: the figures of all of
+            // them under each other, as in the sidebar.)
+            let n = line.counts();
+            let more_of = |favorite: bool| if favorite { w("favourite").to_string() } else { String::new() };
             let mine = w("Assigned to Me").to_string();
             let (name, sign, more, two) = match line {
                 Line::Found(Named::Project(id, name), _) => (name, of(id), String::new(), false),
@@ -974,9 +978,9 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
                 Line::Found(Named::Label(name), _) => (name, tag(v.world.label(name).map(|l| l.color.clone())), String::new(), false),
                 Line::Found(Named::Filter(id, name), more) => (name, Sign::Funnel(v.world.filters.get(id).map(|f| f.color.clone()).unwrap_or_default()), more.clone(), false),
                 Line::Found(Named::Comment(_, _, _, text), more) => (text, Sign::None, more.clone(), true),
-                Line::Label { name, color, n, favorite, .. } => (name, tag(Some(color.clone())), figures(*n, *favorite), false),
-                Line::Filter { name, color, n, favorite, .. } => (name, Sign::Funnel(color.clone()), figures(*n, *favorite), false),
-                Line::Mine(n) => (&mine, Sign::Icon("people"), figures(*n, false), false),
+                Line::Label { name, color, favorite, .. } => (name, tag(Some(color.clone())), more_of(*favorite), false),
+                Line::Filter { name, color, favorite, .. } => (name, Sign::Funnel(color.clone()), more_of(*favorite), false),
+                Line::Mine(_) => (&mine, Sign::Icon("people"), String::new(), false),
                 Line::Archived { name, color, icon, .. } => (name, Sign::Project(icon.clone(), color.clone()), String::new(), false),
                 _ => return,
             };
@@ -987,7 +991,15 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
                 tell(g, gone, agent::Node::button(word, r));
                 end = r.left() - px(m::SPACING);
             }
-            // (A filter's query stands at the right, in a column of its own.)
+            if n.is_some_and(|n| n > 0) {
+                let said = n.unwrap_or(0).to_string();
+                let at = style::label(g, right, b.center().y, style::Align::Right, said.clone(), sized().plain(), marks::plain(), quiet);
+                tell(g, gone, agent::Node::label(said, at));
+            }
+            if n.is_some() && v.lines_count_to > 0 {
+                end -= px(style::text_width_app(&v.lines_count_to.to_string(), sized().plain(), &marks::plain()).ceil() + m::STACK);
+            }
+            // (A filter's query stands before it, in a column of its own.)
             if let Line::Filter { query, frozen, .. } = line {
                 if *frozen {
                     marks::mark(g, Mark::Lock, end - px(10.0), b.center().y, quiet);
@@ -1018,7 +1030,9 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
                     style::label_fit(g, from, b.center().y, style::Align::Left, more, sized().plain(), marks::plain(), quiet, end - from);
                 }
             }
-            tell(g, gone, agent::Node { role: "ListItem", name: Some(first.into()), bounds: b, enabled: true, clickable: true, ..Default::default() });
+            let favorite = matches!(line, Line::Label { favorite: true, .. } | Line::Filter { favorite: true, .. });
+            let value = n.map(|n| figures(n, favorite)).filter(|v| !v.is_empty()).map(Into::into);
+            tell(g, gone, agent::Node { role: "ListItem", name: Some(first.into()), value, bounds: b, enabled: true, clickable: true, ..Default::default() });
         }
         Line::Change { what, name, why, waits, .. } => {
             let mut end = right;
@@ -1128,8 +1142,8 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
     if v.lines_have_people {
         end -= px(marks::PERSON + 8.0);
     }
-    if let Some((name, color)) = &it.project {
-        end = marks::project_at(g, end, cy, b.size.width, name, color, ground, quiet);
+    if let Some(home) = &it.project {
+        end = marks::project_at(g, end, cy, b.size.width, home, ground, quiet);
     }
     if v.renaming.as_ref().is_none_or(|r| r.0 != t.id) && (gone || !lands(v, &t.id)) {
         title(g, t, x, end, cy, (ink, quiet), tick);
@@ -1148,7 +1162,7 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
     if t.p() < 4 {
         value = if value.is_empty() { words::priority(t.p()).to_string() } else { format!("{}, {value}", words::priority(t.p())) };
     }
-    if let Some((name, _)) = &it.project {
+    if let Some(marks::Home { name, .. }) = &it.project {
         value = if value.is_empty() { name.clone() } else { format!("{value}, {name}") };
     }
     if let Some(name) = &it.who {

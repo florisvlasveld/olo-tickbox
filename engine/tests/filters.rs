@@ -9,7 +9,7 @@ use tickbox_core::{
     World,
     dates::{self, Why},
     filter::{self, Against, Fault, Field, Node, Side, Test, Who},
-    look::{self, Days, Layout, Only, Whose},
+    look::{self, Age, Days, Layout, Only, Whose},
     model::{Duration, Filter, Folder, Person, Project, Section, Task, User, ViewOption, Workspace},
     places::{self, Heading, Look, Place},
     when::Context,
@@ -366,6 +366,7 @@ fn what_display_shows_only() {
     let only = Only {
         date: Some(Days::Week),
         deadline: Some(Days::Without),
+        added: Some(Age::Older),
         priorities: vec![1, 2],
         labels: vec!["email".into(), "home (old)".into()],
         who: Some(Whose::MeOrNobody),
@@ -375,7 +376,7 @@ fn what_display_shows_only() {
     assert_eq!(deadline.as_deref(), Some("no deadline"));
     let read = Only::read(query.as_deref().unwrap(), deadline.as_deref().unwrap());
     assert_eq!(read, only, "{query:?}");
-    assert_eq!(read.count(), 6);
+    assert_eq!(read.count(), 7);
     // As Todoist's own apps write them.
     for (query, want) in [
         ("!assigned", Only { who: Some(Whose::Nobody), ..Only::default() }),
@@ -383,6 +384,9 @@ fn what_display_shows_only() {
         ("(p2 | p1) & @email", Only { priorities: vec![1, 2], labels: vec!["email".into()], ..Only::default() }),
         ("overdue", Only { date: Some(Days::Overdue), ..Only::default() }),
         ("assigned to: Mona Example", Only { who: Some(Whose::Person("mona example".into())), ..Only::default() }),
+        ("created: today & p1", Only { added: Some(Age::Today), priorities: vec![1], ..Only::default() }),
+        ("added after: -7 days", Only { added: Some(Age::Week), ..Only::default() }),
+        ("created before: -365 days", Only { other: vec!["created before: -365 days".into()], ..Only::default() }),
         ("#Work", Only { other: vec!["#Work".into()], ..Only::default() }),
         ("", Only::default()),
     ] {

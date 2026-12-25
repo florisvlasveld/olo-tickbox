@@ -7,7 +7,7 @@ use olo_kit::{
     Styled as _, View as _, WindowCx, canvas, div, metrics as m, point, px, style, theme,
     widgets::{ArrowButton, Button, Control, ControlState, EmptyState, Panes, StringView, button_width, control, side_divider_within},
 };
-use tickbox_core::places::Place;
+use tickbox_core::{places::Place, when::plus};
 
 use crate::{
     board, cal, card,
@@ -286,10 +286,13 @@ fn quiet_words(v: &Main) -> String {
         }
         Place::Label(_) | Place::Filter(_) | Place::Mine if n > 0 => to_do(n),
         Place::Notices if v.shown().unread() > 0 => count(v.shown().unread(), "1 unread", "{n} unread"),
-        Place::Upcoming if n > 0 => match v.from {
-            Some(f) => say!("from {}", words::day(f, v.now.date())),
-            None => to_do(n),
-        },
+        // (The month of the days over the list, which say only their number.
+        // From a later day on, the count would be of a part.)
+        Place::Upcoming if v.loaded => {
+            let first = v.from.unwrap_or_else(|| v.now.date());
+            let month = words::months(first, plus(first, 6));
+            if n > 0 && v.from.is_none() { format!("{month} · {}", to_do(n)) } else { month }
+        }
         _ => String::new(),
     }
 }

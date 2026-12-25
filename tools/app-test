@@ -1727,6 +1727,143 @@ def overdue_is_counted_however_today_is_grouped():
 
 
 @test
+def a_task_elsewhere_has_its_projects_picture():
+    """In a row and on a card, where it says which project it is in."""
+    t = yield T("picture", "--account", "shared", now=NOW)
+    t.app()
+    def across(left, n):
+        """How many points of the screen a coloured sign is wide."""
+        wide, high = 60, int(n["height"])
+        dots = t.colours(int(left), int(n["y"]), int(left) + wide, int(n["y"]) + high)
+        row = len(dots) // (high * 2)
+        return len({i % row for i, c in enumerate(dots) if max(c) - min(c) > 60})
+    end = lambda n: n["x"] + n["width"] - 60
+    foot = lambda n: {**n, "y": n["y"] + n["height"] - 26, "height": 20}
+    t.do("place:today")
+    row = lambda name: t.still(name, lambda: t.node("ListItem", name))
+    # (A dot is 7 wide, and a picture 12. The screen has two for each.)
+    t.wait("a dot", lambda: 12 <= across(end(n := row("Send the minutes")), n) <= 15)
+    t.wait("a house", lambda: 20 <= across(end(n := row("Descale")), n) <= 26)
+    t.do("layout:board")
+    card = lambda name: foot(row(name))
+    t.wait("a dot on a card", lambda: 12 <= across((n := card("Send the minutes"))["x"] + 32, n) <= 15)
+    t.wait("a house on a card", lambda: 20 <= across((n := card("Descale"))["x"] + 32, n) <= 26)
+
+
+@test
+def a_shared_project_says_so_in_the_sidebar():
+    t = yield T("sharedsign", "--account", "shared")
+    t.app()
+    signs = lambda: [n for n in t.nodes() if n["role"] == "Image" and n["name"] == "Shared"]
+    trip = t.still("the project", lambda: t.node("ListItem", "Trip to Texel"))
+    # (The team's projects are all shared, and say nothing.)
+    (sign,) = t.wait("its sign", signs)
+    assert trip["y"] <= sign["y"] < trip["y"] + trip["height"] and sign["x"] > trip["x"] + 40, (sign, trip)
+    # And one that is shared now has it at once.
+    kitchen = next(p for p in t.tell(all="projects") if p["name"] == "Kitchen")
+    t.tell(elsewhere={"type": "share_project", "args": {"project_id": kitchen["id"], "email": "new@example.org"}})
+    t.do("sync")
+    # (It is a favourite too, so it stands there twice.)
+    t.wait("two more", lambda: len(signs()) == 3)
+
+
+@test
+def links_show_on_a_card():
+    """A title's link looks like one, on each line it is on, and one in the
+    description has a sign."""
+    t = yield T("chains", now=NOW)
+    t.tell(elsewhere={"type": "item_add", "args": {"content": "Read [the plan for the new garden and the shed](https://example.org/a) today", "due": {"date": day(0)}}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:today")
+    t.do("layout:board")
+    card = lambda name: t.still(name, lambda: t.node("ListItem", name))
+    n = card("Read the plan for the new garden and the shed today")
+    def blue(line):
+        y = int(n["y"]) + 7 + 18 * line
+        return sum(b > r + 70 for r, g, b in t.colours(int(n["x"]) + 34, y, int(n["x"] + n["width"]) - 8, y + 16))
+    assert blue(0) > 40 and blue(1) > 40, "a link that looks like any other word"
+    assert "Link" not in (n.get("value") or ""), n
+    has = lambda name: "Link" in (card(name).get("value") or "")
+    assert has("Choose the worktop") and not has("Order the tiles")
+    # The same in a list.
+    t.do("layout:list")
+    t.wait("the row", lambda: has("Choose the worktop") and not has("Order the tiles"))
+
+
+@test
+def figures_stand_under_each_other_in_filters_and_labels():
+    t = yield T("figures", "--account", "shared", now=NOW)
+    t.app()
+    t.do("place:labels")
+    t.sees("p1 | overdue")
+    figures = t.wait("the figures", lambda: [n for n in t.nodes() if n["role"] == "Label" and (n["name"] or "").isdigit()])
+    ends = {round(n["x"] + n["width"]) for n in figures}
+    assert len(figures) >= 6 and len(ends) == 1 and any(len(n["name"]) == 2 for n in figures), figures
+    # A query ends before the widest of them.
+    query = t.node("ListItem", "This week")
+    assert query["value"] == "14", query
+    t.press("ListItem", "This week")
+    t.sees("14 to do")
+
+
+@test
+def upcoming_names_its_month():
+    t = yield T("month", now=NOW)
+    t.app()
+    t.do("place:upcoming")
+    t.sees("December 2026 ·")
+    t.do("week:next")
+    t.sees("January 2027")
+    t.misses("December 2026 ·")
+    t.do("week:back")
+    t.end()
+    t = yield T("months", now=clock(datetime(2026, 12, 28, 9, 0)))
+    t.app()
+    t.do("place:upcoming")
+    t.sees("December 2026 to January 2027")
+
+
+@test
+def display_shows_what_was_added_lately():
+    t = yield T("lately", now=NOW)
+    t.app()
+    t.do("place:inbox")
+    t.sees("Renew the passport")
+    t.do("only-added:older")
+    t.sees("No tasks fit what Display is set to show.")
+    kept = lambda: [c["args"].get("filtered_by") for c in t.commands() if c["type"].startswith("view_options")]
+    t.wait("Todoist's own words", lambda: kept() and kept()[-1] == "created before: -30 days")
+    t.do("only-added:week")
+    t.sees("Renew the passport")
+    # What another app wrote is in the menu too.
+    t.do("display")
+    t.wait("the panel", lambda: t.panel("Display"))
+    t.sees("Last 7 Days", title="Display")
+    t.misses("Remove", title="Display")
+    t.sees("Changed", title="Display")
+
+
+@test
+def the_sidebars_figures_can_go():
+    t = yield T("nofigures", "--account", "shared", now=NOW)
+    t.app()
+    figure = lambda name: t.wait(name, lambda: t.node("ListItem", name)).get("value")
+    t.wait("the figures", lambda: figure("Today") == "7" and figure("Kitchen") and figure("Urgent"))
+    news = figure("Notifications")
+    t.do("sidebar-counts")
+    gone = lambda: not any(figure(n) for n in ("Inbox", "Today", "Kitchen", "Urgent", "waiting"))
+    t.wait("them gone", gone)
+    # (What wasn't read yet is news, not a number of tasks.)
+    assert news and figure("Notifications") == news
+    t.do("quit")
+    t.app()
+    t.wait("them still gone", gone)
+    t.do("sidebar-counts")
+    t.wait("them back", lambda: figure("Today") == "7")
+
+
+@test
 def a_list_in_a_wide_window_stays_a_column():
     """And is used where it is drawn."""
     t = yield T("wide", size="3600x2250")

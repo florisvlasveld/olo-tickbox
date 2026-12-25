@@ -1191,6 +1191,24 @@ Ordinateur portable
 Last 4 Weeks
 4 dernières semaines
 
+favourite
+favori
+
+Added:
+Ajoutée :
+
+Last 30 Days
+30 derniers jours
+
+More Than 30 Days Ago
+Il y a plus de 30 jours
+
+Counts in the Sidebar
+Totaux dans la barre latérale
+
+Frozen
+Gelé
+
 Last 7 Days
 7 derniers jours
 
@@ -1694,9 +1712,6 @@ Grille
 
 Any
 Indifférent
-
-from {}
-à partir de {}
 
 You
 Vous

@@ -101,6 +101,21 @@ pub fn check(g: &mut Painter, middle: Point<Pixels>, across: f32, p: u8, done: i
     }
 }
 
+/// A line of a title with its looks, in `room`: in its ink, and in the
+/// quiet one with a line through it as far as the task is completed. One
+/// that is cut has the whole of it in a tip.
+#[allow(clippy::too_many_arguments)]
+pub fn title(g: &mut Painter, rich: &crate::markdown::Rich, x: Pixels, cy: Pixels, points: f32, room: Pixels, (ink, quiet): (Hsla, Hsla), done: Tick) {
+    let para = |done: bool| rich.one_line(points, &plain(), if done { quiet } else { ink }, f32::from(room).max(0.0), done);
+    let (one, cut) = para(done.line >= 1.0);
+    let at = point(x, style::snap_coord(g, cy - px(one.h / 2.0)));
+    let b = Bounds { origin: at, size: size(px(one.w), px(one.h)) };
+    swept(g, b, done.line, |g, done| para(done).0.paint(g, at));
+    if cut {
+        olo_kit::cut::note(g, rich.text.clone().into(), b);
+    }
+}
+
 /// One line of a task's title, with a line through it as far as the task is
 /// completed: in its ink, and in the quiet one from there on.
 #[allow(clippy::too_many_arguments)]
@@ -123,16 +138,15 @@ pub fn check_over(g: &mut Painter, middle: Point<Pixels>, across: f32, p: u8, gr
     style::check_mark(g, mark, style::c(priority(p, ground, pal)));
 }
 
-/// The most a project's name takes at a row's end, with its dot.
-pub const PROJECT: f32 = 201.0;
+/// The most a project's name takes at a row's end, with its sign.
+pub const PROJECT: f32 = 203.0;
 
-/// A project's name with its dot at its end, up against `end`: the dots
-/// stand under each other. In a narrow list the dot says it alone. Gives
+/// A project's name with its sign at its end, up against `end`: the signs
+/// stand under each other. In a narrow list the sign says it alone. Gives
 /// back where it begins.
-#[allow(clippy::too_many_arguments)]
-pub fn project_at(g: &mut Painter, end: Pixels, cy: Pixels, wide: Pixels, name: &str, color: &str, ground: Rgba, quiet: Hsla) -> Pixels {
-    dot(g, point(end - px(3.5), cy), colour(color, ground));
-    let end = end - px(13.0);
+pub fn project_at(g: &mut Painter, end: Pixels, cy: Pixels, wide: Pixels, home: &Home, ground: Rgba, quiet: Hsla) -> Pixels {
+    home.sign(g, end - px(11.0), cy, ground);
+    let end = end - px(MARK);
     if wide < px(420.0) {
         return end;
     }
@@ -141,7 +155,7 @@ pub fn project_at(g: &mut Painter, end: Pixels, cy: Pixels, wide: Pixels, name: 
     // its own, they stood a pixel apart.)
     let z = sized();
     let cy = style::baseline_at(g, cy, z.plain()) - px(z.detail() * style::CAP_HEIGHT / 2.0);
-    style::label_fit(g, end, cy, style::Align::Right, name.to_owned(), z.detail(), plain(), quiet, room).left() - px(olo_kit::metrics::SPACING)
+    style::label_fit(g, end, cy, style::Align::Right, home.name.clone(), z.detail(), plain(), quiet, room).left() - px(olo_kit::metrics::SPACING)
 }
 
 /// The middle of the capitals of text of `points` that is drawn at `cy`.
@@ -204,10 +218,12 @@ pub enum Mark {
     On,
     Lock,
     Loupe,
+    Link,
+    People,
 }
 
 /// How wide a mark of the second line is, with the gap after it.
-const MARK: f32 = 15.0;
+pub const MARK: f32 = 15.0;
 
 const LINE: f32 = 1.0;
 /// What says something of a task is drawn in lines, on a grid of 12. Only
@@ -234,6 +250,20 @@ const DRAWN: &[(Mark, &[P])] = &[
     ),
     (Mark::Loupe, &[P::Line(1.5, "M4.75 1 C6.8 1 8.5 2.7 8.5 4.75 C8.5 6.8 6.8 8.5 4.75 8.5 C2.7 8.5 1 6.8 1 4.75 C1 2.7 2.7 1 4.75 1 Z M7.5 7.5 L11 11")]),
     (Mark::Lock, &[P::Line(LINE, "M3 5 L7 5 C7.6 5 8 5.4 8 6 L8 9 C8 9.6 7.6 10 7 10 L3 10 C2.4 10 2 9.6 2 9 L2 6 C2 5.4 2.4 5 3 5 Z M3 5 L3 3 C3 1.9 3.9 1 5 1 C6.1 1 7 1.9 7 3 L7 5")]),
+    (
+        Mark::Link,
+        &[
+            P::Line(LINE, "M5 3.5 L6.3 2.2 C7.3 1.2 8.8 1.2 9.8 2.2 C10.8 3.2 10.8 4.7 9.8 5.7 L8 7.5 C7 8.5 5.5 8.5 4.5 7.5"),
+            P::Line(LINE, "M6 8.5 L4.7 9.8 C3.7 10.8 2.2 10.8 1.2 9.8 C0.2 8.8 0.2 7.3 1.2 6.3 L3 4.5 C4 3.5 5.5 3.5 6.5 4.5"),
+        ],
+    ),
+    (
+        Mark::People,
+        &[
+            P::Line(LINE, "M4 1 C5.1 1 6 1.9 6 3 C6 4.1 5.1 5 4 5 C2.9 5 2 4.1 2 3 C2 1.9 2.9 1 4 1 Z M0 10 C0 8 1.5 7 4 7 C6.5 7 8 8 8 10"),
+            P::Line(LINE, "M8 1.2 C8.9 1.4 9.5 2.1 9.5 3 C9.5 3.9 8.9 4.6 8 4.8 M9.5 7.3 C10.5 7.8 11 8.7 11 10"),
+        ],
+    ),
 ];
 /// A label's tag, on the same grid.
 const TAG: &[P] = &[
@@ -321,8 +351,10 @@ pub enum Fact {
     Subtasks(usize, usize, Option<bool>),
     Comments(usize),
     Reminder,
+    /// The description has one: a title shows its own.
+    Link,
     Label(String, String),
-    Project(String, String),
+    Project(Home),
     Note(String),
 }
 
@@ -336,9 +368,9 @@ impl Fact {
             Fact::Date { said, .. } | Fact::Deadline { said, .. } => MARK + text(said),
             Fact::Subtasks(done, all, arrow) => MARK + text(&format!("{done}/{all}")) + if arrow.is_some() { ARROW } else { 0.0 },
             Fact::Comments(n) => MARK + text(&n.to_string()),
-            Fact::Reminder => MARK - 4.0,
+            Fact::Reminder | Fact::Link => MARK - 4.0,
             Fact::Label(name, _) => MARK + text(name),
-            Fact::Project(name, _) => 11.0 + text(name),
+            Fact::Project(home) => MARK + text(&home.name),
             Fact::Note(_) => NOTE,
         }
     }
@@ -507,6 +539,9 @@ pub fn facts(world: &World, t: &Task, now: &Zoned, kids: (usize, usize), refused
     if bell {
         out.push(Fact::Reminder);
     }
+    if crate::markdown::has_link(&t.description) {
+        out.push(Fact::Link);
+    }
     for l in &t.labels {
         out.push(Fact::Label(l.clone(), world.label(l).map_or_else(|| "charcoal".into(), |l| l.color.clone())));
     }
@@ -579,13 +614,13 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
                     }
                 }
             }
-            Fact::Reminder => {
-                mark(g, Mark::Bell, x, cy, quiet);
+            Fact::Reminder | Fact::Link => {
+                mark(g, if *f == Fact::Link { Mark::Link } else { Mark::Bell }, x, cy, quiet);
                 x + px(MARK - 4.0)
             }
-            Fact::Project(name, c) => {
-                dot(g, point(x + px(3.5), cy), colour(c, ground));
-                say(g, x + px(11.0), name.clone().into(), quiet)
+            Fact::Project(home) => {
+                home.sign(g, x, cy, ground);
+                say(g, x + px(MARK), home.name.clone().into(), quiet)
             }
             Fact::Label(name, c) => {
                 let shown = *shown.get_or_insert_with(|| labels_in(&labels.iter().map(|l| wide(l)).collect::<Vec<_>>(), f32::from(right - x), |n| wide(&others(n))));
@@ -636,8 +671,10 @@ pub fn said(facts: &[Fact]) -> String {
             Fact::Subtasks(d, n, _) => crate::say!("{} of {} subtasks done", d, n),
             Fact::Comments(n) => words::count(*n, "1 comment", "{n} comments"),
             Fact::Reminder => w("Reminder").to_string(),
+            Fact::Link => w("Link").to_string(),
             Fact::Label(n, _) => format!("@{n}"),
-            Fact::Project(t, _) | Fact::Note(t) => t.clone(),
+            Fact::Project(home) => home.name.clone(),
+            Fact::Note(t) => t.clone(),
         })
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
@@ -687,6 +724,36 @@ pub fn project_of(w: &World, id: &Id) -> Option<(String, String)> {
     let p = w.projects.get(id)?;
     Some((if p.inbox { crate::words::w("Inbox").to_string() } else { p.name.clone() }, p.color.clone()))
 }
+
+/// The project a task is in, as a row in another place has it.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub struct Home {
+    pub name: String,
+    color: String,
+    icon: Option<String>,
+}
+
+impl Home {
+    pub fn of(w: &World, id: &Id) -> Option<Home> {
+        let (name, color) = project_of(w, id)?;
+        // (The Inbox has no picture of its own in Todoist.)
+        let icon = w.projects.get(id).filter(|p| !p.inbox).and_then(|p| p.icon.clone()).filter(|i| crate::signs::known(i));
+        Some(Home { name, color, icon })
+    }
+
+    /// Its picture, else a dot in the middle of the same place: as wide as
+    /// the other signs of a line, from `left` on.
+    pub fn sign(&self, g: &mut Painter, left: Pixels, cy: Pixels, ground: Rgba) {
+        let (middle, c) = (point(left + px(5.5), cy), colour(&self.color, ground));
+        let r = style::snap_centred(g, middle, PICTURE, PICTURE);
+        if !self.icon.as_ref().is_some_and(|i| crate::signs::paint(g, r, i, style::c(c), ground)) {
+            dot(g, middle, c);
+        }
+    }
+}
+
+/// How wide a project's picture is beside small text.
+const PICTURE: f32 = 12.0;
 
 #[cfg(test)]
 mod tests {

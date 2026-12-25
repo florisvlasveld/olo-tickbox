@@ -1191,6 +1191,24 @@ Laptop
 Last 4 Weeks
 Letzte 4 Wochen
 
+favourite
+Favorit
+
+Added:
+Hinzugefügt:
+
+Last 30 Days
+Letzte 30 Tage
+
+More Than 30 Days Ago
+Vor mehr als 30 Tagen
+
+Counts in the Sidebar
+Zahlen in der Seitenleiste
+
+Frozen
+Eingefroren
+
 Last 7 Days
 Letzte 7 Tage
 
@@ -1694,9 +1712,6 @@ Tabelle
 
 Any
 Beliebig
-
-from {}
-ab {}
 
 You
 Sie

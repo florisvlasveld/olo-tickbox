@@ -250,9 +250,9 @@ pub fn paint_event(v: &Main, g: &mut Painter, b: Bounds<Pixels>, e: &Event, hove
         }
         end -= px(marks::PERSON + 8.0);
     }
-    let project = e.project.as_ref().filter(|_| e.thing != Thing::Project).and_then(|p| marks::project_of(world, p));
-    if let Some((name, color)) = &project {
-        end = marks::project_at(g, end, cy, b.size.width, name, color, ground, quiet);
+    let project = e.project.as_ref().filter(|_| e.thing != Thing::Project).and_then(|p| marks::Home::of(world, p));
+    if let Some(home) = &project {
+        end = marks::project_at(g, end, cy, b.size.width, home, ground, quiet);
     }
     let z = e.at.to_zoned(v.now.time_zone().clone());
     let mut second = format!("{}, {}", happened(world, e, v.now.date()), words::time(z.time()));
@@ -261,7 +261,7 @@ pub fn paint_event(v: &Main, g: &mut Painter, b: Bounds<Pixels>, e: &Event, hove
     {
         second = format!("{second} · {}", crate::markdown::plain(t.name()));
     }
-    let value = [Some(second.clone()), by, project.map(|p| p.0)].into_iter().flatten().collect::<Vec<_>>().join(", ");
+    let value = [Some(second.clone()), by, project.map(|p| p.name)].into_iter().flatten().collect::<Vec<_>>().join(", ");
     let first = crate::markdown::plain(e.name.lines().next().unwrap_or_default());
     let first = if first.is_empty() { w("Without a name").into() } else { first };
     two(g, b, end, Two { first, bold: false, second, value, ink: style::c(p.document_text), quiet, p });

@@ -10,7 +10,7 @@ use olo_kit::{
 };
 use tickbox_core::{
     Book, World,
-    look::{self, Days, Layout, Only, Whose},
+    look::{self, Age, Days, Layout, Only, Whose},
     model::Tint,
     places::{By, Place, Sort},
 };
@@ -25,7 +25,7 @@ use crate::{
 const WIDE: f32 = 340.0;
 const LABELS: f32 = 82.0;
 /// About how high it is with every setting it can have.
-const HIGH: f32 = 420.0;
+const HIGH: f32 = 455.0;
 
 /// The column of labels: as wide as the widest in this language.
 fn labels() -> f32 {
@@ -275,6 +275,15 @@ impl View for Display {
             let commands = DAYS.iter().map(|d| format!("only-deadline:{}", d.0)).collect();
             col = col.child(marked(o.deadline.is_some(), menu("only-deadline", w("Deadline:"), names, position(o.deadline), commands, cx)));
         }
+        let ages = std::iter::once(w("Any")).chain(Age::ALL.iter().map(|a| match a {
+            Age::Today => w("Today"),
+            Age::Week => w("Last 7 Days"),
+            Age::Month => w("Last 30 Days"),
+            Age::Older => w("More Than 30 Days Ago"),
+        }));
+        let at = Age::ALL.iter().position(|a| Some(*a) == o.added).map_or(0, |i| i + 1);
+        let commands = std::iter::once("only-added:".into()).chain(Age::ALL.iter().map(|a| format!("only-added:{}", a.word()))).collect();
+        col = col.child(marked(o.added.is_some(), menu("only-added", w("Added:"), ages.collect(), at, commands, cx)));
         // Menus to choose several from: a change turns one on or off.
         let many = |id: &'static str, label: SharedString, names: Vec<SharedString>, on: Vec<bool>, commands: Vec<String>, cx: &mut Cx<Display>| {
             let clear = format!("{id}:");

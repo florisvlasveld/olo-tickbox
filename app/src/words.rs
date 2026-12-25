@@ -194,6 +194,19 @@ pub fn span(a: Date, b: Date, today: Date) -> String {
     say!("{} to {}", first, last)
 }
 
+/// The months of some days: “December 2026”, “December 2026 to January
+/// 2027”, “January to February 2027”.
+pub fn months(a: Date, b: Date) -> String {
+    let (first, last) = (month(a), month(b));
+    if first == last {
+        return first;
+    }
+    // (Where the year comes first, it stays with the first month.)
+    let short = clock::month_name(a.month() as u8, false);
+    let alone = a.year() == b.year() && first.to_lowercase().starts_with(&short.to_lowercase());
+    say!("{} to {}", if alone { short.to_owned() } else { first }, last)
+}
+
 pub fn month(d: Date) -> String {
     clock::month_year(d.year().into(), d.month() as u8, false)
 }

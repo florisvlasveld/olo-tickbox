@@ -910,7 +910,7 @@ Add to {}
 Toevoegen aan {}
 
 Added by
-Toegevoegd door
+Aangemaakt door
 
 Aeroplane
 Vliegtuig
@@ -1190,6 +1190,28 @@ Laptop
 
 Last 4 Weeks
 Laatste 4 weken
+
+favourite
+favoriet
+
+Added:
+Aangemaakt:
+
+Last 30 Days
+Laatste 30 dagen
+
+More Than 30 Days Ago
+Meer dan 30 dagen geleden
+
+Counts in the Sidebar
+Aantallen in de zijbalk
+
+Frozen
+Bevroren
+
+# (Todoist's word.)
+Added
+Aangemaakt
 
 Last 7 Days
 Laatste 7 dagen
@@ -1694,9 +1716,6 @@ Tabel
 
 Any
 Alle
-
-from {}
-vanaf {}
 
 You
 U

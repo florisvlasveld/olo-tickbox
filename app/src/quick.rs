@@ -114,9 +114,10 @@ pub fn facts(q: &Quick, world: &World, now: &Zoned) -> Vec<Fact> {
     if !q.reminders.is_empty() {
         out.push(Fact::Reminder);
     }
-    if let Some((name, color)) = q.project.as_ref().and_then(|p| marks::project_of(world, p)) {
+    if let Some(mut home) = q.project.as_ref().and_then(|p| marks::Home::of(world, p)) {
         let section = q.section.as_ref().and_then(|s| world.sections.get(s)).map(|s| format!(" / {}", s.name)).unwrap_or_default();
-        out.push(Fact::Project(format!("{name}{section}"), color));
+        home.name.push_str(&section);
+        out.push(Fact::Project(home));
     } else if let Some(s) = q.section.as_ref().and_then(|s| world.sections.get(s)) {
         out.push(Fact::Note(s.name.clone()));
     }

@@ -33,6 +33,8 @@ use crate::{
 pub const FILTERS: &str = "blue";
 const OVER: f32 = 6.0;
 const PAD: f32 = 6.0;
+/// A sign after a name, with the gap before it.
+const AFTER: f32 = 17.0;
 const ICON_X: f32 = 14.0;
 const NAME_X: f32 = ICON_X + 16.0 + 6.0;
 const LEVEL: f32 = 14.0;
@@ -226,7 +228,10 @@ pub fn place_at(v: &Main, at: Point<Pixels>) -> Option<Place> {
 
 fn figure(v: &Main, r: &Row) -> usize {
     let c = &v.counts;
+    // (What wasn't read or sent yet is news, not a number of tasks.)
+    let news = matches!(r, Row::Place(Place::Unsent | Place::Lost | Place::Notices, _));
     match r {
+        _ if !news && !v.settings.sidebar_counts => 0,
         Row::Place(Place::Inbox, _) => c.inbox,
         Row::Place(Place::Today, _) => c.today,
         Row::Place(Place::Unsent, _) => v.book.unsent().max(v.book.undecided().count()),
@@ -281,7 +286,9 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
         let quiet = if selected { ink } else { quiet };
         let ground = sidebar::row_behind(&p, selected, v.side.focused);
         let cy = r.center().y;
-        let mut lock = false;
+        // (What a name has after it: that others are in the project, and
+        // that a team's plan has run out for it.)
+        let mut after: Vec<(Mark, olo_kit::SharedString)> = Vec::new();
         let x = if let Row::Project { depth, .. } = row { LEVEL * (*depth).min(5) as f32 } else { 0.0 };
         let icon = style::snap_centred(g, point(r.left() + px(ICON_X + x + 8.0), marks::level(g, cy, sized().plain())), 16.0, 16.0);
         let name: olo_kit::SharedString = match row {
@@ -300,7 +307,13 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
                     marks::mark(g, if *folded { Mark::Fold } else { Mark::Unfold }, r.left() + px(ICON_X + x - 11.0), cy, quiet);
                 }
                 marks::project(g, icon, pr.icon.as_deref(), &pr.color, ground, &p);
-                lock = pr.frozen;
+                // (A team's projects are all for more than one.)
+                if pr.shared && pr.workspace.is_none() {
+                    after.push((Mark::People, w("Shared")));
+                }
+                if pr.frozen {
+                    after.push((Mark::Lock, w("Frozen")));
+                }
                 pr.name.clone().into()
             }
             Row::Label(n, c) => {
@@ -329,13 +342,17 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             let (ink, font) = if news { (style::c(p.unread), marks::bold()) } else { (quiet, marks::plain()) };
             end = style::label(g, end, cy, style::Align::Right, n.to_string(), sized().plain(), font, ink).left() - px(m::TIGHT + 2.0);
         }
-        if lock {
-            marks::mark(g, Mark::Lock, end - px(10.0), cy, quiet);
-            end -= px(16.0);
-        }
         let from = r.left() + px(NAME_X + x);
+        end -= px(AFTER * after.len() as f32);
         let at = style::label_fit(g, from, cy, style::Align::Left, name.clone(), sized().plain(), marks::plain(), ink, end - from);
         olo_kit::cut::note(g, name.clone(), at);
+        let mut x = at.right() + px(AFTER - 11.0);
+        for (mark, said) in after {
+            marks::mark(g, mark, x, cy, quiet);
+            let bounds = Bounds { origin: point(x, cy - px(6.0)), size: size(px(11.0), px(12.0)) };
+            g.agent(agent::Node { role: "Image", name: Some(said), bounds, enabled: true, ..Default::default() });
+            x += px(AFTER);
+        }
         g.agent(agent::Node {
             role: "ListItem",
             name: Some(name),
@@ -358,7 +375,7 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
 
 fn key(v: &Main) -> u64 {
     let names: Vec<_> = v.side.rows.iter().map(|r| (place(r, &v.book.shown).map(|p| place_name(v, &p)), figure(v, r), format!("{r:?}"))).collect();
-    let colours: Vec<_> = v.side.rows.iter().filter_map(|r| if let Row::Project { id, .. } = r { v.book.shown.projects.get(id).map(|p| (&p.color, &p.icon, p.frozen)) } else { None }).collect();
+    let colours: Vec<_> = v.side.rows.iter().filter_map(|r| if let Row::Project { id, .. } = r { v.book.shown.projects.get(id).map(|p| (&p.color, &p.icon, p.frozen, p.shared)) } else { None }).collect();
     let target = v.drag.as_ref().and_then(|d| d.to.as_ref()).map(|d| format!("{d:?}"));
     let own = v.side.drag.as_ref().and_then(|d| d.to.clone());
     style::key((names, colours, chosen(v), v.side.hover, v.side.focused, target, own))

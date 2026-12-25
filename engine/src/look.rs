@@ -101,6 +101,37 @@ impl Days {
     pub const ALL: [Days; 5] = [Days::Overdue, Days::Today, Days::Week, Days::With, Days::Without];
 }
 
+/// How long ago a task was added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Age {
+    Today,
+    Week,
+    Month,
+    Older,
+}
+
+impl Age {
+    pub const ALL: [Age; 4] = [Age::Today, Age::Week, Age::Month, Age::Older];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Age::Today => "today",
+            Age::Week => "week",
+            Age::Month => "month",
+            Age::Older => "older",
+        }
+    }
+
+    fn query(self) -> &'static str {
+        match self {
+            Age::Today => "created: today",
+            Age::Week => "created after: -7 days",
+            Age::Month => "created after: -30 days",
+            Age::Older => "created before: -30 days",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Whose {
     Me,
@@ -116,6 +147,7 @@ pub enum Whose {
 pub struct Only {
     pub date: Option<Days>,
     pub deadline: Option<Days>,
+    pub added: Option<Age>,
     pub priorities: Vec<u8>,
     pub labels: Vec<String>,
     pub who: Option<Whose>,
@@ -167,7 +199,7 @@ impl Only {
 
     /// How many of the menus say something.
     pub fn count(&self) -> usize {
-        self.date.is_some() as usize + self.deadline.is_some() as usize + !self.priorities.is_empty() as usize + !self.labels.is_empty() as usize + self.who.is_some() as usize + self.other.len()
+        self.date.is_some() as usize + self.deadline.is_some() as usize + self.added.is_some() as usize + !self.priorities.is_empty() as usize + !self.labels.is_empty() as usize + self.who.is_some() as usize + self.other.len()
     }
 
     pub fn read(query: &str, deadline: &str) -> Only {
@@ -200,6 +232,14 @@ impl Only {
         let c = Context::new(jiff::Zoned::default(), &Default::default());
         let Ok([part]) = <[_; 1]>::try_from(filter::read(piece, &c)) else { return false };
         let Ok(node) = part.what else { return false };
+        // (However it is written: “added” is “created” to Todoist.)
+        let reads = |q: &str| filter::read(q, &c).into_iter().next().and_then(|p| p.what.ok());
+        if self.added.is_none()
+            && let Some(age) = Age::ALL.into_iter().find(|a| reads(a.query()).as_ref() == Some(&node))
+        {
+            self.added = Some(age);
+            return true;
+        }
         let each: Vec<Node> = match &node {
             Node::Or(all) => all.clone(),
             n => vec![n.clone()],
@@ -244,6 +284,7 @@ impl Only {
         };
         let mut all: Vec<String> = Vec::new();
         all.extend(self.date.map(|d| days(Field::Date, d)));
+        all.extend(self.added.map(|a| a.query().to_owned()));
         all.extend(any(self.priorities.iter().map(|p| format!("p{p}")).collect()));
         all.extend(any(self.labels.iter().map(|l| format!("@{}", quote(l))).collect()));
         all.extend(self.who.as_ref().map(|w| match w {

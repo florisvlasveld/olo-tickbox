@@ -17,6 +17,7 @@ use tickbox_core::{
 
 use crate::{
     card, list,
+    markdown::Rich,
     marks::{self, CHECK, Fact, Mark, Part},
     more::{self, Bar, End, GAP},
     motion::{self, Slide},
@@ -45,8 +46,8 @@ const OVER: f32 = 4.0;
 pub struct Card {
     pub row: Row,
     facts: Vec<Vec<Fact>>,
-    title: Vec<String>,
-    project: Option<(String, String)>,
+    title: Vec<Rich>,
+    project: Option<marks::Home>,
     who: Option<String>,
     waiting: bool,
     /// Its open subtasks, while they are shown.
@@ -161,8 +162,8 @@ pub fn lay(v: &mut Main, moves: bool) {
             }
             let who = marks::whose(&world, t);
             let room = wide - TEXT - PAD - if who.is_some() { marks::PERSON + 6.0 } else { 0.0 };
-            let title = marks::wrapped(&crate::markdown::plain(t.name()), sized().plain(), &font, room, 3);
-            let project = elsewhere.then(|| marks::project_of(&world, &t.project)).flatten();
+            let title = Rich::title(t.name()).lines(sized().plain(), &font, room, 3);
+            let project = elsewhere.then(|| marks::Home::of(&world, &t.project)).flatten();
             let facts = marks::flow(&facts, wide - TEXT - PAD, 2);
             let lines = title.len() + facts.len() + project.is_some() as usize;
             let high = z.card_room() + z.card_line() * lines as f32 + if kids.is_empty() { 0.0 } else { OVER + z.card_under() * kids.len() as f32 };
@@ -586,7 +587,7 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
         end -= px(marks::PERSON + 6.0);
     }
     for l in &c.title {
-        marks::struck(g, x, cy, l, sized().plain(), end - x, (ink, quiet), tick);
+        marks::title(g, l, x, cy, sized().plain(), end - x, (ink, quiet), tick);
         cy += px(sized().card_line());
     }
     for line in &c.facts {
@@ -596,9 +597,9 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
         marks::second_line(g, line, x, right, cy, ground, p, one);
         cy += px(sized().card_line());
     }
-    if let Some((name, color)) = &c.project {
-        marks::dot(g, point(x + px(3.5), cy), marks::colour(color, ground));
-        style::label_fit(g, x + px(11.0), cy, style::Align::Left, name.clone(), sized().detail(), marks::plain(), quiet, right - x - px(11.0));
+    if let Some(home) = &c.project {
+        home.sign(g, x, cy, ground);
+        style::label_fit(g, x + px(marks::MARK), cy, style::Align::Left, home.name.clone(), sized().detail(), marks::plain(), quiet, right - x - px(marks::MARK));
     }
     if c.waiting {
         marks::mark(g, Mark::Waiting, r.right() - px(16.0), r.top() + px(11.0), quiet);
@@ -625,8 +626,7 @@ fn paint_card(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card, hover: Opt
                 marks::check_over(g, circle, SMALL, u.task.p(), ground, p);
             }
         }
-        let name = crate::markdown::plain(u.task.name());
-        marks::struck(g, x, circle.y, &name, sized().detail(), row.right() - px(4.0) - x, (ink, quiet), tick);
+        marks::title(g, &Rich::title(u.task.name()), x, circle.y, sized().detail(), row.right() - px(4.0) - x, (ink, quiet), tick);
     }
 }
 

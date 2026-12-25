@@ -76,6 +76,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
 - View ▸ Bigger Text (⌘+) and Smaller Text (⌘−) change the size of the text,
   and View ▸ Row Spacing how much room each task has: Compact, Standard or
   Roomy. ⌘0 goes back to the usual text size.
+- View ▸ Counts in the Sidebar hides how many tasks each place has, or shows it
+  again.
 - Rows slide when you add, complete or move a task, and an open task comes up
   over the list. If you would rather have them stand still, turn off Animations
   in Tasks ▸ Account….

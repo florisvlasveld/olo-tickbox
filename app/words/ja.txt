@@ -1191,6 +1191,24 @@ Laptop
 Last 4 Weeks
 過去4週間
 
+favourite
+お気に入り
+
+Added:
+追加日:
+
+Last 30 Days
+過去30日間
+
+More Than 30 Days Ago
+30日より前
+
+Counts in the Sidebar
+サイドバーの件数
+
+Frozen
+凍結中
+
 Last 7 Days
 過去7日間
 
@@ -1694,9 +1712,6 @@ Table
 
 Any
 すべて
-
-from {}
-{}から
 
 You
 あなた

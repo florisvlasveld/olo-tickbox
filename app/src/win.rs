@@ -54,6 +54,8 @@ pub const MIN: (f32, f32) = (346.0, 220.0);
 pub struct Settings {
     pub sidebar: bool,
     pub sidebar_width: Option<f32>,
+    /// How many tasks a place has stands beside it there.
+    pub sidebar_counts: bool,
     /// The headings folded in the sidebar.
     pub folded: Vec<String>,
     /// Reminders and the sync go on with no window open.
@@ -83,6 +85,7 @@ impl Default for Settings {
         Settings {
             sidebar: true,
             sidebar_width: None,
+            sidebar_counts: true,
             folded: Vec::new(),
             background: true,
             reminders: true,
@@ -249,6 +252,8 @@ pub struct Main {
     pub lines: Vec<Line>,
     /// A row of them has somebody's letter.
     pub lines_have_people: bool,
+    /// The most that one of them counts.
+    pub lines_count_to: usize,
     /// Where each begins, and last where they end, once nothing moves.
     pub tops: Rc<[f32]>,
     /// The lines on their way there.
@@ -559,6 +564,7 @@ impl Main {
             groups: Vec::new(),
             lines: Vec::new(),
             lines_have_people: false,
+            lines_count_to: 0,
             tops: Rc::from([0.0]),
             slide: None,
             laid: None,
@@ -1859,7 +1865,8 @@ impl Main {
         m = add(m, "Default Text Size", "default-size").key("0").enabled(z.text() != sizes::USUAL_TEXT);
         let spacing = [("Compact", Spacing::Compact), ("Standard", Spacing::Standard), ("Roomy", Spacing::Roomy)];
         m = m.submenu(spacing.into_iter().fold(small, |m, (english, s)| add(m, english, &format!("spacing:{}", s.word())).checked(z.spacing == s))).separator();
-        out.push(add(m, "Show Sidebar", "sidebar").key("s").checked(self.pane.showing()));
+        m = add(m, "Show Sidebar", "sidebar").key("s").checked(self.pane.showing());
+        out.push(add(m, "Counts in the Sidebar", "sidebar-counts").checked(self.settings.sidebar_counts));
         out
     }
 
@@ -2003,7 +2010,7 @@ impl Main {
 
     /// Changes which of the place's tasks are shown.
     fn set_only(&mut self, name: &str, rest: &str, cx: &mut Cx<Self>) -> bool {
-        use tickbox_core::look::{Days, Whose};
+        use tickbox_core::look::{Age, Days, Whose};
         let mut o = Only::of(&self.place, &self.book.shown);
         let days = match rest {
             "" => None,
@@ -2023,6 +2030,7 @@ impl Main {
         match name {
             "only-date" => o.date = days,
             "only-deadline" => o.deadline = days,
+            "only-added" => o.added = Age::ALL.into_iter().find(|a| a.word() == rest),
             "only-priority" => match rest.parse::<u8>() {
                 Ok(p @ 1..=4) => {
                     turn(&mut o.priorities, p);
@@ -2383,6 +2391,10 @@ impl View for Main {
             "reminders" if may => {
                 let Some(first) = first else { return false };
                 crate::remind::open(self, first, cx);
+            }
+            "sidebar-counts" => {
+                self.settings.sidebar_counts = !self.settings.sidebar_counts;
+                self.save();
             }
             "plan" => {
                 self.settings.plan = !self.settings.plan;

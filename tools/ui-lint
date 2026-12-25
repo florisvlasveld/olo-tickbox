@@ -26,6 +26,8 @@ desk.__spec__.loader.exec_module(desk)
 
 ENTRIES = {
     "Today": ("ordinary", []),
+    "Today with Others": ("shared", []),
+    "Upcoming": ("ordinary", []),
     "A Project": ("ordinary", ["--show", "#Kitchen"]),
     "A Board": ("board", ["--show", "#Kitchen"]),
     "Subtasks in a List": ("ordinary", []),
@@ -63,6 +65,7 @@ ENTRIES = {
 # a colon gets the ID of the project that shows, and {A Title} is the ID of
 # that task.
 THEN = {
+    "Upcoming": ["place:upcoming"],
     "Subtasks in a List": ["place:today", "show-subtasks:{Choose the worktop}"],
     "Subtasks on a Card": ["place:today", "layout:board", "show-subtasks:{Choose the worktop}"],
     "A Table": ["layout:table"],

@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use olo_kit::{Font, FontWeight, Hsla, StrikethroughStyle, TextRun, UnderlineStyle, links::Policy, para::Para, px, style};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 struct Look {
     bold: bool,
     italic: bool,
@@ -17,7 +17,7 @@ struct Look {
 }
 
 /// Text to draw, how each part of it looks, and where its links go.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Hash, Default)]
 pub struct Rich {
     pub text: String,
     parts: Vec<(usize, Look)>,
@@ -212,6 +212,37 @@ impl Rich {
         }
     }
 
+    /// A title for a card or a small row, whose lines are measured as
+    /// plain words: of its marks only the links are left.
+    pub fn title(s: &str) -> Rich {
+        let words = s.trim_start_matches(['#', '>']).split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut r = Rich::line(&words);
+        for (_, look) in &mut r.parts {
+            *look = Look { link: look.link, ..Look::default() };
+        }
+        r
+    }
+
+    /// Broken into lines no wider than `room`, `most` of them. (Each is
+    /// only to be drawn: where a link goes, the whole knows.)
+    pub fn lines(&self, size: f32, font: &Font, room: f32, most: usize) -> Vec<Rich> {
+        let mut at = 0;
+        let part = |line: String| {
+            let from = at + self.text[at..].find(&line)?;
+            at = from + line.len();
+            let (mut out, mut stands) = (Rich::default(), 0);
+            for (n, look) in &self.parts {
+                let (a, b) = (stands.max(from), (stands + n).min(at));
+                if a < b {
+                    out.push(&self.text[a..b], *look);
+                }
+                stands += n;
+            }
+            Some(out)
+        };
+        crate::marks::wrapped(&self.text, size, font, room, most).into_iter().filter_map(part).collect()
+    }
+
     /// The link under a byte of the text.
     pub fn link_at(&self, i: usize) -> Option<&str> {
         self.links.iter().find(|(r, _)| r.contains(&i)).map(|(_, to)| to.as_str())
@@ -238,6 +269,11 @@ fn closing(s: &str) -> Option<usize> {
         }
     }
     s.find(')')
+}
+
+/// Whether a description has a link that opens. (A title shows its own.)
+pub fn has_link(description: &str) -> bool {
+    description.contains("://") && !Rich::text(description).links.is_empty()
 }
 
 /// The links of a title and a description for a menu: what each is called
@@ -280,6 +316,23 @@ mod tests {
         let said = links("[Copy](https://www.example.org/a) it", "See https://example.org/b/ or [this](https://www.example.org/a).\nhttps://example.org/a-long-address-that-goes-on-and-on");
         let said: Vec<&str> = said.iter().map(|(s, _)| s.as_str()).collect();
         assert_eq!(said, ["Copy (example.org)", "example.org/b", "example.org/a-long-address-that-goes-on…"]);
+    }
+
+    /// A title on a card has all its words, broken as plain ones are, and
+    /// its link is one on each line that it goes on.
+    #[test]
+    fn a_title_on_lines_keeps_its_link() {
+        let title = Rich::title("Read **all** of  [the plan for the garden](https://example.org/a) today");
+        assert_eq!(title.text, "Read all of the plan for the garden today");
+        let lines = title.lines(12.0, &crate::marks::plain(), 110.0, 3);
+        assert_eq!(lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" "), title.text);
+        let linked: String = lines.iter().flat_map(|l| {
+            let mut at = 0;
+            l.parts.iter().map(move |(n, look)| { at += n; (at - n..at, look.link) }).filter(|p| p.1).map(|p| l.text[p.0].to_owned()).collect::<Vec<_>>()
+        }).collect::<Vec<_>>().join(" ");
+        assert!(lines.len() > 1, "{lines:?}");
+        assert_eq!(linked, "the plan for the garden");
+        assert!(has_link("Call first.\nSee [the plan](https://example.org/a).") && !has_link("See [the plan](plan.txt), not notes://1"));
     }
 
     /// A title shows its words and its link's name, never the marks or the

@@ -306,7 +306,7 @@ fn key(v: &Main, i: usize) -> u64 {
             let t = &it.row.task;
             let world = &v.world;
             let labels: Vec<_> = t.labels.iter().map(|l| (l.clone(), world.label(l).map(|l| l.color.clone()))).collect();
-            let project = world.projects.get(&t.project).map(|p| (p.name.clone(), p.color.clone()));
+            let project = marks::Home::of(world, &t.project);
             let people = [&t.responsible, &t.added_by].map(|p| p.as_ref().and_then(|p| world.person(p)).map(|p| p.name.clone()));
             style::key((list::line_key(v, i), format!("{:?} {:?} {:?}", t.due, t.deadline, t.duration), labels, project, people, t.added.map(|a| a.as_second())))
         }
@@ -314,8 +314,8 @@ fn key(v: &Main, i: usize) -> u64 {
     }
 }
 
-/// Names after the project's dot or the label's tag, as many as fit.
-fn signs<'a>(g: &mut Painter, c: &mut Cell, all: impl Iterator<Item = (&'a str, &'a str)>, tags: bool, ground: Rgba) {
+/// Names after the label's tag, as many as fit.
+fn labels<'a>(g: &mut Painter, c: &mut Cell, all: impl Iterator<Item = (&'a str, &'a str)>, ground: Rgba) {
     let (mut x, cy, right) = (c.bounds.left() + px(m::CELL_INSET), c.bounds.center().y, c.bounds.right() - px(m::CELL_INSET));
     let mut said = Vec::new();
     for (name, color) in all {
@@ -323,14 +323,8 @@ fn signs<'a>(g: &mut Painter, c: &mut Cell, all: impl Iterator<Item = (&'a str, 
         if x + px(24.0) > right {
             continue;
         }
-        let ink = marks::colour(color, ground);
-        let sign = if tags {
-            marks::tag(g, x, cy, 11.0, ink, ground);
-            px(15.0)
-        } else {
-            marks::dot(g, point(x + px(3.5), cy), ink);
-            px(12.0)
-        };
+        marks::tag(g, x, cy, 11.0, marks::colour(color, ground), ground);
+        let sign = px(marks::MARK);
         x = style::label_fit(g, x + sign, cy, style::Align::Left, name.to_owned(), sized().plain(), marks::plain(), c.text_color, right - x - sign).right() + px(10.0);
     }
     c.say(said.join(", "));
@@ -409,7 +403,7 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
         }
         Field::Priority if t.p() < 4 => say_in(g, c, words::priority(t.p()), c.text_color),
         Field::Priority => {}
-        Field::Labels => signs(g, c, t.labels.iter().map(|l| (l.as_str(), v.world.label(l).map_or("charcoal", |l| l.color.as_str()))), true, ground),
+        Field::Labels => labels(g, c, t.labels.iter().map(|l| (l.as_str(), v.world.label(l).map_or("charcoal", |l| l.color.as_str()))), ground),
         Field::Assignee | Field::AddedBy => {
             let who = if field == Field::Assignee { &t.responsible } else { &t.added_by };
             if let Some(who) = who.as_ref().and_then(|r| v.world.person(r)) {
@@ -417,9 +411,12 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
             }
         }
         Field::Project => {
-            if let Some(p) = v.world.projects.get(&t.project) {
-                let name = if p.inbox { w("Inbox").to_string() } else { p.name.clone() };
-                signs(g, c, std::iter::once((name.as_str(), p.color.as_str())), false, ground);
+            if let Some(home) = marks::Home::of(&v.world, &t.project) {
+                let x = b.left() + px(m::CELL_INSET);
+                home.sign(g, x, b.center().y, ground);
+                let x = x + px(marks::MARK);
+                style::label_fit(g, x, b.center().y, style::Align::Left, home.name.clone(), sized().plain(), marks::plain(), c.text_color, b.right() - px(m::CELL_INSET) - x);
+                c.say(home.name);
             }
         }
         Field::Added => {

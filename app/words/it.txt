@@ -1191,6 +1191,24 @@ Portatile
 Last 4 Weeks
 Ultime 4 settimane
 
+favourite
+preferito
+
+Added:
+Aggiunta:
+
+Last 30 Days
+Ultimi 30 giorni
+
+More Than 30 Days Ago
+Più di 30 giorni fa
+
+Counts in the Sidebar
+Conteggi nella barra laterale
+
+Frozen
+Congelato
+
 Last 7 Days
 Ultimi 7 giorni
 
@@ -1694,9 +1712,6 @@ Tabella
 
 Any
 Qualsiasi
-
-from {}
-da {}
 
 You
 Tu
