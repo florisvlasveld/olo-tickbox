@@ -1,12 +1,15 @@
 # Builds Tickbox for Olo's releases (benmyles/olo), for x86_64 and
 # aarch64, in Olo's own Fedora 44 build image (ci/Dockerfile), and
-# publishes one Tickbox release for each Olo release.
+# publishes one Tickbox release for each Olo release. Before it publishes,
+# it tries the x86_64 Tickbox on Olo's own published programs: every test
+# of tools/app-test, on desktops without a screen (the job "windows").
+# (Olo publishes no aarch64 programs to try the other one on.)
 #
 # - Every 6 hours, once the repository variable PUBLISH_RELEASES is
 #   "true" (Settings > Secrets and variables > Actions > Variables): if
 #   Olo has a release Tickbox has none for, it is built and published
-#   as vTAG-1 ("Tickbox for Olo 2026.12.13"). A build that fails means Olo
-#   changed something Tickbox uses: no release, and an issue "Doesn't
+#   as vTAG-1 ("Tickbox for Olo 2026.12.13"). A build or a test that fails
+#   means Olo changed something Tickbox uses: no release, and an issue "Doesn't
 #   build for Olo TAG", after which that tag isn't tried again until the
 #   issue is closed or a build is started by hand.
 # - By hand (Run workflow): built for the tag given (the newest unless
@@ -147,6 +150,13 @@ jobs:
         with:
           name: tickbox-${{ matrix.arch }}
           path: dist/*
+      # (The stand-in Todoist, for the tests of the windows. Its name
+      # keeps it out of the release.)
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'x86_64'
+        with:
+          name: standin
+          path: work/target/release/examples/standin
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -154,8 +164,68 @@ jobs:
           path: build.log
           if-no-files-found: ignore
 
-  publish:
+  windows:
     needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tickbox-x86_64
+          path: got
+      - uses: actions/download-artifact@v4
+        with:
+          name: standin
+          path: got
+      - name: Olo's programs and ours
+        run: |
+          set -euo pipefail
+          GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 --branch "$TAG" https://github.com/benmyles/olo work/olo
+          (cd got && sha256sum -c tickbox-*.sha256 && tar --zstd -xf tickbox-*.tar.zst)
+          gh release download "$TAG" -R benmyles/olo -D got/olo -p "olo-${TAG#v}-*-x86_64.tar.zst" -p "olo-${TAG#v}-*-x86_64.tar.zst.sha256"
+          (cd got/olo && sha256sum -c --ignore-missing ./*.sha256 && zstd -d --long=27 -c ./*.tar.zst | tar -x olo/bin/olo-app-server olo/bin/olo-bus olo/bin/olo-session olo/bin/olo-notifications)
+          # Where tools/desk and Olo's tsession look for a release build.
+          to=work/olo/target/release
+          mkdir -p $to/examples
+          mv got/olo/olo/bin/* got/tickbox/bin/tickbox $to/
+          install -m 755 got/standin $to/examples/standin
+          rm -r got
+          file $to/tickbox $to/olo-app-server
+      - id: ids
+        run: echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"; echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: The desktop image
+        uses: docker/build-push-action@v6
+        with:
+          context: ci
+          file: ci/Dockerfile.windows
+          load: true
+          tags: tickbox-windows
+          build-args: |
+            UID=${{ steps.ids.outputs.uid }}
+            GID=${{ steps.ids.outputs.gid }}
+          cache-from: type=gha,scope=windows
+          cache-to: type=gha,mode=max,scope=windows
+      - name: Try every window
+        run: |
+          # (One test cuts Tickbox off the network in a namespace of its
+          # own, which Ubuntu keeps from programs without a profile.)
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          docker run --rm --privileged -v "$PWD:/w" -w /w \
+            -e TSESSION_PROFILE=release -e OLO_TREE=/w/work/olo -e TSESSION_DIR=/var/tmp/desks \
+            tickbox-windows tools/app-test --jobs 3
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-pictures
+          path: work/app-test-*.png
+          if-no-files-found: ignore
+
+  publish:
+    needs: [plan, build, windows]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     env:
@@ -192,7 +262,7 @@ jobs:
           done
 
   report:
-    needs: [plan, build]
+    needs: [plan, build, windows]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     env:
@@ -201,6 +271,6 @@ jobs:
     steps:
       - name: Open an issue
         run: |
-          gh issue create -R "$GITHUB_REPOSITORY" --title "Doesn't build for Olo $TAG" --body "Tickbox didn't build for Olo $TAG: $RUN
+          gh issue create -R "$GITHUB_REPOSITORY" --title "Doesn't build for Olo $TAG" --body "Tickbox didn't build for Olo $TAG, or a test of its windows failed: $RUN
 
           Olo changed something Tickbox uses. The build log is attached to the run. Once it is fixed, run the workflow by hand for $TAG to publish Tickbox for it; that closes this issue."

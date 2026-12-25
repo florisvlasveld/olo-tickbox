@@ -757,7 +757,7 @@ def quick_add_stays_as_it_is_while_a_line_is_typed():
     t = yield T("quick")
     t.app()
     t.do("quick-add")
-    high = lambda: t.d.window("Quick Add")["content"]["height"]
+    high = lambda: t.wait("its height", lambda: t.d.window("Quick Add")["content"]["height"])
     t.sees("Date Add…", "Labels Add…", "Project Inbox", title="Quick Add")
     before = high()
     t.type("Call the bank tomorrow p1 @phone ")
@@ -864,10 +864,10 @@ def an_upgrade_in_place_keeps_what_was_typed():
     t.sees("Half a task tomorrow", title="Quick Add")
     exe = Path(f"/proc/{p.pid}/exe")
     shutil.copy2(desk.BIN / "tickbox", new)
-    inode = new.stat().st_ino
     new.replace(own)
+    t.wait("the old file gone", lambda: os.readlink(exe) == f"{own} (deleted)")
     p.send_signal(signal.SIGURG)
-    t.wait("the new program", lambda: exe.stat().st_ino == inode)
+    t.wait("the new program", lambda: os.readlink(exe) == str(own))
     t.sees("Half a task tomorrow", title="Quick Add")
     t.sees("Half a comment", title="Tickbox")
     t.sees("Ask two suppliers", title="Choose the worktop")

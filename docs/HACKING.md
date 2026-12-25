@@ -49,9 +49,11 @@ their own as well, because the login item is in the home folder.
 
 `tools/app-test` and `tools/ui-lint` need some of Olo's own programs, built in
 the same checkout: `cargo build -p app_server -p olo-bus -p olo-session
--p olo-notifications`, and for the lint `-p olo-fakesound`. GitHub's build runs
-the first row only. The others need a desktop and are run by hand before a
-release.
+-p olo-notifications`, and for the lint `-p olo-fakesound`. GitHub runs the
+first two rows, the second with the x86_64 Tickbox it just built and the
+programs of Olo's release (`TSESSION_PROFILE=release` takes them from the
+checkout's `target/release`). Nothing is published when one fails. The layout is
+checked by hand before a release.
 
 Run `tools/app-test --jobs 8` a few times before a release. On a busy computer
 things happen in another order. Two faults of Tickbox showed only there: a
