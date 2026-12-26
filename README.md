@@ -34,7 +34,7 @@ Olo you run (Preferences ▸ About Olo shows its version).
    (or in the prefix you give it):
 
    ```
-   tar --zstd -xf tickbox-2026.12.23-1-x86_64.tar.zst
+   tar --zstd -xf tickbox-2026.12.25-1-x86_64.tar.zst
    tickbox/install.sh
    ```
 
@@ -174,7 +174,7 @@ may hold changes that Todoist never got.
 
 ## Building
 
-`tools/build v2026.12.23` builds Tickbox against that Olo release.
+`tools/build v2026.12.25` builds Tickbox against that Olo release.
 [docs/HACKING.md](docs/HACKING.md) has how the build works and how to test,
 [docs/DESIGN.md](docs/DESIGN.md) how the app works inside, and
 [docs/UX.md](docs/UX.md) what each window does.

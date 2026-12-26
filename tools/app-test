@@ -2798,7 +2798,9 @@ def run(name):
         g = TESTS[name]()
         t = next(g)
         with contextlib.suppress(StopIteration):
-            g.send(t)
+            while True:
+                # (A test may end its desktop and ask for another one.)
+                t = g.send(t)
         return name, None
     except BaseException:
         traceback.print_exc(file=out)

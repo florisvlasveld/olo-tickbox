@@ -59,7 +59,9 @@ if [ ! -d "$TREE/.git" ]; then
     fi
 fi
 if ! git -C "$TREE" rev-parse -q --verify "refs/tags/$TAG^{commit}" > /dev/null; then
-    git -C "$TREE" fetch -q --depth 1 origin tag "$TAG"
+    # (A local clone may not have the newest release yet. It stays as it is.)
+    git -C "$TREE" fetch -q --depth 1 origin tag "$TAG" 2> /dev/null ||
+        git -C "$TREE" fetch -q --depth 1 https://github.com/benmyles/olo tag "$TAG"
 fi
 if [ "$(cat "$TREE/.git/tickbox-prepared" 2> /dev/null)" != "$TAG" ]; then
     GIT_LFS_SKIP_SMUDGE=1 git -C "$TREE" -c advice.detachedHead=false checkout -q -f --detach "$TAG"

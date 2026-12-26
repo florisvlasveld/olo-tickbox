@@ -22,15 +22,19 @@ window does.
 
 ## Building
 
-`tools/build v2026.12.23` checks Olo out at that tag in `work/olo-v2026.12.23`,
+`tools/build v2026.12.25` checks Olo out at that tag in `work/olo-v2026.12.25`,
 copies `engine/` and `app/` into it and builds them with Olo's toolchain. It
 patches nothing in Olo. `--test` and `--clippy` run the tests and clippy for
 these two crates, `--release` makes the program to install.
 
 - With `OLO_SRC=~/some/clone` the checkout is a shared clone of that one and
   copies no objects.
+  A tag that clone doesn't have comes from GitHub, and the clone stays as it is.
+- For the next Olo release, rename the checkout to `work/olo-NEWTAG` and run
+  `tools/build NEWTAG`. It keeps what cargo built of other people's crates.
 - `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0` keeps the tree small. Use the
-  same values each time, or everything is built again. The first debug build
+  same values each time, also for a `cargo` command of your own in the checkout, or
+  everything is built again. The first debug build
   took 3 minutes 45 seconds on an M1 Pro.
 - To see a new test fail without its fix, build a copy of the older sources with
   the same tree: `tools/build TAG --tree work/olo-TAG` from the copy's folder.

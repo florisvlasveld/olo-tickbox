@@ -56,7 +56,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
-      newest: ${{ steps.plan.outputs.newest }}
       build: ${{ steps.plan.outputs.build }}
       publish: ${{ steps.plan.outputs.publish }}
       release: ${{ steps.plan.outputs.release }}
@@ -86,7 +85,6 @@ jobs:
           [ -n "$toolchain" ] || { echo "::error::no toolchain in Olo $tag's rust-toolchain.toml"; exit 1; }
           {
             echo "tag=$tag"
-            echo "newest=$newest"
             echo "build=$build"
             echo "publish=$publish"
             echo "release=$tag-$(( ${n:-0} + 1 ))"
@@ -231,7 +229,6 @@ jobs:
     env:
       TAG: ${{ needs.plan.outputs.tag }}
       REL: ${{ needs.plan.outputs.release }}
-      NEWEST: ${{ needs.plan.outputs.newest }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -252,8 +249,11 @@ jobs:
           tickbox/install.sh
           \`\`\`
           EOF
+          # (The latest, unless there is a Tickbox for a later Olo already.
+          # Olo's newest may have none yet.)
+          had=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName 2> /dev/null || true)
           latest=false
-          [ "$TAG" = "$NEWEST" ] && latest=true
+          [ "$(printf '%s\n' "${had%-*}" "$TAG" | sort -V | tail -1)" = "$TAG" ] && latest=true
           gh release create "$REL" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tickbox for Olo ${TAG#v}" --notes-file notes.md --latest=$latest dist/*
       - name: Close the build failure issue for this tag
         run: |
