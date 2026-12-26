@@ -22,7 +22,7 @@ desk = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk", l
 loader.exec_module(desk)
 TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/standin/mod.rs").read_text())[1]
 ENTER, ESC, TAB, BACKSPACE, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 15, 14, 108, 103, 29, 125, 42, 44, 45, 31, 21
-LEFT, PLUS, MINUS, ZERO = 105, 13, 12, 11
+LEFT, RIGHT, PLUS, MINUS, ZERO = 105, 106, 13, 12, 11
 
 
 NAMES = set()
@@ -74,6 +74,9 @@ class T:
     def app(self, exe=None, cut_off=False):
         p = self.start(exe=exe, cut_off=cut_off)
         self.wait("the window", lambda: self.d.window() and self.node("ListItem", "Today"))
+        # (While it makes its first picture it answers nothing, and Olo says
+        # after 0.4 s that a command wasn't done.)
+        self.drawn(self.d.window())
         return p
 
     def cli(self, *args, ok=True):
@@ -88,6 +91,20 @@ class T:
         # (Olo refuses a command it doesn't know in its answer alone.)
         assert args[0] != "ipc" or json.loads(r.stdout).get("type") != "error", f"{args[1:]}: {r.stdout}"
         return r.stdout
+
+    def shut(self, id):
+        """Closes a window. (It may have closed itself since it was seen.)"""
+        r = desk.ts("ipc", self.name, json.dumps({"type": "close", "id": id}), capture_output=True)
+        said = json.loads(r.stdout)
+        assert said.get("type") != "error" or said["message"] == "no such window", said
+
+    def zoom(self):
+        """Tickbox's window fills the screen. (It gets there in steps, and
+        what is measured under way is wrong.)"""
+        is_zoomed = lambda: next(w for w in json.loads(self.ts("ipc", '{"type":"list_windows"}'))["windows"] if w["title"] == "Tickbox").get("zoomed")
+        assert not is_zoomed()
+        self.ts("ipc", json.dumps({"type": "toggle_zoom", "id": self.d.window("Tickbox")["id"]}))
+        self.wait("the zoomed window", is_zoomed)
 
     # What it sees.
 
@@ -222,6 +239,18 @@ class T:
         # slowed down it moves too little for that, and never stands still.)
         find = self.still if self.motion is None else self.wait
         self.click(find(f"{role} {name}", lambda: self.node(role, name, title)), title)
+
+    def over(self, x, y):
+        """The pointer goes to a place in the window."""
+        self.drawn(self.d.window())
+        c = next(v for v in json.loads(self.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["id"] == self.d.window()["id"])["content"]
+        self.ts("ipc", json.dumps({"type": "synthetic", "events": [{"type": "move", "x": c["x"] + x, "y": c["y"] + y}]}))
+
+    def sweep(self, x, y):
+        """Two fingers on the touchpad go this far and lift: what is under
+        the pointer goes with them, on to what is right of it or below."""
+        for move in [(x / 10, y / 10)] * 10 + [(0, 0)]:
+            self.ts("ipc", json.dumps({"type": "synthetic", "events": [{"type": "scroll", "dx": move[0], "dy": move[1]}]}))
 
     @contextlib.contextmanager
     def holding(self, code):
@@ -413,7 +442,7 @@ def read_only_sends_nothing():
                         if t.d.window(extra["title"]):
                             t.do(x, extra["title"], ok=False)
                     seen.add(extra["title"])
-                    t.ts("ipc", json.dumps({"type": "close", "id": extra["id"]}))
+                    t.shut(extra["id"])
     n = len(t.tell(asked=True))
     t.do("sync", "Tickbox", ok=False)
     t.wait("a sync", lambda: len(t.tell(asked=True)) > n)
@@ -1342,8 +1371,7 @@ def a_calendar_plans_and_gives_away():
 def a_calendar_fits_a_small_window():
     t = yield T("small", size="1200x640")
     t.app()
-    w = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")
-    t.ts("ipc", json.dumps({"type": "toggle_zoom", "id": w["id"]}))
+    t.zoom()
     t.do("show:#Kitchen")
     t.do("layout:calendar")
     # There is room for three of the seven days, and the header says which.
@@ -1868,7 +1896,7 @@ def a_list_in_a_wide_window_stays_a_column():
     """And is used where it is drawn."""
     t = yield T("wide", size="3600x2250")
     t.app()
-    t.ts("ipc", json.dumps({"type": "toggle_zoom", "id": t.d.window("Tickbox")["id"]}))
+    t.zoom()
     t.do("show:#Kitchen")
     t.wait("the wide window", lambda: t.panel("Tickbox")["width"] > 1700)
     row = lambda name: t.still(name, lambda: t.node("ListItem", name))
@@ -1997,8 +2025,9 @@ def text_and_rows_take_the_size_that_is_chosen():
     assert not kept()["comments"], kept()
     t.do("text-size:16", title="Tickbox")
     # And the next start has them.
-    desk.ts("ipc", t.name, json.dumps({"type": "close", "id": t.d.window("Choose the worktop")["id"]}), capture_output=True)
-    t.d.window("Tickbox") and t.ts("ipc", json.dumps({"type": "close", "id": t.d.window("Tickbox")["id"]}))
+    t.shut(t.d.window("Choose the worktop")["id"])
+    if left := t.d.window("Tickbox"):
+        t.shut(left["id"])
     t.wait("the end of the app", lambda: not t.d.windows())
     t.app()
     t.do("show:#Kitchen")
@@ -2048,8 +2077,7 @@ def what_is_typed_goes_on_in_another_size():
 def the_row_that_is_looked_at_stays_in_its_place():
     t = yield T("stays", now=clock(datetime(2026, 12, 9, 20, 20)), size="1200x640")
     t.app()
-    w = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")
-    t.ts("ipc", json.dumps({"type": "toggle_zoom", "id": w["id"]}))
+    t.zoom()
     t.do("show:#Kitchen")
     t.do("spacing:roomy")
     row = lambda: t.still("the task", lambda: t.node("ListItem", "Call the plumber"))
@@ -2566,6 +2594,86 @@ def a_circle_fills_beside_the_line_of_the_hour():
     drawn = itertools.accumulate(iter(t.frames, None))
     t.wait("a movement", lambda: next(drawn) > 40)
     t.wait("a full circle", lambda: t.colour(*circle)[1] < 160)
+
+
+def days(t):
+    """The days that the strip over Upcoming has."""
+    return sorted((n for n in t.nodes() if n["role"] == "Button" and re.match(r"\w+, \d+ (December|January)( 2027)?$", n["name"] or "")), key=lambda n: n["x"])
+
+
+@test
+def a_sweep_over_the_days_goes_to_another_week():
+    """One week, however far the fingers go. ⇧ with the wheel does it too,
+    and ⇧ with an arrow."""
+    t = yield T("sweep", now=NOW)
+    t.app()
+    t.do("place:upcoming")
+    n = t.still("the strip", lambda: next(iter(days(t)), None))
+    begins = lambda day: t.wait(f"the week of {day}", lambda: len(days(t)) == 7 and day in days(t)[0]["name"])
+    begins("25 December")
+    t.over(n["x"] + n["width"] * 3.5, n["y"] + n["height"] / 2)
+    # Up and down it is no sweep, and before this week there is none.
+    t.sweep(0, 300)
+    t.sweep(-300, 0)
+    t.sweep(400, 20)
+    begins(", 1 January")
+    t.sweep(400, 0)
+    begins(", 8 January")
+    t.sweep(-400, 0)
+    begins(", 1 January")
+    with t.holding(SHIFT):
+        t.ts("ipc", json.dumps({"type": "synthetic", "events": [{"type": "wheel", "dy": -1}]}))
+        begins("25 December")
+    t.key(SHIFT, RIGHT)
+    begins(", 1 January")
+    t.key(SHIFT, LEFT)
+    begins("25 December")
+
+
+@test
+def a_sweep_over_a_calendar_goes_to_other_days():
+    """And the hours stay where they are: only up and down moves them."""
+    t = yield T("sweepcal", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", size="2560x1200")
+    t.app()
+    t.do("place:upcoming")
+    t.do("layout:calendar")
+    task = lambda: next((n for n in t.nodes() if n["role"] == "CheckBox" and n["name"].startswith("Water the tomatoes")), None)
+    was = t.still("the task at 19:00", task)
+    t.over(500, 400)
+    t.sweep(300, 0)
+    t.wait("other days", lambda: not task())
+    t.sweep(-300, 0)
+    t.wait("these days again", task)
+    assert t.still("the task", task)["y"] == was["y"], "the hours went along"
+    t.sweep(0, 60)
+    t.wait("later hours", lambda: (n := task()) and n["y"] < was["y"] - 30)
+    t.key(SHIFT, RIGHT)
+    t.wait("other days, by their key", lambda: not task())
+    t.key(SHIFT, LEFT)
+    t.wait("these days, by their key", task)
+    t.do("calendar-days:0")
+    t.sees("December 2026")
+    t.sweep(300, 0)
+    t.sees("January 2027")
+
+
+@test
+def a_sweep_over_a_long_column_moves_the_board():
+    t = yield T("sweepboard", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", size="2560x1200")
+    t.app()
+    for n in range(12):
+        t.tell(elsewhere={"type": "item_add", "args": {"content": f"Shelf {n + 1:02} is measured again before the wood is ordered", "priority": 3, "due": {"date": "2026-12-23"}}})
+    for command in ("sync", "place:today", "spacing:roomy", "layout:board", "group:priority"):
+        t.do(command)
+    t.sees("Shelf 12")
+    card = lambda: next((n for n in t.nodes() if n["role"] == "ListItem" and "Shelf 02" in n["name"]), None)
+    was = t.still("a card", card)
+    t.over(was["x"] + 60, was["y"] + 20)
+    t.sweep(200, 0)
+    t.wait("the board a bit on", lambda: card()["x"] < was["x"] - 60)
+    assert t.still("the card", card)["y"] == was["y"], "the column went up"
+    t.sweep(0, 100)
+    t.wait("the column a bit on", lambda: card()["y"] < was["y"] - 60)
 
 
 @test

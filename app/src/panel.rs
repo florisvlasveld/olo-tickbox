@@ -661,7 +661,7 @@ impl View for Pick {
 }
 
 /// The single letters, which no menu shows.
-pub const LETTERS: [(&str, &str); 28] = [
+pub const LETTERS: [(&str, &str); 30] = [
     ("Q", "Quick Add"),
     ("A", "New Task"),
     ("/", "Search"),
@@ -679,6 +679,8 @@ pub const LETTERS: [(&str, &str); 28] = [
     ("S", "New Section"),
     ("M", "Show or hide the sidebar"),
     ("⇧V", "Next layout"),
+    ("⇧→", "The Week After"),
+    ("⇧←", "The Week Before"),
     ("K, J", "Up, down"),
     ("Space", "Complete"),
     ("⇧Return", "Open in New Window"),

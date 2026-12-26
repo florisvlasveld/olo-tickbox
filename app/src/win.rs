@@ -274,6 +274,7 @@ pub struct Main {
     /// The task that is lit to say where it is, and since when.
     pub lit: Option<(Id, Instant)>,
     pub cheer: crate::cheer::State,
+    pub sweep: crate::sweep::Sweep,
     /// Folded here only: with Read-Only on, a fold isn't sent.
     pub folds: HashMap<Id, bool>,
     /// The tasks whose subtasks show under them in this window, on a card
@@ -578,6 +579,7 @@ impl Main {
             ticked: HashMap::new(),
             lit: None,
             cheer: Default::default(),
+            sweep: Default::default(),
             folds: HashMap::new(),
             opened: saved.opened.iter().map(|i| i.as_str().into()).collect(),
             on_row: 0,
@@ -1588,6 +1590,7 @@ impl Main {
         }
         if self.card.is_none() {
             match key {
+                "left" | "right" if m.shift && (self.is_calendar() || self.place == Place::Upcoming) => return self.command(if key == "right" { "week:next" } else { "week:back" }, cx),
                 "up" | "down" | "left" | "right" if self.is_calendar() => return crate::cal::step(self, key, cx),
                 "up" if self.is_board() => return board::step(self, 0, -1, cx),
                 "down" if self.is_board() => return board::step(self, 0, 1, cx),

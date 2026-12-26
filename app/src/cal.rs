@@ -181,6 +181,10 @@ impl State {
         (self.from, self.drag, self.hover, self.placed) = (None, None, None, false);
     }
 
+    pub fn drags(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// The tasks that show, in the order of their days.
     pub fn ids(&self) -> Vec<Id> {
         let mut out: Vec<Id> = Vec::new();
@@ -1226,7 +1230,7 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             all = all.children(entry(v, step * (n % 7) as f32 + 2.0, cell * (n / 7) as f32 + sized().number() - 3.0 + step_down() * row as f32, 28.0, main, cx));
         }
         let names = olo_kit::view_canvas::<Main>(paint_names).key_by::<Main>(|v| style::key((v.cal.first.to_string(), v.cal.step().to_bits()))).w_full().h(px(sized().names())).flex_shrink_0();
-        let weeks = ScrollView::new(&v.cal.month_scroll).border(false).auto_hide(true).background(theme::palette().document_background).child(all);
+        let weeks = crate::more::upright(&v.cal.month_scroll, v.cal.tight(), all);
         body = body.child(names).child(div().relative().w_full().flex_1().min_h_0().child(weeks).child(seen(head)));
     } else {
         let names = olo_kit::view_canvas::<Main>(paint_head).key_by::<Main>(drawn).size_full();
@@ -1273,9 +1277,9 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             _ => {}
         }
         let scroll = v.cal.scroll.clone();
-        let p = theme::palette();
-        body = body.child(top).child(div().relative().w_full().flex_1().min_h_0().child(ScrollView::new(&scroll).border(false).background(p.document_background).child(inner)).child(seen(grid)));
+        body = body.child(top).child(div().relative().w_full().flex_1().min_h_0().child(crate::more::upright(&scroll, true, inner)).child(seen(grid)));
     }
+    let body = body.on_scroll_wheel(cx.listener(crate::sweep::swept));
     let mut row = div()
         .size_full()
         .flex()

@@ -31,6 +31,7 @@ mod signs;
 mod sizes;
 mod spot;
 mod status;
+mod sweep;
 mod table;
 mod templates;
 mod view;

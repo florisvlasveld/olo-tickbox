@@ -3,8 +3,9 @@
 //! it is wanted. Neither takes room from the cards.
 
 use olo_kit::{
-    Bounds, Cx, Element, InteractiveElement as _, IntoElement as _, ParentElement as _, ScrollHandle, Styled as _, View, agent, canvas, div, fill, linear_color_stop, linear_gradient, point, px,
-    style, theme, widgets::SlimScrollBar,
+    Bounds, Cx, Element, InteractiveElement as _, IntoElement, ParentElement as _, ScrollHandle, Styled as _, View, agent, canvas, div, fill, linear_color_stop, linear_gradient, point, px,
+    style, theme,
+    widgets::{ScrollView, SlimScrollBar},
 };
 
 use crate::words::w;
@@ -77,6 +78,13 @@ impl Bar {
     pub fn new(scroll: &ScrollHandle) -> Bar {
         Bar { scroll: scroll.clone() }
     }
+}
+
+/// What scrolls up and down and leaves a sweep to the side to what is around
+/// it. (Olo's own `ScrollView` takes that one too, and goes up or down.)
+pub fn upright(scroll: &ScrollHandle, bar: bool, what: impl IntoElement) -> Element {
+    let within = div().size_full().track_scroll(scroll).overflow_scroll().child(what);
+    ScrollView::new(scroll).border(false).vertical(bar).background(theme::palette().document_background).scrolls_itself(true).child(within).into_element()
 }
 
 impl View for Bar {

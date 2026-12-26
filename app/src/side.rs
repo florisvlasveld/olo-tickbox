@@ -766,6 +766,10 @@ pub fn command(v: &mut Main, name: &str, rest: &str, cx: &mut Cx<Main>) -> bool 
                 "back" => plus(from, -7),
                 _ => today,
             };
+            // (There is no week before this one: the list stays as it is.)
+            if rest == "back" && v.from.is_none() {
+                return true;
+            }
             v.from = (to > today).then_some(to);
             v.scroll.set_offset(cx, point(px(0.0), px(0.0)));
             v.rework(cx);

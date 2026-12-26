@@ -1533,6 +1533,7 @@ fn week(v: &Main, cx: &mut Cx<Main>) -> Element {
                 }
             }),
         )
+        .on_scroll_wheel(cx.listener(crate::sweep::swept))
         .into_element()
 }
 

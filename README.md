@@ -1,5 +1,7 @@
 # Tickbox for Todoist
 
+<img src="data/io.github.florisvlasveld.Tickbox.svg" width="96" height="96" alt="Tickbox’s icon: three tasks on a white tile, the first one done">
+
 ![A project in Tickbox](docs/pictures/list.png)
 
 Tickbox is a [Todoist](https://todoist.com) client for
@@ -85,6 +87,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
   sparks. It follows the setting for goal celebrations in Todoist.
 - In the calendar, drag a task to another time, or its lower edge to make it
   longer. Plan lists what is overdue or has no date, to drag onto a day.
+- Sweep two fingers sideways over the days of Upcoming, or over a calendar, for
+  another week. ⇧ with the wheel does it too, and so do ⇧→ and ⇧←.
 - New Filter… takes Todoist's filter queries, such as `(today | overdue) &
   #Work`, and shows the first results while you type. Filters work without a
   network.

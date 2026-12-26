@@ -847,7 +847,9 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
     let c = &mut v.board.columns[k];
     let scroll = c.scroll.clone();
     let bar = &*c.bar.get_or_insert_with(|| cx.new_view(|_| Bar::new(&scroll)));
-    // (The gap beside it scrolls the column too, and has its bar.)
+    // (The gap beside it scrolls the column too, and has its bar. What only
+    // goes up and down takes a sweep to the side as well, so it goes both
+    // ways, with nothing to the side: such a sweep is the board's.)
     let whole = || div().absolute().left(px(0.0)).top(px(0.0)).bottom(px(0.0));
     let cards = div()
         .relative()
@@ -855,7 +857,7 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         .flex_1()
         .min_h_0()
         .child(canvas(olo_kit::review::scroll_area).paint_key(0).absolute().inset_0())
-        .child(whole().id(format!("cards-{}", scroll.id())).w(px(wide + GAP)).track_scroll(&scroll).overflow_y_scroll().child(body))
+        .child(whole().id(format!("cards-{}", scroll.id())).w(px(wide + GAP)).track_scroll(&scroll).overflow_scroll().child(body))
         .child(more::fades(&scroll, End::Top, rest - sized().card_gap()))
         .child(more::fades(&scroll, End::Foot, rest - sized().card_gap()))
         .child(whole().w(px(wide + GAP)).child(bar));

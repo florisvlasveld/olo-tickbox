@@ -351,7 +351,7 @@ free. It opens at 680 × 480 and lays itself out as the card does.
 | --- | --- | --- |
 | Inbox | Tasks without a project, with sections if it has them | "Nothing in the Inbox. Press ⌘N to add a task." |
 | Today | Overdue, with Reschedule at its right, then today | "Nothing left for today." |
-| Upcoming | "December 2026 · 17 to do" beside its name, a strip with the week, then a heading for each day with its tasks. ‹ › and Today above | "Nothing planned. Give a task a date and it shows here." |
+| Upcoming | "December 2026 · 17 to do" beside its name, a strip with the week, then a heading for each day with its tasks. ‹ › and Today above. A sweep of two fingers over the strip, or ⇧ with the wheel, goes a week on or back | "Nothing planned. Give a task a date and it shows here." |
 | A project | Tasks under their sections | "No tasks in Kitchen. Press ⌘N to add one." |
 | Filters & Labels | Two lists to open, edit, reorder and make favourite. Counts stand in a column at the right, with a filter's query before them. Shared labels have a list of their own | "No labels. New Label… makes one." |
 | A label, a filter | Its tasks, in Todoist's order for it | "No tasks match “p1 & overdue”." |
@@ -422,6 +422,9 @@ one. A month keeps its seven columns and scrolls.
 - A deadline is an all-day block with the target.
 - Plan opens a list at the right with overdue and undated tasks, to drag
   into the week.
+- A sweep of two fingers to the side goes to the days after or before, or to
+  another month. One sweep is one step, however long it is. ⇧ with the wheel
+  does the same. Up and down scrolls the hours and nothing else.
 
 ### Table
 
@@ -679,7 +682,8 @@ Go To… is a field that finds a project, section, label or filter by its name.
 Todoist's single letters: `Q` Quick Add, `A` new task, `/` search, `E`
 complete, `X` choose, `T` date, `⇧T` no date, `D` deadline, `Y` or `1` to `4`
 priority, `L` labels, `V` move, `C` comment, `S` new section, `M` sidebar,
-`⇧R` assign, `⇧V` next layout, `?` the list of these keys, and `G` followed by `I`,
+`⇧R` assign, `⇧V` next layout, `⇧→` and `⇧←` the week after and before (in
+Upcoming and in any calendar), `?` the list of these keys, and `G` followed by `I`,
 `T`, `U`, `V`, `A` (activity), `N` (notifications) or `P` (Go To). Todoist gives
 `D`, `P`, `N` and `R` to sorting as well. Here they don't sort.
 

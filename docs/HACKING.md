@@ -11,7 +11,11 @@ window does.
   Todoist. It draws nothing.
 - `app/`: the crate `tickbox`. The windows, the reminder service, the command
   line and the word catalogs (`app/words`).
-- `data/`: the desktop entries and the icon, which `tools/icon` draws.
+- `data/`: the desktop entries and the icon, which `tools/icon` draws. Olo has
+  simpler drawings for its own icons' small sizes (the classes `upto32` and
+  `from48`). It doesn't do that for another program's icon: that one shows
+  everything in the file at every size, and a scalable icon goes before any
+  picture of a set size. So ours is one drawing with thick circles and lines.
 - `tools/`: building, packing, installing and the tests of the whole program.
 - `ci/`, `.github/workflows/build.yml`: the build for GitHub.
 - `work/`: ignored by Git. The Olo checkout, logs and pictures go there.
@@ -122,7 +126,9 @@ What helps to know about it:
 - Olo answers a command it doesn't know with `"type": "error"` and nothing else
   happens. `tools/desk ipc` and the tests' `ts` fail on that answer. Two tests
   and `tools/pictures` sent `maximize` for a while, which doesn't exist, and
-  looked at a window that had kept its size. The command is `toggle_zoom`.
+  looked at a window that had kept its size. The command is `toggle_zoom`. The window
+  gets there in steps, over a third of a second, so a test waits until Olo says
+  `zoomed` (`T.zoom`) before it measures anything.
 - A panel that hangs (Display…, the date) is in Olo's list of windows only as a
   frame in the `popups` of the window under it. The app's own tree has it by its
   title, without its place. In a test, `T.panel` finds it, `T.nodes(title)` reads
@@ -144,6 +150,9 @@ What helps to know about it:
   A click then goes past it, and `list_windows` says that it is 0 points wide.
   Ask `{"window_picture": SURFACE}` until it says `ready`, as the tests' `drawn`
   does.
+  A command is lost the same way: Olo waits 0.4 seconds for the window's answer,
+  then says `"ok": false`, and the first picture has taken 2 seconds with nine
+  desktops at once. So `T.app` waits for it too.
 - Olo's palette lists other programs under Other Apps, after Ctrl is tapped
   a second time.
 
@@ -177,6 +186,15 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   again for each step. `more::Bar` is a small view that does only that. It hears
   of the scroller with `on_scroll_of`, and the window around it isn't laid out
   again.
+- What scrolls only up and down takes a sweep to the side as well, and scrolls up
+  or down by it. Olo does this on the display thread, before a view hears of the
+  sweep. So the board stood still when two fingers went sideways over a long
+  column. What is to leave such a sweep to its surroundings has
+  `overflow_scroll` (both ways) and nothing to scroll to at the side
+  (`more::upright`, and the columns of the board).
+- `app/src/sweep.rs` makes one step of a sweep, with the glide after it. A
+  notch of the wheel comes in over some frames, and how far it goes is a
+  setting of Olo's, so its first points count and the rest is let go.
 - A new `ListModel` or `ScrollHandle` needs a new element ID too, or the list
   keeps drawing the old one's rows.
 - A list draws a row again only when the row's key changed. Whatever it shows

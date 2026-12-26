@@ -1,23 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<!-- Tickbox: a box standing on the desk, open at the front, a thick tick coming out of it. -->
-<style>.o{paint-order:stroke;stroke:#1b1b1f;stroke-width:1.2;stroke-linejoin:round}.h{fill:none;stroke:#fff;stroke-linecap:round}</style>
+<!-- Tickbox: three tasks on a white tile, the first one done. -->
+<style>.o{paint-order:stroke;stroke:#1b1b1f;stroke-width:2;stroke-linejoin:round}</style>
 <defs>
-<linearGradient id="shadow" x1="30" y1="56" x2="31" y2="60.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-opacity=".22"/><stop offset="1" stop-opacity="0"/></linearGradient>
-<linearGradient id="face" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#eef2f8"/><stop offset="1" stop-color="#b4c0d3"/></linearGradient>
-<linearGradient id="well" x1="5" y1="5" x2="33" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eceff6"/></linearGradient>
-<linearGradient id="red" x1="22" y1="14" x2="46" y2="44" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff5a4e"/><stop offset="1" stop-color="#d81c1c"/></linearGradient>
-<clipPath id="box"><path d="M8 18.8Q8 17.2 9.6 16.8L44.6 8.05Q46 7.7 47.3 8.35L52.6 11Q54 11.7 54 13.2L54 47.9Q54 49.5 52.5 49.88L17.5 58.62Q16 59 14.7 58.35L9.4 55.7Q8 55 8 53.5Z"/></clipPath>
+<radialGradient id="shadow" cx="34" cy="60.3" r="24.4" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 52.46) scale(1 .13)"><stop offset="0" stop-opacity=".32"/><stop offset="1" stop-opacity="0"/></radialGradient>
+<linearGradient id="front" x1="11.5" y1="10.5" x2="58.5" y2="57.5" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2e5ee"/></linearGradient>
+<linearGradient id="side" x1="6.9" y1="57.5" x2="58.5" y2="5.9" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7e8494"/><stop offset=".45" stop-color="#a4a9b8"/><stop offset=".54" stop-color="#e6e8ef"/><stop offset="1" stop-color="#f6f7fa"/></linearGradient>
 </defs>
-<path class="from48" fill="url(#shadow)" d="M9 58.6L54 48L57.5 51L15 62Z"/>
-<path class="o" fill="#74829c" d="M8 18.8Q8 17.2 9.6 16.8L44.6 8.05Q46 7.7 47.3 8.35L52.6 11Q54 11.7 54 13.2L54 47.9Q54 49.5 52.5 49.88L17.5 58.62Q16 59 14.7 58.35L9.4 55.7Q8 55 8 53.5Z"/>
-<g clip-path="url(#box)">
-<path fill="#74829c" d="M4 15L16 21L16 62L4 62Z"/>
-<path fill="#f9fbfe" d="M4 15L16 21L58 10.5L58 4L4 4Z"/>
-<g transform="matrix(1 -.25 0 1 16 21)"><path fill="url(#face)" d="M0 0H40V40H0Z"/>
-<rect x="4.5" y="4.5" width="29" height="29" rx="3" fill="#66758f"/><path fill="url(#well)" d="M7 9.2Q7 7 9.2 7H33.5V30.5Q33.5 33.5 30.5 33.5H7Z"/></g>
-<path class="h from48" stroke-opacity=".8" stroke-width=".55" d="M16.6 21.1L53.4 11.9M16.3 22V57.6"/>
+<ellipse cx="34" cy="60.3" rx="24.4" ry="3.4" fill="url(#shadow)"/>
+<g transform="matrix(1 -.12 0 1 0 4.25)">
+<path class="o" fill="#7e8494" d="M55.28 13.72A11 11 0 0 1 58.5 21.5V46.5A11 11 0 0 1 47.5 57.5H22.5A11 11 0 0 1 14.72 54.28L10.12 49.68A11 11 0 0 1 6.9 41.9V16.9A11 11 0 0 1 17.9 5.9H42.9A11 11 0 0 1 50.68 9.12Z"/>
+<path fill="url(#side)" d="M55.28 13.72A11 11 0 0 1 58.5 21.5V46.5A11 11 0 0 1 47.5 57.5H22.5A11 11 0 0 1 14.72 54.28L10.12 49.68A11 11 0 0 1 6.9 41.9V16.9A11 11 0 0 1 17.9 5.9H42.9A11 11 0 0 1 50.68 9.12Z"/>
+<path fill="url(#front)" d="M22.5 10.5H47.5A11 11 0 0 1 58.5 21.5V46.5A11 11 0 0 1 47.5 57.5H22.5A11 11 0 0 1 11.5 46.5V21.5A11 11 0 0 1 22.5 10.5Z"/>
+<path fill="none" stroke="#fff" stroke-opacity=".9" stroke-width=".7" stroke-linecap="round" d="M11.9 46.5V21.5A10.6 10.6 0 0 1 22.5 10.9H47.5 "/>
+<circle cx="23.2" cy="20.8" r="4.3" fill="#17a84a" stroke="#17a84a" stroke-width="3"/><path fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 21L22.6 22.7L25.5 19"/><path stroke="#a9b0c1" stroke-width="4.4" stroke-linecap="round" d="M34 20.8H50"/>
+<circle cx="23.2" cy="34" r="4.3" fill="#fff" stroke="#ee8100" stroke-width="3"/><path stroke="#737b90" stroke-width="4.4" stroke-linecap="round" d="M34 34H46.5"/>
+<circle cx="23.2" cy="47.2" r="4.3" fill="#fff" stroke="#1c66dc" stroke-width="3"/><path stroke="#737b90" stroke-width="4.4" stroke-linecap="round" d="M34 47.2H50"/>
 </g>
-<path class="o" fill="#a81212" d="M32.61 38.12L49.87 8.77L46.67 7.17L29.41 36.52Z"/><path class="o" fill="#a81212" d="M49.87 8.77L56.13 11.53L52.93 9.93L46.67 7.17Z"/><path class="o" fill="#a81212" d="M33.39 50.18L21.37 39.80L18.17 38.20L30.19 48.58Z"/><path class="o" fill="#a81212" d="M21.37 39.80L27.03 33.30L23.83 31.70L18.17 38.20Z"/><path fill="#a81212" d="M32.61 38.12L49.87 8.77L46.67 7.17L29.41 36.52Z"/><path fill="#ff9a92" d="M49.87 8.77L56.13 11.53L52.93 9.93L46.67 7.17Z"/><path fill="#a81212" d="M33.39 50.18L21.37 39.80L18.17 38.20L30.19 48.58Z"/><path fill="#ff9a92" d="M21.37 39.80L27.03 33.30L23.83 31.70L18.17 38.20Z"/>
-<path fill="url(#red)" d="M27.03 33.30L32.61 38.12L49.87 8.77L56.13 11.53L33.39 50.18L21.37 39.80Z"/>
-<path class="h from48" stroke-opacity=".5" stroke-width=".6" d="M27.33 33.75L32.91 38.57L50.17 9.22"/>
 </svg>
