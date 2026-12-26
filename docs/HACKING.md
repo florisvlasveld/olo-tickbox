@@ -67,6 +67,17 @@ programs of Olo's release (`TSESSION_PROFILE=release` takes them from the
 checkout's `target/release`). Nothing is published when one fails. The layout is
 checked by hand before a release.
 
+A Tickbox can be tried on another Olo than the one it was built in, such as an
+Olo with changes of its own. Make a folder with that Olo's `tools` and `data`, and
+in `target/release` copies of `olo-app-server`, `olo-session`, `olo-bus`,
+`olo-notifications`, `olo-deskbar` and `olo-palette`, the `tickbox` to try, and
+`examples/standin` from a checkout of `tools/build`. Then run `tools/app-test`
+with `OLO_TREE` naming the folder and `TSESSION_PROFILE=release`.
+
+Don't ask `olo-session` for its version. It takes no `--version` and starts a
+session instead, on the next free display. `git describe` in its checkout tells
+which Olo it is.
+
 The test desktops don't repeat a held key. On a busy computer a key is let go
 late, and "the" was typed as "tthe".
 
@@ -180,6 +191,15 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   SIGURG, which olo-session sends for Olo's own programs. After our `install.sh`
   nothing sends it, so a window stays the old one until `kill -URG` or a
   restart. The reminder service sees the new file by itself.
+- The same new start follows when Olo starts its display server again, which an
+  upgrade of Olo does. The windows are gone by then, so what holds an upgrade up
+  (`upgrade_waits_while`) must let go once `olo_kit::compositor_lost()` says so.
+  Tickbox waited for a form there. It had no window left, and it took every
+  launch that came after. `tsession reload` does this to a desktop that was
+  started with `--session`.
+- A handle's `is_open` asks whether the window's looper runs. A panel that hangs
+  is on the looper of the window under it, so for a panel that was closed it
+  says yes as long as that window is there. `panel::Here` counts such panels.
 - Olo's keyboard profiles list Olo's own apps. Our menu keys work, but they
   can't be changed in Preferences and Keyboard Shortcuts… doesn't list the
   single ones. That is why Tasks ▸ Single Keys… exists.

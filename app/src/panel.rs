@@ -1,7 +1,7 @@
 //! What the small windows share: how they open, their buttons, and the
 //! list with a field over it that finds a project, a section or a label.
 
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use olo_kit::{
     Bounds, Child, ClickEvent, Corner, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter,
@@ -29,6 +29,26 @@ static FORMS: Mutex<Vec<Open>> = Mutex::new(Vec::new());
 pub fn form_opened<V: View>(window: &WindowHandle<V>) {
     let window = window.clone();
     FORMS.lock().unwrap().push(Box::new(move || window.is_open()));
+}
+
+/// What a panel that hangs has while it is there. It shares its looper with
+/// the window it hangs in, and a handle's `is_open` asks for the looper.
+struct Here;
+
+impl Here {
+    /// Counts what holds it among the forms.
+    fn new() -> Arc<Here> {
+        let here = Arc::new(Here);
+        let there = Arc::downgrade(&here);
+        FORMS.lock().unwrap().push(Box::new(move || there.strong_count() > 0));
+        here
+    }
+}
+
+impl Drop for Here {
+    fn drop(&mut self) {
+        olo_kit::upgrade_may_be_free();
+    }
 }
 
 /// Whether someone is filling in a form: the app becomes a newer one
@@ -99,7 +119,6 @@ pub fn hang<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, 
     let Some(window) = cx.open_window_here(spec, move |cx| Hung::new(cx, wide, build)) else { return };
     cx.window_state::<Hanging>().open = Some(Box::new(move |cx| window.with(cx, |cx| cx.close_window()).is_some()));
     let handle = window.handle(cx);
-    form_opened(&handle);
     *kept = Some(Box::new(move || handle.with(|cx| cx.close_window())));
 }
 
@@ -172,6 +191,7 @@ struct Hung<V: View> {
     /// The height it asked for.
     asked: Option<f32>,
     scroll: ScrollHandle,
+    _here: Arc<Here>,
 }
 
 enum Fit {
@@ -185,7 +205,7 @@ impl<V: View> Hung<V> {
         cx.set_main_view(&inside);
         // (It isn't seen in a height that it doesn't keep.)
         cx.hold_commit(WAIT);
-        Hung { inside, wide, need: 0.0, asked: None, scroll: ScrollHandle::new() }
+        Hung { inside, wide, need: 0.0, asked: None, scroll: ScrollHandle::new(), _here: Here::new() }
     }
 }
 

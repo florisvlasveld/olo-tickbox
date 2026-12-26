@@ -106,9 +106,11 @@ fn main() -> ExitCode {
     hub::hub().start();
     olo_kit::run(APP_ID, |app| {
         // (Several windows make one state, and a form that would lose what
-        // is typed in it holds an upgrade up.)
+        // is typed in it holds an upgrade up. Once Olo's display server has
+        // gone the form has too, and nobody can close it: waiting for it left
+        // a Tickbox without a window, which also took what was started next.)
         olo_kit::on_upgrade(|windows| serde_json::to_string(&windows).ok());
-        olo_kit::upgrade_waits_while(panel::form_open);
+        olo_kit::upgrade_waits_while(|| !olo_kit::compositor_lost() && panel::form_open());
         let open = || win::main(win::Saved::default());
         let mut window = None;
         if let Some(state) = olo_kit::restored_state() {

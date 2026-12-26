@@ -1186,6 +1186,46 @@ def an_upgrade_in_place_keeps_what_was_typed():
 
 
 @test
+def an_upgrade_waits_for_a_panel_that_is_open_and_no_longer():
+    """A panel that hangs shares its thread with the window under it. When
+    one had been open, every later upgrade waited for it."""
+    t = yield T("waits")
+    own, new = t.d.dir / "tickbox", t.d.dir / "tickbox.new"
+    shutil.copy2(desk.BIN / "tickbox", own)
+    p = t.app(own)
+    t.do("place:today")
+    t.do("display")
+    t.wait("the panel", lambda: t.panel("Display"))
+    exe = Path(f"/proc/{p.pid}/exe")
+    shutil.copy2(desk.BIN / "tickbox", new)
+    new.replace(own)
+    p.send_signal(signal.SIGURG)
+    waits = Path(t.env()["XDG_RUNTIME_DIR"]) / "olo-upgrade-waits" / str(p.pid)
+    t.wait("it to say that it waits", waits.exists)
+    assert t.panel("Display") and os.readlink(exe) == f"{own} (deleted)", "it didn't wait for the panel"
+    t.key(ESC)
+    t.wait("the new program", lambda: os.readlink(exe) == str(own))
+    t.sees("Order the tiles")
+
+
+@test
+def tickbox_comes_back_when_the_display_server_does():
+    """An upgrade of Olo starts its display server again, and the windows are
+    gone until their programs reconnect. Tickbox waited for a form that
+    nobody could close any more."""
+    t = yield T("back", "--session")
+    p = t.app()
+    t.do("show:#Kitchen")
+    t.do("new-project")
+    titles = lambda: sorted(w["title"] for w in t.d.windows())
+    t.wait("the form", lambda: len(titles()) == 2)
+    t.ts("reload")
+    t.wait("the window alone", lambda: titles() == ["Tickbox"])
+    t.sees("Pick the handles")
+    assert p.poll() is None, "another program"
+
+
+@test
 def offline_work_reaches_todoist_later():
     t = yield T("offline")
     t.cli("--sync")
