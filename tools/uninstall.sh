@@ -18,6 +18,10 @@ rm -f "$PREFIX/bin/tickbox" \
 # (A Tickbox somewhere else keeps its login item.)
 ITEM="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$ID.Service.desktop"
 if grep -qF "\"$PREFIX/bin/tickbox\"" "$ITEM" 2> /dev/null; then rm -f "$ITEM"; fi
+# (What it knew about newer versions.)
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/tickbox"
+rm -f "$STATE/updates.json" "$STATE/updates.lock" "$STATE/install.lock"
+rmdir "$STATE" 2> /dev/null || true
 echo "Tickbox is removed from $PREFIX."
 if [ -d "${XDG_DATA_HOME:-$HOME/.local/share}/tickbox" ]; then
     echo "Its copy of your tasks is still in ${XDG_DATA_HOME:-$HOME/.local/share}/tickbox. Delete that folder if you no longer need it."

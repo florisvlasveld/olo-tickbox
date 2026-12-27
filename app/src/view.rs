@@ -5,7 +5,7 @@
 use olo_kit::{
     Bounds, ClickEvent, Cx, Element, InteractiveElement as _, IntoElement as _, KeyDownEvent, MenuBar, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, SharedString,
     Styled as _, View as _, WindowCx, canvas, div, metrics as m, point, px, style, theme,
-    widgets::{ArrowButton, Button, Control, ControlState, EmptyState, Panes, StringView, button_width, control, side_divider_within},
+    widgets::{ArrowButton, Button, Control, ControlState, EmptyState, Panes, StringView, button_width, button_width_of, control, side_divider_within},
 };
 use tickbox_core::{places::Place, when::plus};
 
@@ -74,16 +74,17 @@ pub fn tool_for(id: impl Into<SharedString>, name: impl Into<SharedString>, k: M
 
 pub use tool_for as tool;
 
-/// What the foot says, what its button says and does, and whether it is red.
-type Foot = (String, Option<(SharedString, &'static str)>, bool);
+/// What the foot says, what its buttons say and do, and whether it is red.
+type Foot = (String, crate::update::Buttons, bool);
 
 /// What the foot of the window says, what it offers, and whether it is
-/// about something refused.
-pub fn state_line(v: &Main) -> Option<Foot> {
+/// about something refused. `room`: how wide the foot is, unless it has no
+/// place for buttons.
+pub fn state_line(v: &Main, room: Option<f32>) -> Option<Foot> {
     v.account.as_ref()?;
     let waiting = v.book.unsent();
     let refused = v.book.undecided().count();
-    let quiet = |s: String| Some((s, None, false));
+    let quiet = |s: String| Some((s, Vec::new(), false));
     if let Some(said) = &v.doing.said {
         return quiet(said.clone());
     }
@@ -93,20 +94,20 @@ pub fn state_line(v: &Main) -> Option<Foot> {
         } else {
             w("Todoist no longer accepts the token.").into()
         };
-        return Some((said, Some((w("Sign In…"), "sign-in")), false));
+        return Some((said, vec![(w("Sign In…"), "sign-in")], false));
     }
     if let Sync::Disk(why) = &v.sync {
-        return Some((say!("The copy on this computer can't be used: {}", why), Some((w("Try Now"), "sync")), false));
+        return Some((say!("The copy on this computer can't be used: {}", why), vec![(w("Try Now"), "sync")], false));
     }
     if refused > 0 && v.place != Place::Unsent {
-        return Some((count(refused, "Todoist refused 1 change.", "Todoist refused {n} changes."), Some((w("Show"), "place:unsent")), true));
+        return Some((count(refused, "Todoist refused 1 change.", "Todoist refused {n} changes."), vec![(w("Show"), "place:unsent")], true));
     }
     match &v.sync {
         Sync::Wait(until) => return quiet(say!("Todoist asked to wait until {}.", words::moment_of(*until, &v.now))),
-        Sync::Locked => return Some((w("The login keyring is locked, so the app can't sign in.").into(), Some((w("Try Now"), "sync")), false)),
+        Sync::Locked => return Some((w("The login keyring is locked, so the app can't sign in.").into(), vec![(w("Try Now"), "sync")], false)),
         Sync::Failing(at) => {
             let left = at.saturating_duration_since(std::time::Instant::now()).as_secs().div_ceil(60).max(1) as usize;
-            return Some((count(left, "Can't reach Todoist. Trying again in 1 minute.", "Can't reach Todoist. Trying again in {n} minutes."), Some((w("Try Now"), "sync")), false));
+            return Some((count(left, "Can't reach Todoist. Trying again in 1 minute.", "Can't reach Todoist. Trying again in {n} minutes."), vec![(w("Try Now"), "sync")], false));
         }
         Sync::Offline if waiting > 0 => return quiet(count(waiting, "Offline. 1 change goes to Todoist when you're back.", "Offline. {n} changes go to Todoist when you're back.")),
         Sync::Offline => {
@@ -117,23 +118,33 @@ pub fn state_line(v: &Main) -> Option<Foot> {
         }
         _ => {}
     }
-    if v.read_only() {
-        return quiet(w("Read-only. Changes are off.").into());
-    }
-    if let Some(p) = v.project().and_then(|p| v.shown().projects.get(&p)) {
+    let read_only = v.read_only();
+    if let Some(p) = v.project().and_then(|p| v.shown().projects.get(&p)).filter(|_| !read_only) {
         if p.archived {
-            return Some((w("This project is archived. Its tasks can't be changed.").into(), Some((w("Unarchive"), "project-unarchive")), false));
+            return Some((w("This project is archived. Its tasks can't be changed.").into(), vec![(w("Unarchive"), "project-unarchive")], false));
         }
         if p.frozen {
             return quiet(say!("Your plan allows {} projects, so this one is locked.", v.shown().limits.projects));
         }
     }
+    if v.service == Some(false) && v.settings.background {
+        return Some((w("Reminders aren't running.").into(), vec![(w("Start"), "start-service")], false));
+    }
+    // (A new version comes before what can stay for good, or it would never
+    // be told of. It waits for a window with room for what can be done
+    // about it.)
+    if let Some((said, buttons, waits)) = crate::update::line() {
+        let need = || buttons.iter().map(|(word, _)| button_width_of(word.clone(), true) + m::SPACING).sum::<f32>() + style::text_width_app(&said, style::PLAIN_SIZE, &marks::plain()) + 2.0 * m::WINDOW_INSET;
+        if !waits || room.is_some_and(|r| need().ceil() <= r) {
+            return Some((said, buttons, false));
+        }
+    }
+    if read_only {
+        return quiet(w("Read-only. Changes are off.").into());
+    }
     if let Some(p) = tickbox_core::account::only_project() {
         let name = v.shown().projects.get(p).map(|p| p.name.clone()).unwrap_or_default();
         return quiet(say!("Changes are sent only in the project “{}”.", name));
-    }
-    if v.service == Some(false) && v.settings.background {
-        return Some((w("Reminders aren't running.").into(), Some((w("Start"), "start-service")), false));
     }
     None
 }
@@ -148,8 +159,8 @@ pub fn body(v: &mut Main, cx: &mut Cx<Main>) -> Element {
         v.hover = None;
     }
     v.go_on(cx);
-    let foot = state_line(v);
     let low = high + olo_kit::menu::BAR_HEIGHT < LOW;
+    let foot = state_line(v, (!low).then_some(wide));
     let main = if !v.loaded {
         div().size_full().into_element()
     } else if v.account.is_none() {
@@ -244,9 +255,9 @@ fn let_go(v: &mut Main, _: &MouseUpEvent, cx: &mut Cx<Main>) {
     crate::table::let_go(v, cx);
 }
 
-fn foot_line(f: &(String, Option<(SharedString, &'static str)>, bool), cx: &mut Cx<Main>) -> Element {
+fn foot_line(f: &Foot, cx: &mut Cx<Main>) -> Element {
     let p = theme::palette();
-    let (said, does_it, red) = f.clone();
+    let (said, buttons, red) = f.clone();
     let line = canvas(|g, b| {
         let p = theme::palette();
         style::fill_rect(g, style::snap(g, b), style::c(p.panel_background));
@@ -258,8 +269,8 @@ fn foot_line(f: &(String, Option<(SharedString, &'static str)>, bool), cx: &mut 
     let ink = if red { style::c(p.hue_text(olo_theme::Hue::Red)) } else { style::secondary_text(&p) };
     let mut row = div().relative().w_full().h(px(FOOT)).flex_shrink_0().px(px(m::WINDOW_INSET)).flex().flex_row().items_center().gap(px(m::SPACING)).child(line);
     row = row.child(div().flex_1().min_w_0().child(StringView::new(said).color(ink).cut(true)));
-    if let Some((word, command)) = does_it {
-        row = row.child(Button::new(word).id("state").small().on_click(does(cx, command)));
+    for (word, command) in buttons {
+        row = row.child(Button::new(word).id(command).small().on_click(does(cx, command)));
     }
     row.into_element()
 }

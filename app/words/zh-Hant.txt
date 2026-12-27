@@ -1886,3 +1886,69 @@ Role
 
 Role of {}
 {} 的角色
+
+Check for Updates…
+檢查更新…
+
+Check for Updates Automatically
+自動檢查更新
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+向 GitHub 查詢有哪些版本。不會傳送任何關於您或您的任務的資訊。
+
+Asking GitHub…
+正在詢問 GitHub…
+
+What's New
+新功能
+
+Tickbox {} is available.
+Tickbox {} 現已推出。
+
+Getting Tickbox {}… {}%
+正在下載 Tickbox {}… {}%
+
+Installing Tickbox {}…
+正在安裝 Tickbox {}…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {} 已安裝。關閉表單後就會啟動。
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {} 已安裝。請結束 Tickbox 並重新啟動。
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+無法安裝 Tickbox {}：{}。未做任何變更。
+
+You have the newest Tickbox for your Olo ({}).
+您的 Tickbox 是適用於您的 Olo 的最新版本（{}）。
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+還沒有適用於 Olo {} 的 Tickbox。您現有的版本是為 Olo {} 製作的。
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {} 適用於 Olo {}。您的 Olo 是從原始碼建置的。
+
+Tickbox couldn't look for a new version: {}.
+Tickbox 無法尋找新版本：{}。
+
+Tickbox {} is available for Olo {}.
+Tickbox {} 可用於 Olo {}。
+
+GitHub couldn't be reached
+無法連線至 GitHub
+
+the download was damaged
+下載的檔案已損毀
+
+the archive doesn't hold what it should
+壓縮檔中缺少應有的內容
+
+the new version didn't start on this computer
+新版本無法在這部電腦上啟動
+
+the disk is full
+磁碟已滿
+
+it couldn't write to {}
+無法寫入 {}

@@ -45,6 +45,9 @@ class T:
         r = subprocess.run([HERE / "tools/desk", "start", self.name, size, "--light", "--scale", "2", *start], env={**os.environ, **({"TICKBOX_NOW": now} if now else {})}, capture_output=True, text=True, timeout=90)
         assert r.returncode == 0, r.stdout + r.stderr
         self.procs = []
+        # Other servers than the stand-in Todoist.
+        self.others = []
+        self.more = {}
         # (No held keys: on a busy computer a key is let go late, and "the"
         # was typed as "tthe".)
         kept = json.loads(self.ts("ipc", '{"type":"get_settings"}'))["settings"]
@@ -59,7 +62,7 @@ class T:
             e["TICKBOX_NOW"] = self.now
         if self.motion:
             e["TICKBOX_MOTION"] = str(self.motion)
-        return e
+        return e | self.more
 
     def start(self, *args, now=None, exe=None, cut_off=False):
         """`cut_off`: in a network of its own, which leads nowhere."""
@@ -349,7 +352,7 @@ class T:
         subprocess.run([desk.BIN / "olo-notifications", "--bus", bus, "--invoke", str(id), key], env=self.env(), capture_output=True, timeout=20, check=True)
 
     def end(self):
-        for p in self.procs:
+        for p in self.procs + self.others:
             with contextlib.suppress(ProcessLookupError):
                 p.kill()
             p.wait(10)
@@ -1151,8 +1154,8 @@ def an_old_app_leaves_a_newer_copy_alone():
 
 @test
 def an_upgrade_in_place_keeps_what_was_typed():
-    """The program's file is replaced and Olo says so with SIGURG, as
-    olo-session does. The process becomes the new program."""
+    """The program's file is replaced, by install.sh or by Tickbox itself.
+    The process becomes the new program."""
     t = yield T("upgrade")
     own, new = t.d.dir / "tickbox", t.d.dir / "tickbox.new"
     shutil.copy2(desk.BIN / "tickbox", own)
@@ -1181,9 +1184,8 @@ def an_upgrade_in_place_keeps_what_was_typed():
     exe = Path(f"/proc/{p.pid}/exe")
     shutil.copy2(desk.BIN / "tickbox", new)
     new.replace(own)
-    t.wait("the old file gone", lambda: os.readlink(exe) == f"{own} (deleted)")
-    p.send_signal(signal.SIGURG)
-    t.wait("the new program", lambda: os.readlink(exe) == str(own))
+    # (Olo says so with a signal to its own programs. Tickbox sees it.)
+    t.wait("the new program", lambda: exe.stat().st_ino == own.stat().st_ino)
     t.sees("Half a task tomorrow", "Half a description", title="Quick Add")
     t.sees("Half a comment", title="Tickbox")
     t.sees("Ask two suppliers", title="Choose the worktop")
@@ -3050,6 +3052,371 @@ def nothing_is_drawn_once_all_is_still():
         assert (now := look()) == stood, (layout, [n for n in stood if n not in now], [n for n in now if n not in stood])
         t.do("undo")
         t.misses("Fit the lamp")
+
+
+class Updates:
+    """A Tickbox that was installed in a folder of its own, on an Olo whose
+    release it can see, and the releases that GitHub has. A new version is a
+    script that starts the same program under another number."""
+
+    def __init__(self, t, own="2026.12.25-4", olo="v2026.12.25"):
+        self.t, self.prefix, self.made = t, t.d.dir / "installed", t.d.dir / "made"
+        self.program, self.github = self.prefix / "bin/tickbox", t.d.dir / "github"
+        self.unpacked("own", (desk.BIN / "tickbox").read_bytes())
+        self.install_sh(self.made / "own/tickbox", self.prefix)
+        # (A copy, away from the build: Olo's session is looked for beside the
+        # program first, and the one there was built from source.)
+        self.next = self.made / "next/tickbox"
+        self.next.parent.mkdir()
+        shutil.copy2(desk.BIN / "tickbox", self.next)
+        self.olo(olo)
+        self.server = subprocess.Popen([desk.BIN / "examples/github", self.github], stdout=subprocess.PIPE, text=True)
+        t.others.append(self.server)
+        # (Olo's words and icons are looked for beside the program.)
+        t.more |= {"TICKBOX_UPDATES_FROM": self.server.stdout.readline().strip(), "TICKBOX_AS": own, "OLO_DATA": str(desk.TREE / "data"), "PATH": f"{t.d.dir / 'olo/bin'}:{os.environ['PATH']}"}
+
+    def olo(self, tag):
+        """What Olo's own upgrade leaves behind. None: built from source."""
+        at = self.t.d.dir / "olo"
+        (at / "bin").mkdir(parents=True, exist_ok=True)
+        (at / "share/olo").mkdir(parents=True, exist_ok=True)
+        (at / "bin/olo-session").touch()
+        said = {"tag": tag, "version": tag[1:] + "-1e237b51", "repo": "benmyles/olo"} if tag else {"folder": "/src/olo/target/release"}
+        (at / "share/olo/release.json").write_text(json.dumps(said | {"recorded": True}))
+
+    def unpacked(self, name, program, built="v2026.12.25"):
+        """An unpacked archive, as tools/package lays it out."""
+        s = self.made / name / "tickbox"
+        for d in ("bin", "share/applications", "share/icons/hicolor/scalable/apps"):
+            (s / d).mkdir(parents=True)
+        (s / "bin/tickbox").write_bytes(program)
+        (s / "bin/tickbox").chmod(0o755)
+        for f in (HERE / "data").iterdir():
+            (s / ("share/applications" if f.suffix == ".desktop" else "share/icons/hicolor/scalable/apps") / f.name).write_bytes(f.read_bytes())
+        shutil.copy2(HERE / "tools/install.sh", s)
+        (s / "BUILT-FOR").write_text(f"Olo {built} d361e8ec9\n")
+        return s
+
+    def install_sh(self, unpacked, prefix):
+        subprocess.run([unpacked / "install.sh", prefix], check=True, capture_output=True, timeout=30)
+
+    def release(self, version, says=None, slow=False, built=None, archive=None):
+        """GitHub has this one from now on. `says`: what the program in it
+        calls itself. `slow`: only its first half comes, until `go_on`.
+        `built`: the Olo in BUILT-FOR. `archive`: what comes in its place."""
+        name = f"new-{version}-{len(list(self.made.iterdir()))}"
+        s = self.unpacked(name, f"#!/bin/sh\nTICKBOX_AS={says or version} exec {self.next} \"$@\"\n".encode(), built or "v" + version.split("-")[0])
+        # (Put in its place whole: Tickbox may be asking.)
+        new, file = self.made / name / "out", f"tickbox-{version}-{os.uname().machine}.tar.zst"
+        new.mkdir()
+        subprocess.run(["tar", "-C", s.parent, "--zstd", "-cf", new / file, "tickbox"], check=True, timeout=30)
+        (new / f"{file}.sha256").write_text(f"{hashlib.sha256((new / file).read_bytes()).hexdigest()}  {file}\n")
+        if archive:
+            (new / file).write_bytes(archive)
+        if slow:
+            (self.github / "holds").touch()
+        shutil.rmtree(self.github / f"v{version}", ignore_errors=True)
+        new.rename(self.github / f"v{version}")
+        return s
+
+    def go_on(self):
+        (self.github / "holds").unlink()
+
+    def fails(self, status):
+        """GitHub answers with this fault, or None: as it should."""
+        if status:
+            (self.github / "fails").write_text(str(status))
+        else:
+            (self.github / "fails").unlink()
+
+    def app(self):
+        return self.t.app(self.program)
+
+    def start(self):
+        """In a window that is too narrow for the sidebar."""
+        self.t.start(exe=self.program)
+        self.t.drawn(self.t.wait("the window", self.t.d.window))
+
+    def requests(self):
+        try:
+            return [json.loads(l) for l in (self.github / "asked").read_text().splitlines()]
+        except FileNotFoundError:
+            return []
+
+    def asked(self):
+        return sum(a["path"].startswith("/repos/florisvlasveld/olo-tickbox/releases") for a in self.requests())
+
+    def is_new(self, p):
+        """The program that ran as `p` goes on as the new one."""
+        self.t.wait("the new program", lambda: os.readlink(f"/proc/{p.pid}/exe") == str(self.next), 30)
+
+    def untouched(self, before):
+        """The old program is in its place, and nothing else was left."""
+        assert (self.program.stat().st_ino, self.program.stat().st_mtime_ns) == before
+        self.t.wait("an end to the download's folder", lambda: [f.name for f in self.program.parent.iterdir()] == ["tickbox"])
+
+    def files(self, prefix):
+        return {str(f.relative_to(prefix)): (f.stat().st_mode & 0o777, f.read_bytes().replace(str(prefix).encode(), b"PREFIX")) for f in sorted(prefix.rglob("*")) if f.is_file()}
+
+
+ASKED = "Check for Updates"
+
+
+def button(t, name, title="Tickbox"):
+    return next((n for n in t.nodes(title) if n["role"] == "Button" and n.get("name") == name), None)
+
+
+def asks(t, *says):
+    """Check for Updates… and what its alert answers."""
+    t.do("check-updates", title="Tickbox")
+    t.sees(*says, title=ASKED)
+
+
+@test
+def a_new_version_is_told_of_and_installed():
+    """The whole of it: the line at the foot, Install, the files in their
+    places as install.sh puts them, and every Tickbox going on as the new
+    one where it was."""
+    t = yield T("update")
+    u = Updates(t)
+    # (As text, -9 comes after -10.)
+    u.release("2026.12.25-9")
+    new = u.release("2026.12.25-10")
+    p = u.app()
+    t.do("show:#Kitchen")
+    t.sees("Order the tiles", "Tickbox 2026.12.25-10 is available.")
+    service = t.wait("the reminder service", lambda: next((q for q in t.running() if int(q.name) != p.pid), None))
+    assert button(t, "What's New") and button(t, "Later")
+    t.press("Button", "Install")
+    u.is_new(p)
+    t.sees("Order the tiles")
+    t.misses("2026.12.25-10")
+    t.wait("the new service", lambda: os.readlink(service / "exe") == str(u.next))
+    by_hand = t.d.dir / "by-hand"
+    u.install_sh(new, by_hand)
+    assert u.files(by_hand) == u.files(u.prefix)
+    # It asked once, said nothing about who asks, and is content now.
+    said = u.requests()
+    assert u.asked() == 1, said
+    assert not any(a["token"] for a in said) and said[0]["agent"] == "Tickbox", said
+    asks(t, "You have the newest Tickbox for your Olo (2026.12.25-10).")
+    t.press("Button", "OK", title=ASKED)
+
+
+@test
+def an_update_from_a_command_reaches_a_window_when_its_form_is_closed():
+    """`tickbox --update` is what is left when a new Olo keeps the window
+    from opening. A window that is open goes on as the new one, and not
+    while that would lose what is typed."""
+    t = yield T("byword")
+    u = Updates(t)
+    u.release("2026.12.25-5")
+    p = u.app()
+    t.do("new-label")
+    t.wait("the form", lambda: t.d.window("New Label"))
+    t.type("Half a name")
+    before = u.program.stat().st_ino
+    run = lambda *a: json.loads(subprocess.run([u.program, *a], env=t.env(), capture_output=True, text=True, timeout=60, check=True).stdout)
+    said = run("--check-update")
+    assert (said["version"], said["olo"], said["offered"]["version"]) == ("2026.12.25-4", "2026.12.25", "2026.12.25-5"), said
+    assert u.program.stat().st_ino == before
+    assert run("--update")["installed"] is True
+    waits = Path(t.env()["XDG_RUNTIME_DIR"]) / "olo-upgrade-waits" / str(p.pid)
+    t.wait("it to say that it waits", waits.exists)
+    t.sees("Half a name", title="New Label")
+    t.do("close", title="New Label")
+    u.is_new(p)
+    t.sees("Today")
+    assert run("--check-update")["offered"] is None
+
+
+@test
+def an_update_says_that_a_form_holds_it_up():
+    t = yield T("holdsup")
+    u = Updates(t)
+    u.release("2026.12.25-5")
+    p = u.app()
+    t.sees("Tickbox 2026.12.25-5 is available.")
+    t.do("new-label")
+    t.wait("the form", lambda: t.d.window("New Label"))
+    t.type("Half a name")
+    t.do("install-update", title="Tickbox")
+    t.sees("Tickbox 2026.12.25-5 is installed. It starts when you close the form.", title="Tickbox")
+    t.sees("Half a name", title="New Label")
+    t.do("close", title="New Label")
+    u.is_new(p)
+
+
+@test
+def a_new_version_that_isnt_right_changes_nothing():
+    """An archive that isn't what the checksum is of, one for another Olo,
+    and a program that isn't what its name says. The next try can succeed."""
+    t = yield T("wrong")
+    u = Updates(t)
+    before = (u.program.stat().st_ino, u.program.stat().st_mtime_ns)
+    u.release("2026.12.25-5", archive=b"something else")
+    p = u.app()
+    t.sees("Tickbox 2026.12.25-5 is available.")
+    fails = lambda why: t.sees(f"Tickbox 2026.12.25-5 couldn't be installed: {why}. Nothing was changed.")
+    t.press("Button", "Install")
+    fails("the download was damaged")
+    u.untouched(before)
+    for wrong, why in [({"built": "v2026.12.30"}, "the archive doesn't hold what it should"), ({"says": "2026.12.25-3"}, "the new version didn't start on this computer")]:
+        u.release("2026.12.25-5", **wrong)
+        t.press("Button", "Try Again")
+        fails(why)
+        u.untouched(before)
+    u.release("2026.12.25-5")
+    t.press("Button", "Try Again")
+    u.is_new(p)
+
+
+@test
+def a_download_can_be_stopped():
+    t = yield T("halt")
+    u = Updates(t)
+    before = (u.program.stat().st_ino, u.program.stat().st_mtime_ns)
+    u.release("2026.12.25-5", slow=True)
+    p = u.app()
+    t.sees("Tickbox 2026.12.25-5 is available.")
+    t.press("Button", "Install")
+    t.wait("half of it", lambda: re.search(r"Getting Tickbox 2026.12.25-5… (4\d|50)%", t.text()))
+    # (Asking doesn't end it.)
+    t.do("check-updates")
+    t.press("Button", "Stop")
+    t.sees("Tickbox 2026.12.25-5 is available.")
+    u.go_on()
+    u.untouched(before)
+    assert os.readlink(f"/proc/{p.pid}/exe") == str(u.program)
+    t.press("Button", "Install")
+    u.is_new(p)
+
+
+@test
+def later_and_the_switch_are_kept_to():
+    """Later is until the next day, and with the switch off GitHub isn't
+    asked unless the person asks."""
+    # (Each day a little later: Later lasts for 24 hours.)
+    day = lambda n, at=0: clock(datetime(2026, 12, 25 + n, 14 + n, 30 - at))
+    t = yield T("later", now=day(0, 10))
+    # (No service, which would ask as well.)
+    settings = Path(t.env()["XDG_CONFIG_HOME"]) / "tickbox/settings.json"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps({"background": False}))
+    u = Updates(t)
+    u.release("2026.12.25-5")
+    def again(n):
+        """Tickbox is started on that day, ten minutes later on the first."""
+        t.do("quit", title="Tickbox")
+        t.wait("its end", lambda: not t.running())
+        t.now = day(n)
+        u.app()
+        t.do("show:#Kitchen")
+        t.sees("Order the tiles")
+    u.app()
+    t.sees("Tickbox 2026.12.25-5 is available.")
+    t.press("Button", "Later")
+    # (At once: what is chosen last is kept too.)
+    again(0)
+    # By hand it can always be asked, and the answer has the same buttons.
+    asks(t, "Tickbox 2026.12.25-5 is available.")
+    assert button(t, "Install", ASKED) and button(t, "What's New", ASKED)
+    t.press("Button", "Later", title=ASKED)
+    t.wait("the alert's end", lambda: not t.d.window(ASKED))
+    assert "is available" not in t.text("Tickbox") and u.asked() == 2
+    again(1)
+    t.sees("Tickbox 2026.12.25-5 is available.")
+    t.wait("it to ask", lambda: u.asked() == 3)
+    t.do("updates")
+    t.misses("is available")
+    u.release("2026.12.25-6")
+    again(3)
+    assert "is available" not in t.text("Tickbox") and u.asked() == 3
+    asks(t, "Tickbox 2026.12.25-6 is available.")
+    assert u.asked() == 4
+    t.press("Button", "Later", title=ASKED)
+    t.do("account", title="Tickbox")
+    t.press("CheckBox", "Check for Updates Automatically", title="Account")
+    t.do("close", title="Account")
+    again(4)
+    t.sees("Tickbox 2026.12.25-6 is available.")
+
+
+@test
+def a_tickbox_for_another_olo_is_told_so():
+    """Olo was updated: the Tickbox for it is offered whatever its number.
+    That there is none yet, and a fault of GitHub's, are said only where the
+    person asked."""
+    t = yield T("otherolo", now=NOW)
+    u = Updates(t, olo="v2026.12.30")
+    u.fails(503)
+    u.app()
+    t.wait("it to ask", lambda: u.asked() == 1)
+    asks(t, "Tickbox couldn't look for a new version: GitHub couldn't be reached.")
+    t.press("Button", "OK", title=ASKED)
+    assert "GitHub" not in t.text("Tickbox")
+    u.fails(None)
+    u.release("2026.12.25-5")
+    asks(t, "There is no Tickbox for Olo 2026.12.30 yet. The one you have was made for Olo 2026.12.25.")
+    t.press("Button", "OK", title=ASKED)
+    assert "2026.12" not in t.text("Tickbox")
+    u.release("2026.12.30-1")
+    asks(t, "Tickbox 2026.12.30-1 is available.")
+    t.press("Button", "Later", title=ASKED)
+    # An Olo from source doesn't say what it is: that one is only named.
+    u.olo(None)
+    asks(t, "Tickbox 2026.12.25-5 is available.")
+    t.press("Button", "Later", title=ASKED)
+    t.do("quit", title="Tickbox")
+    t.wait("its end", lambda: all((q / "cmdline").read_bytes().find(b"--service") > 0 for q in t.running()))
+    t.more["TICKBOX_AS"] = "2026.12.25-5"
+    # And one that wasn't put in its place by install.sh can't replace itself.
+    t.app()
+    t.sees("Tickbox 2026.12.30-1 is available for Olo 2026.12.30.")
+    assert button(t, "What's New") and not button(t, "Install")
+    asks(t, "Tickbox 2026.12.30-1 is for Olo 2026.12.30. Your Olo was built from source.")
+    assert button(t, "What's New", ASKED)
+    t.press("Button", "OK", title=ASKED)
+    t.misses("is available for", title="Tickbox")
+    u.release("2026.12.30-2")
+    asks(t, "Tickbox 2026.12.30-2 is for Olo 2026.12.30.")
+    t.shut(t.d.window(ASKED)["id"])
+    u.release("2026.12.25-6")
+    asks(t, "Tickbox 2026.12.25-6 is available.")
+    assert button(t, "What's New", ASKED) and not button(t, "Install", ASKED)
+
+
+@test
+def the_line_about_a_new_version_waits_for_room():
+    """Its buttons don't fit in a narrow window. What the person began
+    there is told all the same."""
+    t = yield T("narrowline", size="880x1400")
+    u = Updates(t)
+    u.release("2026.12.25-5", slow=True)
+    u.start()
+    # (The answer has come when the alert knows it.)
+    asks(t, "Tickbox 2026.12.25-5 is available.")
+    assert "is available" not in t.text("Tickbox")
+    t.press("Button", "Install", title=ASKED)
+    t.sees("Getting Tickbox 2026.12.25-5…", title="Tickbox")
+    t.press("Button", "Stop", title="Tickbox")
+    t.misses("2026.12.25-5", title="Tickbox")
+
+
+@test
+def a_tickbox_from_source_never_asks():
+    t = yield T("source")
+    u = Updates(t)
+    u.release("2026.12.25-5")
+    t.more["TICKBOX_AS"] = "2026.12.25-dev"
+    u.app()
+    t.do("sync")
+    t.do("account")
+    t.sees("Animations", title="Account")
+    assert "Updates" not in t.text("Account")
+    t.do("close", title="Account")
+    t.do("check-updates", title="Tickbox")
+    assert u.asked() == 0 and "is available" not in t.text("Tickbox") and not t.d.window(ASKED)
 
 
 def run(name):

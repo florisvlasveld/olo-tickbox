@@ -43,6 +43,7 @@ pub enum Msg {
     ReadOnly(bool),
     Background(bool),
     Animations(bool),
+    Updates(bool),
     Notify(usize),
     Page(usize),
     Week(usize),
@@ -160,7 +161,7 @@ impl View for Account {
         let u = self.book.shown.user.clone();
         match message {
             Msg::Told(Told::Book(b)) => self.book = b,
-            Msg::Told(Told::Face | Told::Settings) => {}
+            Msg::Told(Told::Face | Told::Settings | Told::News) => {}
             Msg::Told(Told::Sync(s, r)) => (self.sync, self.running) = (s, r),
             Msg::Told(Told::Account(a)) => {
                 if a.is_none() {
@@ -176,6 +177,10 @@ impl View for Account {
             Msg::Animations(on) => {
                 self.settings.animations = on;
                 self.to.send(Say::Command(format!("animations:{}", if on { "on" } else { "off" })));
+            }
+            Msg::Updates(on) => {
+                self.settings.updates = on;
+                self.to.send(Say::Command(format!("updates:{}", if on { "on" } else { "off" })));
             }
             Msg::Notify(i) => {
                 if let Some((word, _, on)) = self.settings.told().get(i) {
@@ -247,7 +252,7 @@ impl View for Account {
         } else {
             Button::new(w("Sync Now")).id("sync").small().on_click(|_: &ClickEvent, _| hub().sync_now())
         });
-        let here = div()
+        let mut here = div()
             .flex()
             .flex_col()
             .gap(px(m::TIGHT))
@@ -263,6 +268,11 @@ impl View for Account {
                     .on_change(cx.msg_with(|i: &usize| Msg::Notify(*i))),
             )
             .child(CheckBox::new(w("Animations"), self.settings.animations).on_toggle(cx.msg_with(|on: &bool| Msg::Animations(*on))));
+        if crate::update::updates().is_some() {
+            here = here
+                .child(CheckBox::new(w("Check for Updates Automatically"), self.settings.updates).wrap().on_toggle(cx.msg_with(|on: &bool| Msg::Updates(*on))))
+                .child(div().pl(px(22.0)).child(panel::note(w("Asks GitHub which versions there are. Nothing about you or your tasks is sent."), false)));
+        }
         let pages = self.pages();
         let page = pages.iter().position(|p| p.0 == u.start_page).unwrap_or(1);
         let day = |d: i8| (d.clamp(1, 7) - 1) as usize;

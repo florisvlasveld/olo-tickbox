@@ -67,7 +67,7 @@ pub fn running() -> bool {
     matches!(f.try_lock_shared(), Err(TryLockError::WouldBlock))
 }
 
-fn program() -> Option<PathBuf> {
+pub fn program() -> Option<PathBuf> {
     // (An update replaced the file: the new one has its old name.)
     let exe = std::env::current_exe().ok()?;
     Some(PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)")))
@@ -194,6 +194,7 @@ pub fn run() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         olo_kit::words::choose();
+        hub().look_for_news(settings.updates);
         let book = hub().book();
         let world = &book.shown;
         for (id, key, shown) in std::mem::take(&mut *asked.lock().unwrap()) {
@@ -306,7 +307,7 @@ impl Drop for Ear {
 }
 
 /// An update put another file in this one's place, or it was removed.
-fn replaced() -> bool {
+pub fn replaced() -> bool {
     std::fs::read_link("/proc/self/exe").is_ok_and(|p| p.to_string_lossy().ends_with(" (deleted)"))
 }
 

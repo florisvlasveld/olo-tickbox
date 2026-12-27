@@ -17,6 +17,7 @@ use std::{
 };
 
 use jiff::Zoned;
+use olo_app_update::Offer;
 use olo_sync::{Condvar, Mutex};
 use tickbox_core::{
     Book, Store,
@@ -72,6 +73,19 @@ pub enum Told {
     Face,
     /// A window saved the settings.
     Settings,
+    /// Something is known about new versions, or was said to one.
+    News,
+}
+
+/// What is known about a newer Tickbox.
+#[derive(Clone, Default)]
+pub struct News {
+    /// What there is to tell, unless it was put off.
+    pub offer: Option<Offer>,
+    /// The person wants to hear of it without asking.
+    pub unasked: bool,
+    /// This program can take its place.
+    pub replaces: bool,
 }
 
 /// Why an edit wasn't made.
@@ -110,6 +124,9 @@ pub struct Hub {
     /// No round runs by itself: a one-job command, or the service, which
     /// has timers of its own.
     quiet: AtomicBool,
+    news: Mutex<News>,
+    /// A look for new versions is under way.
+    looking: AtomicBool,
 }
 
 /// What the store's thread has.
@@ -168,6 +185,8 @@ pub fn hub() -> &'static Hub {
             stop: AtomicBool::new(false),
             next_ear: AtomicU64::new(1),
             quiet: AtomicBool::new(false),
+            news: Mutex::default(),
+            looking: AtomicBool::new(false),
         }
     })
 }
@@ -198,6 +217,35 @@ impl Hub {
         let folder = account::data();
         let _ = std::fs::create_dir_all(&folder);
         std::mem::forget(olo_kit::watch::watch([account::watched()], move |_| hub().open()));
+        std::mem::forget(olo_kit::watch::watch([crate::update::folder().join("updates.json")], move |_| hub().read_news()));
+    }
+
+    pub fn news(&self) -> News {
+        self.news.lock().unwrap().clone()
+    }
+
+    /// Reads what is kept about new versions, and says so to the windows.
+    /// Reads files: not for a window's own thread.
+    pub fn read_news(&self) {
+        let Some(u) = crate::update::updates() else { return };
+        let offer = u.offer();
+        let replaces = u.prefix().is_some();
+        *self.news.lock().unwrap() = News { offer, unasked: crate::win::Settings::shared().updates, replaces };
+        self.tell(Told::News);
+    }
+
+    /// Asks GitHub whether there is a newer Tickbox, when that is due and the
+    /// person wants it (`on`).
+    pub fn look_for_news(&'static self, on: bool) {
+        let Some(u) = crate::update::updates() else { return };
+        if self.looking.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        std::thread::spawn(move || {
+            u.wake(on);
+            self.read_news();
+            self.looking.store(false, Ordering::Relaxed);
+        });
     }
 
     /// Without a sync of its own.
@@ -427,7 +475,7 @@ impl Hub {
         self.tell(Told::Settings);
     }
 
-    fn tell(&self, told: Told) {
+    pub fn tell(&self, told: Told) {
         let ears: Vec<_> = self.shared.lock().unwrap().ears.iter().map(|e| e.1.clone()).collect();
         for f in ears {
             f(told.clone());

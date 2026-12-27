@@ -565,13 +565,48 @@ Template… and Export as CSV… are in the project's menu.
 - Notifications for: reminders, comments, assignments, completed tasks,
   invitations.
 - Animations ("What moves" in section 2).
-- The last sync and its result, with Sync Now.
+- Check for Updates Automatically: "Asks GitHub which versions there are.
+  Nothing about you or your tasks is sent." On unless it is turned off. The Tasks
+  menu has it too.
 - Sign Out….
 
 Todoist's own settings that change what the app does are here too: the home
 page, the first day of the week, what "next week" and "weekend" mean, the
 automatic reminder, and whether completing a parent resets its subtasks.
 Language, clock and look are Olo's.
+
+### Updates
+
+A newer Tickbox has no window of its own. The line at the foot of the main window
+tells of it and follows what happens:
+
+| When | The line | Buttons |
+| --- | --- | --- |
+| There is a newer one | "Tickbox 2026.12.25-5 is available." | Install, What's New, Later |
+| The same, and Tickbox can't replace itself where it is | The same | What's New, Later |
+| Olo was built from source, and there is one for a newer Olo | "Tickbox 2026.12.30-1 is available for Olo 2026.12.30.", once for each version | What's New, OK |
+| Check for Updates… was chosen | "Asking GitHub…" | Stop |
+| Downloading | "Getting Tickbox 2026.12.25-5… 40%" | Stop |
+| Installing | "Installing Tickbox 2026.12.25-5…" | None |
+| A form is open | "Tickbox 2026.12.25-5 is installed. It starts when you close the form." | None |
+| It failed | "Tickbox 2026.12.25-5 couldn't be installed: the download was damaged. Nothing was changed." | Try Again, Later |
+
+What's New opens the release's page in the browser. Later hides the line until
+the next day. A line that says what is available waits for a window that is wide
+enough for its buttons. The others always show, cut short where they have to be.
+
+Tasks ▸ Check for Updates… asks at once, also when the daily check is off, and
+answers in an alert:
+
+- "Tickbox 2026.12.25-5 is available." with Later, What's New and Install.
+- "You have the newest Tickbox for your Olo (2026.12.25-4)."
+- "There is no Tickbox for Olo 2026.12.30 yet. The one you have was made for Olo
+  2026.12.25."
+- "Tickbox 2026.12.30-1 is for Olo 2026.12.30. Your Olo was built from source."
+  with What's New.
+- "Tickbox couldn't look for a new version: GitHub couldn't be reached."
+
+There is no notification, and nothing is installed without a click.
 
 ### Sign-in
 
@@ -610,7 +645,7 @@ in the header.
 | Read-only | "Read-only. Changes are off." |
 | Too many requests | "Todoist asked to wait until 14:20." |
 | Service not running | "Reminders aren't running." with Start |
-| Disk full | An alert: "Couldn't save the change. The disk is full." The row keeps its old value |
+| A newer Tickbox for this Olo | "Tickbox 2026.12.25-5 is available." with Install, What's New and Later ("Updates" in section 4). It comes before Read-only, which can stay for good |
 
 Of the lines above, only the one about a refused change is red. The others are
 in the ordinary quiet ink.
@@ -660,7 +695,7 @@ ring only on phones, and the location field says so.
 Olo names the first menu after what the app holds, so it is Tasks. Items with
 no key show none.
 
-- **Tasks**: About, Keyboard Shortcuts…, Single Keys… (`?`), New Task ⌘N,
+- **Tasks**: About, Check for Updates…, Check for Updates Automatically, Keyboard Shortcuts…, Single Keys… (`?`), New Task ⌘N,
   Quick Add… (`Q`), New Project… ⇧⌘N, New Section…, New Label…, New Filter…,
   Import from CSV…, Sync Now ⌘R, Account…, Print… ⌘P, Close ⌘W,
   Quit ⌘Q

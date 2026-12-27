@@ -34,6 +34,8 @@ pub const HELP: &str = "Tickbox for Todoist
   tickbox --add \"TEXT\"        adds a task the way Quick Add reads it
   tickbox --done ID           completes a task
   tickbox --sync              talks with Todoist once and prints what happened
+  tickbox --check-update      asks GitHub for a newer Tickbox for this Olo
+  tickbox --update            installs it, and open windows go on as that
   tickbox --wait              with --add or --done: returns when Todoist has
                               answered
 

@@ -196,9 +196,10 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - An update in place: when the program's file is replaced, Olo's kit starts
   the new one in the same process and the window comes back as it was
   (`win::Kept`). It waits while a form is open. It starts when the process gets
-  SIGURG, which olo-session sends for Olo's own programs. After our `install.sh`
-  nothing sends it, so a window stays the old one until `kill -URG` or a
-  restart. The reminder service sees the new file by itself.
+  SIGURG, which olo-session sends for Olo's own programs only. So Tickbox
+  watches its own file and sends itself that signal (`update::follow`). The
+  reminder service sees the new file too. Up to 2026.12.25-4 a window didn't: there
+  it takes `kill -URG` or a restart.
 - The same new start follows when Olo starts its display server again, which an
   upgrade of Olo does. The windows are gone by then, so what holds an upgrade up
   (`upgrade_waits_while`) must let go once `olo_kit::compositor_lost()` says so.
@@ -301,6 +302,25 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   is a `ToggleButton`.
 - A test that measures a card or a row by its node measures what an agent is
   told, which can be less than what is drawn.
+
+## New versions
+
+- `olo-app-update` does the work, from its own repository. `APP_UPDATE` in
+  `tools/build` is the commit of it. `OLO_APP_UPDATE_SRC` names a clone on this
+  computer to take it from, and is needed only for a commit that
+  `work/olo-app-update` doesn't have yet.
+- `TICKBOX_AS=2026.12.25-4` gives a build a number, so that there can be a newer
+  one. It works only while `TICKBOX_SERVER` points to this computer. Without it a
+  build from source is `-dev` and never asks.
+- `TICKBOX_UPDATES_FROM` has the address of the stand-in for GitHub
+  (`target/debug/examples/github FOLDER`). In a test without it Tickbox has no
+  updates at all, so that a finished release can be tested without asking GitHub.
+- The Olo it finds is the one whose `olo-session` is first on PATH. The class
+  `Updates` in `tools/app-test` makes one that says any release, and the releases
+  that GitHub has.
+- `BUILT-FOR` in the archive is read by every Tickbox that updates itself, and
+  its `bin` and `share` are placed as they are. What `install.sh` does beyond that
+  an update doesn't do. A test compares the two.
 
 ## The command key
 

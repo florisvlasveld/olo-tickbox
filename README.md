@@ -43,8 +43,23 @@ Olo you run (Preferences ▸ About Olo shows its version).
 4. Paste your API token. Todoist shows it under Settings ▸ Integrations ▸
    Developer. It opens your whole account, so treat it as a password.
 
-When you upgrade Olo, install the Tickbox built for the new release. A Tickbox
+When you upgrade Olo, you need the Tickbox built for the new release. A Tickbox
 built for an older Olo may not work with a newer one.
+
+Once a day Tickbox asks GitHub whether there is a newer one for your Olo. If
+there is, a line at the foot of the window says so, with Install, What's New and
+Later. Nothing is installed before you press Install. Tickbox then downloads the
+release, compares it with the checksum that was published with it, tries whether
+it starts on your computer, and goes on as the new version where you were. Later
+hides the line until the next day. Tasks ▸ Check for Updates… asks at once, and
+Tasks ▸ Check for Updates Automatically turns the daily question off. GitHub is
+told nothing about you or your tasks. It sees your internet address, as with any
+download.
+
+If Tickbox doesn't open after an upgrade of Olo, run `tickbox --update` in
+Terminal. An Olo that was built from source doesn't say which release it is, so
+there Tickbox offers newer versions for the Olo release it was built for. When
+there is one for a newer Olo, it says so once.
 
 If you want to look around first, choose Read-Only when you sign in. Tickbox
 then reads your tasks and refuses to send any change. You can still look at a
@@ -122,6 +137,7 @@ tickbox --add "Call Joost tomorrow" adds a task the way Quick Add reads it
 tickbox --done ID                   completes a task
 tickbox --show "#Kitchen"           opens a place or a task
 tickbox --sync                      talks with Todoist once
+tickbox --update                    installs a newer Tickbox, if there is one
 ```
 
 `tickbox --help` has the rest.
@@ -149,7 +165,10 @@ Todoist. Tasks ▸ Account… has a button that opens it.
   where Todoist keeps them, without your token.
 - When you look for a place for a reminder, what you type goes to
   [Photon](https://photon.komoot.io), a search over OpenStreetMap, without
-  your token. Nothing else goes to anyone but Todoist.
+  your token.
+- Once a day GitHub is asked which versions of Tickbox there are. The question
+  says nothing about you or your tasks. GitHub sees your internet address, as
+  every site does. Nothing else goes to anyone but Todoist.
 
 ## What it can't change
 

@@ -1949,3 +1949,69 @@ Role
 
 Role of {}
 Роль: {}
+
+Check for Updates…
+Проверить обновления…
+
+Check for Updates Automatically
+Проверять обновления автоматически
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+Спрашивает у GitHub, какие есть версии. О вас и ваших задачах ничего не отправляется.
+
+Asking GitHub…
+Запрос к GitHub…
+
+What's New
+Что нового
+
+Tickbox {} is available.
+Доступен Tickbox {}.
+
+Getting Tickbox {}… {}%
+Загрузка Tickbox {}… {} %
+
+Installing Tickbox {}…
+Установка Tickbox {}…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {} установлен. Он запустится, когда вы закроете форму.
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {} установлен. Завершите Tickbox и запустите его снова.
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+Не удалось установить Tickbox {}: {}. Ничего не изменено.
+
+You have the newest Tickbox for your Olo ({}).
+У вас самый новый Tickbox для вашего Olo ({}).
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Для Olo {} пока нет Tickbox. Ваш сделан для Olo {}.
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {} предназначен для Olo {}. Ваш Olo собран из исходного кода.
+
+Tickbox couldn't look for a new version: {}.
+Tickbox не смог проверить наличие новой версии: {}.
+
+Tickbox {} is available for Olo {}.
+Tickbox {} доступен для Olo {}.
+
+GitHub couldn't be reached
+GitHub был недоступен
+
+the download was damaged
+загруженный файл повреждён
+
+the archive doesn't hold what it should
+в архиве не то, что должно быть
+
+the new version didn't start on this computer
+новая версия не запустилась на этом компьютере
+
+the disk is full
+диск заполнен
+
+it couldn't write to {}
+не удалось записать в {}

@@ -15,9 +15,14 @@
 # it: no objects copied), else from GitHub (benmyles/olo, that tag
 # alone). Git LFS's files are left out: Tickbox needs none of them.
 #
+# The crate that finds and installs new versions (olo-app-update) is shared
+# with other apps for Olo. It comes at the commit below from
+# $OLO_APP_UPDATE_SRC when set (a local clone), else from GitHub.
+#
 # What it does:
 #   1. Checks the tree out at TAG. Nothing of Olo's is patched.
-#   2. Copies engine/ in as crates/tickbox-core and app/ as apps/tickbox,
+#   2. Copies engine/ in as crates/tickbox-core, app/ as apps/tickbox and
+#      that crate as apps/olo-app-update,
 #      with their files' times, so that cargo rebuilds only what changed.
 #   3. Runs `cargo build`, then the tests with --test and clippy with
 #      --clippy, for these two alone. With --no-app only the engine.
@@ -30,6 +35,7 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
+APP_UPDATE=08baceddfb82fa99e394038ab69d0843a60f2d4f
 TAG="" TREE="" PROFILE=() TEST=0 CLIPPY=0 PACKAGES=(-p tickbox-core -p tickbox)
 while (($#)); do
     case "$1" in
@@ -84,6 +90,16 @@ if [ "${#PACKAGES[@]}" -eq 2 ]; then
 else
     put "$REPO/app" "$TREE/apps/tickbox"
 fi
+SHARED=$REPO/work/olo-app-update
+if ! git -C "$SHARED" cat-file -e "$APP_UPDATE^{commit}" 2> /dev/null; then
+    say "fetching olo-app-update"
+    [ -d "$SHARED/.git" ] || git init -q "$SHARED"
+    GIT_TERMINAL_PROMPT=0 git -C "$SHARED" fetch -q "${OLO_APP_UPDATE_SRC:-https://github.com/florisvlasveld/olo-app-update}" HEAD
+fi
+rm -rf "$SHARED/pinned"
+mkdir "$SHARED/pinned"
+git -C "$SHARED" archive "$APP_UPDATE" Cargo.toml LICENSE src examples | tar -x -C "$SHARED/pinned"
+put "$SHARED/pinned" "$TREE/apps/olo-app-update"
 
 export TICKBOX_OLO_TAG=$TAG CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
 # (Smaller and faster to build while working on it; a release has Olo's
@@ -94,8 +110,11 @@ fi
 cd "$TREE"
 say "cargo build ${PACKAGES[*]} ${PROFILE[*]:-} in $TREE"
 cargo build "${PACKAGES[@]}" "${PROFILE[@]}"
-# (The test desktops use the stand-in, and an old one tests the past.)
-[ ${#PROFILE[@]} -gt 0 ] || cargo build -p tickbox-core --example standin
+# (The test desktops use the stand-ins, for Todoist and for GitHub, and an
+# old one tests the past.)
+if [ ${#PROFILE[@]} -eq 0 ] || [ "$TEST" = 1 ]; then
+    cargo build -p tickbox-core -p olo-app-update --example standin --example github "${PROFILE[@]}"
+fi
 if [ "$TEST" = 1 ]; then
     cargo test "${PACKAGES[@]}" "${PROFILE[@]}"
 fi

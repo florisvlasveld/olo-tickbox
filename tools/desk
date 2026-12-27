@@ -131,7 +131,7 @@ def start(name, args):
 
 def program(d, args):
     e = d.env()
-    if args and args[0] in ("--print", "--add", "--done", "--sync", "--help", "--version"):
+    if args and args[0] in ("--print", "--add", "--done", "--sync", "--check-update", "--update", "--help", "--version"):
         return sys.exit(subprocess.run([BIN / "tickbox", *args], env=e, timeout=90).returncode)
     log = open(d.dir / "tickbox.log", "a")
     before = len(d.windows())

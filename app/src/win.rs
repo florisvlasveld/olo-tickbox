@@ -78,6 +78,8 @@ pub struct Settings {
     pub spacing: String,
     /// Rows make room for each other, and a circle fills.
     pub animations: bool,
+    /// GitHub is asked once a day whether there is a newer Tickbox.
+    pub updates: bool,
 }
 
 impl Default for Settings {
@@ -97,6 +99,7 @@ impl Default for Settings {
             text_size: sizes::USUAL_TEXT,
             spacing: Spacing::Standard.word().into(),
             animations: true,
+            updates: true,
             plan: false,
         }
     }
@@ -144,7 +147,7 @@ impl Settings {
     /// As this program's windows have them: what one of them saves, the
     /// others have at once ([`Told::Settings`]), or the next one that saves
     /// would put its old ones back.
-    fn shared() -> Settings {
+    pub fn shared() -> Settings {
         SHARED.lock().unwrap().get_or_insert_with(Settings::load).clone()
     }
 
@@ -179,6 +182,8 @@ pub enum After {
 
 pub enum Msg {
     Told(Told),
+    /// What GitHub answered to Check for Updates….
+    Newer(Result<olo_app_update::Answer, olo_app_update::Fault>),
     Made(Result<Step, Not>, After),
     Act(Vec<Id>, Act),
     Change(Step, After),
@@ -1789,7 +1794,15 @@ impl Main {
         // part of Olo.)
         let app = Menu::new(w("Tasks"))
             .item(say!("About {}", "Tickbox"), olo_kit::app_menu::ABOUT)
-            .english("About Tickbox")
+            .english("About Tickbox");
+        // (One that was built from source never looks.)
+        let app = if crate::update::updates().is_some() {
+            let app = add(app.separator(), "Check for Updates…", "check-updates");
+            add(app, "Check for Updates Automatically", "updates").checked(self.settings.updates)
+        } else {
+            app
+        };
+        let app = app
             .separator()
             .item(say!("{}…", w("Keyboard Shortcuts")), olo_kit::app_menu::SHORTCUTS)
             .english("Keyboard Shortcuts…");
@@ -2141,7 +2154,11 @@ impl View for Main {
                     self.rework(cx);
                 }
             }
-            Msg::Told(Told::Face) => cx.invalidate(),
+            Msg::Told(Told::Face | Told::News) => cx.invalidate(),
+            Msg::Newer(said) => {
+                let to = cx.messenger();
+                crate::update::answer(said, move |c| _ = to.send(Msg::Command(c.into())), cx);
+            }
             Msg::Told(Told::Settings) => {
                 self.settings = Settings::shared();
                 motion::set(self.settings.animations);
@@ -2299,6 +2316,15 @@ impl View for Main {
             "sync" => hub().sync_now(),
             "stop-sync" => hub().stop(),
             "account" => crate::account::open(self, cx),
+            "check-updates" => {
+                let to = cx.messenger();
+                crate::update::ask(move |said| _ = to.send(Msg::Newer(said)));
+            }
+            "install-update" => crate::update::install(),
+            "stop-update" => crate::update::stop(),
+            "later-update" => crate::update::later(),
+            "update-page" => crate::update::page(),
+            "update-heard" => crate::update::heard(),
             "undo" => {
                 if self.card.is_some() && card::undo_typing(self, false, cx) {
                     return true;
@@ -2691,6 +2717,11 @@ impl View for Main {
                 motion::set(self.settings.animations);
                 self.save();
             }
+            "updates" => {
+                self.settings.updates = if rest.is_empty() { !self.settings.updates } else { rest != "off" };
+                self.save();
+                hub().look_for_news(self.settings.updates);
+            }
             "sidebar" => {
                 if self.pane.alone() {
                     self.pane.toggle();
@@ -2778,6 +2809,7 @@ impl View for Main {
             hub().front(active);
         }
         if active {
+            hub().look_for_news(self.settings.updates);
             self.tick(cx);
         } else {
             card::keep(self, cx);

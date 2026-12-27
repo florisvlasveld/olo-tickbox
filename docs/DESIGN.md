@@ -13,7 +13,7 @@ One program, `tickbox`, runs in three ways:
 | --- | --- | --- |
 | `tickbox` | The windows | While a window is open |
 | `tickbox --service` | Reminders, notifications, the background sync | From login to logout, while someone is signed in |
-| `tickbox --print`, `--add`, `--done`, `--show`, `--quick` | One job from a script or the palette | Until the job is done |
+| `tickbox --print`, `--add`, `--done`, `--show`, `--quick`, `--update` | One job from a script or the palette | Until the job is done |
 
 They share one database for the account and never talk to each other
 directly. Each can sync. A lock file keeps it to one at a time.
@@ -26,7 +26,7 @@ engine/          the crate tickbox-core: no window, no kit widgets
   src/store.rs     the database, its versions, the queue
   src/command.rs   what can be sent, and the states it goes through
   src/sync.rs      one round and its errors
-  src/net.rs       the only code that sends a request; the write guard
+  src/net.rs       the only code that sends Todoist a request; the write guard
   src/quick.rs     Quick Add; dates.rs and when.rs read its dates
   src/filter/      filter queries
   src/standin/     the stand-in Todoist server
@@ -41,11 +41,15 @@ docs/
 `tools/build TAG` makes a checkout of that Olo tag, copies our two crates to
 `crates/tickbox-core` and `apps/tickbox`, and builds with Olo's own toolchain and
 lock file. Olo's workspace takes every folder there, so no patch is needed.
+`apps/olo-app-update` comes along at a fixed commit from a repository of its own:
+it finds and installs new versions (“New versions” below), for other apps for
+Olo too.
 
 Every crate the engine needs is in Olo's lock file at v2026.12.23, so adding
 ours fetches nothing new: `ureq`, `rustls`, `serde_json`, `jiff`, `uuid`,
-`regex`, `unicode-normalization`, `tungstenite`, and `rusqlite` with its own
-SQLite, which Olo's browser and three other parts of it use already.
+`regex`, `unicode-normalization`, `tungstenite`, and
+`rusqlite` with its own SQLite, which Olo's browser and three other parts of it
+use already.
 
 ## 2. The local copy
 
@@ -328,6 +332,8 @@ The steps live as long as the window and survive an in-place upgrade through
 | `tickbox --show ID` | Opens the window on a task, or on a place by its name or ID |
 | `tickbox --quick` | Opens Quick Add |
 | `tickbox --sync` | Runs one round and prints what happened |
+| `tickbox --check-update` | Asks GitHub, and prints as JSON whether there is a newer Tickbox for this Olo |
+| `tickbox --update` | The same, and installs it |
 
 A command that changes something writes to the same queue as the window. It
 returns when the edit is on the disk, and with `--wait` when Todoist has
@@ -350,7 +356,68 @@ clicks its middle. Two rules follow (`app/src/told.rs`):
 What is folded says "folded" after its count. The arrow of a task or a project
 is a button that is on while what is under it shows.
 
-## 13. The stand-in server
+## 13. New versions
+
+A Tickbox release is for one Olo release, and its name says which:
+`v2026.12.25-4` is the fourth for Olo 2026.12.25. Olo's installer leaves the tag
+of what it installed in `share/olo/release.json`, and Tickbox knows the tag it
+was built for. The file is read at each look, because Olo can be updated while
+Tickbox runs.
+
+| Olo here | What is offered |
+| --- | --- |
+| The release Tickbox was built for | The highest number for that tag, when it is higher than this one's |
+| Another release | The highest number for that release's tag |
+| Built from source, or a fork's | The highest number for the tag Tickbox was built for. One for a newer Olo is told of once, with a link, and not offered |
+
+A release without an archive for this processor and its checksum isn't offered.
+A Tickbox built from source never asks, and its menu has nothing about updates.
+
+**Asking.** One request to `api.github.com` for the list of releases. It has no
+account, no version and no number that identifies anyone. There is no timer for
+it: the service looks on its rounds for the sync, and the main window when it
+comes to the front. They ask:
+
+- when the last answer is a day old;
+- at once when Olo has changed;
+- every hour while there is no Tickbox for the Olo that is here;
+- an hour after a try that failed.
+
+`~/.local/state/tickbox/updates.json` has the times, the answer, until when the
+line was put off, and which versions for a newer Olo were told of. A look that fails by itself is not shown.
+
+**Installing**, off the window's thread:
+
+1. The `.sha256` file. It has to name exactly this archive.
+2. The archive, compared with that SHA-256.
+3. It is unpacked into a folder beside the program: files and folders only, and
+   nothing outside that folder. Its `BUILT-FOR` has to have the Olo release that
+   was asked for.
+4. The new program is started with `--version` and has to say the version that
+   was asked for within 10 seconds.
+5. Every file is copied to a hidden name beside its place, and each then takes
+   that place with a rename, the program last. If one can't, those before it go
+   back. The result is what `install.sh` makes, and a test compares the two.
+
+Up to step 5, Stop or a failure changes nothing. Tickbox replaces itself only
+where it was installed that way: `PREFIX/bin/tickbox`, with the desktop entry in
+the same prefix pointing to it.
+
+The crate [olo-app-update](https://github.com/florisvlasveld/olo-app-update) does
+all of this, for other apps for Olo too. `tools/build` has the commit that
+Tickbox uses. `app/src/update.rs` has what the windows show of it.
+
+A window watches its own program's file. When that is replaced, by Tickbox or by
+`install.sh`, the window goes on as the new version, in the same process and in
+the same place. Olo's kit does this for Olo's own programs when Olo is updated.
+It waits while a form is open.
+
+**What the checksum protects against.** It catches a damaged download. It
+doesn't stop someone who has taken over the GitHub account, because they can
+replace the checksum with the archive. Downloading the archive by hand is no
+safer, and Olo's own updates work the same way.
+
+## 14. The stand-in server
 
 `engine/src/standin` answers on a loopback port with the parts of `/api/v1`
 that the app uses. It runs inside a test, and as a program for pictures.
@@ -366,6 +433,10 @@ It can be told to go wrong: carry out a command and drop the answer, answer
 5xx, 429 or 401, refuse one command, leave an object out of a full sync, stop
 halfway through an answer, or not answer at all.
 
+`olo-app-update` brings a stand-in for GitHub: a folder with releases, served on
+this computer. `TICKBOX_UPDATES_FROM` has its address. While `TICKBOX_SERVER`
+points to this computer, Tickbox asks that one or none, and never GitHub.
+
 It keeps a list of the requests it got. Tests read it to see what was sent
 and in which order, and that the token was only in the header.
 
@@ -375,7 +446,7 @@ them follows the written documentation and the SDK's types. Its behaviour
 where the documentation says nothing is our assumption.
 Those are listed in `docs/HACKING.md`, with what a real account has shown since.
 
-## 14. Tests
+## 15. Tests
 
 Each test runs the program or the engine against the stand-in and looks at
 the window's tree, the socket's answer, the database or the server's list.
@@ -402,7 +473,7 @@ light and dark, at 1×, 1.25×, 1.5×, 1.75× and 2×. Night Light is a colour
 matrix in the screen's hardware, so a screenshot never shows it. For night
 the same factors are applied to the dark and light pictures.
 
-## 15. What could still go wrong
+## 16. What could still go wrong
 
 - **The stand-in agrees with our mistakes.** The app and its test server
   share one reading of the documentation. `tools/first-look` and

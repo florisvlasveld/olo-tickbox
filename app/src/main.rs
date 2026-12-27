@@ -35,6 +35,7 @@ mod sweep;
 mod table;
 mod templates;
 mod told;
+mod update;
 mod view;
 mod win;
 #[macro_use]
@@ -54,6 +55,12 @@ pub const ICON: &str = APP_ID;
 /// The release this is, "2026.12.23-1", or the Olo release it was built
 /// for from source, "2026.12.23-dev".
 pub fn version() -> String {
+    // (A test says which one it is, so that there can be a newer one.)
+    if update::testing()
+        && let Ok(v) = std::env::var("TICKBOX_AS")
+    {
+        return v;
+    }
     let of = |tag: &str| tag.trim_start_matches('v').to_owned();
     match (option_env!("TICKBOX_RELEASE"), option_env!("TICKBOX_OLO_TAG")) {
         (Some(release), _) if !release.is_empty() => of(release),
@@ -94,6 +101,7 @@ fn main() -> ExitCode {
         (Some("--add"), Some(text)) => return cli::add(text, wait),
         (Some("--done"), Some(id)) => return cli::done(id, wait),
         (Some("--sync"), _) => return cli::sync(),
+        (Some("--check-update" | "--update"), _) => return olo_app_update::command(update::app(), &args, || None).unwrap_or(ExitCode::FAILURE),
         (Some("--service"), _) => return service::run(),
         (Some("--add" | "--done"), None) => {
             eprint!("{}", cli::HELP);
@@ -128,6 +136,8 @@ fn main() -> ExitCode {
             }
             window = Some(main);
         }
+        // (Installed from this window, a command or by hand: go on as that.)
+        std::mem::forget(olo_kit::watch::watch(service::program(), |_| update::follow()));
         instance::listen(APP_ID, olo_kit::proxy());
         olo_kit::message_handler(app, move |message, _| {
             let Ok(launch) = message.downcast::<Launch>() else { return };
@@ -144,5 +154,6 @@ fn main() -> ExitCode {
         });
     });
     hub::hub().finish();
+    update::written();
     ExitCode::SUCCESS
 }

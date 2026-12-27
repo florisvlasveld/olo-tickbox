@@ -1916,3 +1916,69 @@ Rol
 
 Role of {}
 Rol de {}
+
+Check for Updates…
+Buscar actualizaciones…
+
+Check for Updates Automatically
+Buscar actualizaciones automáticamente
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+Pregunta a GitHub qué versiones hay. No se envía nada sobre ti ni sobre tus tareas.
+
+Asking GitHub…
+Preguntando a GitHub…
+
+What's New
+Novedades
+
+Tickbox {} is available.
+Tickbox {} está disponible.
+
+Getting Tickbox {}… {}%
+Descargando Tickbox {}… {} %
+
+Installing Tickbox {}…
+Instalando Tickbox {}…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {} está instalado. Se iniciará cuando cierre el formulario.
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {} está instalado. Salga de Tickbox y vuelva a abrirlo.
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+No se pudo instalar Tickbox {}: {}. No se ha cambiado nada.
+
+You have the newest Tickbox for your Olo ({}).
+Tiene el Tickbox más reciente para su Olo ({}).
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Todavía no hay un Tickbox para Olo {}. El que tiene se hizo para Olo {}.
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {} es para Olo {}. Su Olo se compiló desde el código fuente.
+
+Tickbox couldn't look for a new version: {}.
+Tickbox no pudo buscar una versión nueva: {}.
+
+Tickbox {} is available for Olo {}.
+Tickbox {} está disponible para Olo {}.
+
+GitHub couldn't be reached
+no se pudo acceder a GitHub
+
+the download was damaged
+la descarga estaba dañada
+
+the archive doesn't hold what it should
+el archivo comprimido no contiene lo que debería
+
+the new version didn't start on this computer
+la versión nueva no se inició en este equipo
+
+the disk is full
+el disco está lleno
+
+it couldn't write to {}
+no se pudo escribir en {}

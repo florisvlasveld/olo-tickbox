@@ -1886,3 +1886,69 @@ Role
 
 Role of {}
 {} の役割
+
+Check for Updates…
+アップデートを確認…
+
+Check for Updates Automatically
+アップデートを自動的に確認
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+どのバージョンがあるかをGitHubに問い合わせます。あなたやタスクに関する情報は送信されません。
+
+Asking GitHub…
+GitHubに問い合わせ中…
+
+What's New
+新機能
+
+Tickbox {} is available.
+Tickbox {}を利用できます。
+
+Getting Tickbox {}… {}%
+Tickbox {}をダウンロード中… {}%
+
+Installing Tickbox {}…
+Tickbox {}をインストール中…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {}をインストールしました。フォームを閉じると起動します。
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {}をインストールしました。Tickboxを終了して、もう一度起動してください。
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+Tickbox {}をインストールできませんでした: {}。何も変更されていません。
+
+You have the newest Tickbox for your Olo ({}).
+お使いのOloに対応する最新のTickboxです({})。
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Olo {}用のTickboxはまだありません。現在のTickboxはOlo {}用です。
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {}はOlo {}用です。お使いのOloはソースからビルドされています。
+
+Tickbox couldn't look for a new version: {}.
+新しいバージョンを確認できませんでした: {}。
+
+Tickbox {} is available for Olo {}.
+Tickbox {}がOlo {}用に公開されています。
+
+GitHub couldn't be reached
+GitHubに接続できませんでした
+
+the download was damaged
+ダウンロードしたファイルが壊れていました
+
+the archive doesn't hold what it should
+アーカイブに必要なものが入っていません
+
+the new version didn't start on this computer
+新しいバージョンがこのコンピュータで起動しませんでした
+
+the disk is full
+ディスクがいっぱいです
+
+it couldn't write to {}
+{}に書き込めませんでした

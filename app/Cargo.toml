@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 jiff = "0.2"
+olo-app-update = { path = "../olo-app-update" }
 olo-crash.workspace = true
 olo-kit.workspace = true
 olo-net.workspace = true

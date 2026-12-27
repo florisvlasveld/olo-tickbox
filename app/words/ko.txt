@@ -1886,3 +1886,69 @@ Role
 
 Role of {}
 {}의 역할
+
+Check for Updates…
+업데이트 확인…
+
+Check for Updates Automatically
+자동으로 업데이트 확인
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+어떤 버전이 있는지 GitHub에 물어봅니다. 사용자나 작업에 관한 정보는 전송되지 않습니다.
+
+Asking GitHub…
+GitHub에 묻는 중…
+
+What's New
+새로운 기능
+
+Tickbox {} is available.
+Tickbox {}을(를) 사용할 수 있습니다.
+
+Getting Tickbox {}… {}%
+Tickbox {} 받는 중… {}%
+
+Installing Tickbox {}…
+Tickbox {} 설치 중…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {}이(가) 설치되었습니다. 양식을 닫으면 시작됩니다.
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {}이(가) 설치되었습니다. Tickbox를 종료하고 다시 시작하세요.
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+Tickbox {}을(를) 설치할 수 없습니다: {}. 변경된 것은 없습니다.
+
+You have the newest Tickbox for your Olo ({}).
+사용 중인 Olo에 맞는 최신 Tickbox입니다({}).
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Olo {}용 Tickbox는 아직 없습니다. 지금 있는 것은 Olo {}용입니다.
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {}은(는) Olo {}용입니다. 사용 중인 Olo는 소스에서 빌드되었습니다.
+
+Tickbox couldn't look for a new version: {}.
+새 버전을 확인할 수 없습니다: {}.
+
+Tickbox {} is available for Olo {}.
+Tickbox {}을(를) Olo {}에서 사용할 수 있습니다.
+
+GitHub couldn't be reached
+GitHub에 연결할 수 없었습니다
+
+the download was damaged
+다운로드한 파일이 손상되었습니다
+
+the archive doesn't hold what it should
+압축 파일에 필요한 내용이 없습니다
+
+the new version didn't start on this computer
+새 버전이 이 컴퓨터에서 시작되지 않았습니다
+
+the disk is full
+디스크가 가득 찼습니다
+
+it couldn't write to {}
+{}에 쓸 수 없었습니다

@@ -60,6 +60,8 @@ ENTRIES = {
     "A Date": ("ordinary", ["--show", "Choose the worktop"]),
     "Reminders": ("ordinary", ["--show", "Choose the worktop"]),
     "Account": ("ordinary", []),
+    "A New Version": ("ordinary", []),
+    "The Newest Version": ("ordinary", []),
 }
 # What is done in a window before it is looked at. A command that ends in
 # a colon gets the ID of the project that shows, and {A Title} is the ID of
@@ -90,7 +92,13 @@ THEN = {
     "A Date": ["date"],
     "Reminders": ["reminders"],
     "Account": ["account"],
+    "A New Version": ["check-updates"],
+    "The Newest Version": ["check-updates"],
 }
+# What GitHub has for the entries about versions: one that is newer than the
+# Tickbox that asks, or the same one. The others never ask, and have nothing
+# about updates.
+OUT = {"A New Version": "2026.12.25-5", "The Newest Version": "2026.12.25-4", "Account": "2026.12.25-4"}
 # Narrower windows show the card alone (FILLS in app/src/card.rs).
 CARD_FILLS = 728
 WORK = Path(tempfile.mkdtemp(prefix="ui-lint-", dir=desk.DESKS))
@@ -118,7 +126,7 @@ def entry(name):
     # (No service: it would outlive the window that is looked at.)
     (here / "config/tickbox/settings.json").write_text(json.dumps({"background": False} | SIZES))
     port = desk.free_port()
-    env = {"XDG_DATA_HOME": str(here / "data"), "XDG_CONFIG_HOME": str(here / "config"), "TICKBOX_SERVER": f"http://127.0.0.1:{port}", "TICKBOX_SECRETS": str(here / "secrets")}
+    env = {"XDG_DATA_HOME": str(here / "data"), "XDG_CONFIG_HOME": str(here / "config"), "XDG_STATE_HOME": str(here / "state"), "TICKBOX_SERVER": f"http://127.0.0.1:{port}", "TICKBOX_SECRETS": str(here / "secrets")}
     log = open(here / "standin.log", "w")
     server = subprocess.Popen(
         [desk.BIN / "examples/standin", "ordinary" if account in (None, "board") else account, str(port), *(["--sign-in"] if account else [])],
@@ -126,6 +134,13 @@ def entry(name):
     )
     STANDINS.append(server)
     desk.until("the stand-in", lambda: server.poll() is not None or "http" in (here / "standin.log").read_text())
+    if version := OUT.get(name):
+        file = f"tickbox-{version}-{os.uname().machine}.tar.zst"
+        (here / f"github/v{version}").mkdir(parents=True)
+        for n in (file, file + ".sha256"):
+            (here / f"github/v{version}" / n).touch()
+        STANDINS.append(subprocess.Popen([desk.BIN / "examples/github", here / "github"], stdout=subprocess.PIPE, text=True))
+        env |= {"TICKBOX_AS": "2026.12.25-4", "TICKBOX_UPDATES_FROM": STANDINS[-1].stdout.readline().strip()}
     if account == "board":
         kitchen = next(p["id"] for p in tell(port, all="projects") if p["name"] == "Kitchen")
         r = tell(port, elsewhere={"type": "project_update", "args": {"id": kitchen, "view_style": "board"}})

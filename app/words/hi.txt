@@ -1916,3 +1916,69 @@ Role
 
 Role of {}
 {} की भूमिका
+
+Check for Updates…
+अपडेट जाँचें…
+
+Check for Updates Automatically
+अपडेट अपने आप जाँचें
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+GitHub से पूछता है कि कौन-से संस्करण हैं। आपके या आपके कार्यों के बारे में कुछ नहीं भेजा जाता।
+
+Asking GitHub…
+GitHub से पूछा जा रहा है…
+
+What's New
+नया क्या है
+
+Tickbox {} is available.
+Tickbox {} उपलब्ध है।
+
+Getting Tickbox {}… {}%
+Tickbox {} डाउनलोड हो रहा है… {}%
+
+Installing Tickbox {}…
+Tickbox {} इंस्टॉल हो रहा है…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {} इंस्टॉल हो गया है। फ़ॉर्म बंद करने पर यह शुरू होगा।
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {} इंस्टॉल हो गया है। Tickbox बंद करके फिर से शुरू करें।
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+Tickbox {} इंस्टॉल नहीं हो सका: {}। कुछ भी नहीं बदला गया।
+
+You have the newest Tickbox for your Olo ({}).
+आपके पास अपने Olo के लिए सबसे नया Tickbox है ({})।
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Olo {} के लिए अभी कोई Tickbox नहीं है। आपके पास जो है, वह Olo {} के लिए बना है।
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {}, Olo {} के लिए है। आपका Olo सोर्स से बनाया गया है।
+
+Tickbox couldn't look for a new version: {}.
+Tickbox नया संस्करण नहीं खोज सका: {}।
+
+Tickbox {} is available for Olo {}.
+Tickbox {}, Olo {} के लिए उपलब्ध है।
+
+GitHub couldn't be reached
+GitHub से संपर्क नहीं हो सका
+
+the download was damaged
+डाउनलोड की गई फ़ाइल ख़राब थी
+
+the archive doesn't hold what it should
+आर्काइव में वह नहीं है जो होना चाहिए
+
+the new version didn't start on this computer
+नया संस्करण इस कंप्यूटर पर शुरू नहीं हुआ
+
+the disk is full
+डिस्क भर गई है
+
+it couldn't write to {}
+{} में लिखा नहीं जा सका

@@ -1938,3 +1938,69 @@ Rol
 
 Role of {}
 Rol van {}
+
+Check for Updates…
+Controleren op updates…
+
+Check for Updates Automatically
+Automatisch controleren op updates
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+Vraagt GitHub welke versies er zijn. Er wordt niets over u of uw taken verzonden.
+
+Asking GitHub…
+GitHub wordt gevraagd…
+
+What's New
+Wat is er nieuw
+
+Tickbox {} is available.
+Tickbox {} is beschikbaar.
+
+Getting Tickbox {}… {}%
+Tickbox {} wordt opgehaald… {}%
+
+Installing Tickbox {}…
+Tickbox {} wordt geïnstalleerd…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {} is geïnstalleerd en start zodra u het formulier sluit.
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {} is geïnstalleerd. Stop Tickbox en start het opnieuw.
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+Tickbox {} kon niet worden geïnstalleerd: {}. Er is niets gewijzigd.
+
+You have the newest Tickbox for your Olo ({}).
+U hebt de nieuwste Tickbox voor uw Olo ({}).
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Er is nog geen Tickbox voor Olo {}. De versie die u hebt, is gemaakt voor Olo {}.
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {} is voor Olo {}. Uw Olo is gebouwd uit de broncode.
+
+Tickbox couldn't look for a new version: {}.
+Tickbox kon niet naar een nieuwe versie zoeken: {}.
+
+Tickbox {} is available for Olo {}.
+Tickbox {} is beschikbaar voor Olo {}.
+
+GitHub couldn't be reached
+GitHub was niet bereikbaar
+
+the download was damaged
+de download was beschadigd
+
+the archive doesn't hold what it should
+het archief bevat niet wat het zou moeten bevatten
+
+the new version didn't start on this computer
+de nieuwe versie startte niet op deze computer
+
+the disk is full
+de schijf is vol
+
+it couldn't write to {}
+er kon niet worden geschreven naar {}

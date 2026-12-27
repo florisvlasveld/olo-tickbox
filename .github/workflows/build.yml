@@ -148,13 +148,15 @@ jobs:
         with:
           name: tickbox-${{ matrix.arch }}
           path: dist/*
-      # (The stand-in Todoist, for the tests of the windows. Its name
-      # keeps it out of the release.)
+      # (The stand-ins for Todoist and GitHub, for the tests of the windows.
+      # The name keeps them out of the release.)
       - uses: actions/upload-artifact@v4
         if: matrix.arch == 'x86_64'
         with:
           name: standin
-          path: work/target/release/examples/standin
+          path: |
+            work/target/release/examples/standin
+            work/target/release/examples/github
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -189,7 +191,7 @@ jobs:
           to=work/olo/target/release
           mkdir -p $to/examples
           mv got/olo/olo/bin/* got/tickbox/bin/tickbox $to/
-          install -m 755 got/standin $to/examples/standin
+          install -m 755 got/standin got/github $to/examples/
           rm -r got
           file $to/tickbox $to/olo-app-server
       - id: ids

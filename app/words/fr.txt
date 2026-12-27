@@ -1916,3 +1916,69 @@ Rôle
 
 Role of {}
 Rôle de {}
+
+Check for Updates…
+Rechercher des mises à jour…
+
+Check for Updates Automatically
+Rechercher les mises à jour automatiquement
+
+Asks GitHub which versions there are. Nothing about you or your tasks is sent.
+Demande à GitHub quelles versions existent. Rien n’est envoyé sur vous ni sur vos tâches.
+
+Asking GitHub…
+Interrogation de GitHub…
+
+What's New
+Nouveautés
+
+Tickbox {} is available.
+Tickbox {} est disponible.
+
+Getting Tickbox {}… {}%
+Téléchargement de Tickbox {}… {} %
+
+Installing Tickbox {}…
+Installation de Tickbox {}…
+
+Tickbox {} is installed. It starts when you close the form.
+Tickbox {} est installé. Il démarrera quand vous fermerez le formulaire.
+
+Tickbox {} is installed. Quit Tickbox and start it again.
+Tickbox {} est installé. Quittez Tickbox et relancez-le.
+
+Tickbox {} couldn't be installed: {}. Nothing was changed.
+Impossible d'installer Tickbox {} : {}. Rien n'a été modifié.
+
+You have the newest Tickbox for your Olo ({}).
+Vous avez le Tickbox le plus récent pour votre Olo ({}).
+
+There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
+Il n'y a pas encore de Tickbox pour Olo {}. Le vôtre a été conçu pour Olo {}.
+
+Tickbox {} is for Olo {}. Your Olo was built from source.
+Tickbox {} est pour Olo {}. Votre Olo a été compilé depuis les sources.
+
+Tickbox couldn't look for a new version: {}.
+Tickbox n'a pas pu chercher de nouvelle version : {}.
+
+Tickbox {} is available for Olo {}.
+Tickbox {} est disponible pour Olo {}.
+
+GitHub couldn't be reached
+GitHub était injoignable
+
+the download was damaged
+le téléchargement était endommagé
+
+the archive doesn't hold what it should
+l'archive ne contient pas ce qu'elle devrait
+
+the new version didn't start on this computer
+la nouvelle version n'a pas démarré sur cet ordinateur
+
+the disk is full
+le disque est plein
+
+it couldn't write to {}
+impossible d'écrire dans {}

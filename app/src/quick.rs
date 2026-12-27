@@ -673,7 +673,7 @@ impl View for Add {
                 self.reread(cx);
             }
             Msg::Told(Told::Account(a)) => self.signed_in = a.is_some(),
-            Msg::Told(Told::Face | Told::Settings) => {}
+            Msg::Told(Told::Face | Told::Settings | Told::News) => {}
             Msg::Told(Told::Sync(..)) => {}
             Msg::Changed => self.reread(cx),
             Msg::Described => self.described(cx),
