@@ -71,8 +71,8 @@ A Tickbox can be tried on another Olo than the one it was built in, such as an
 Olo with changes of its own. Make a folder with that Olo's `tools` and `data`, and
 in `target/release` copies of `olo-app-server`, `olo-session`, `olo-bus`,
 `olo-notifications`, `olo-deskbar` and `olo-palette`, the `tickbox` to try, and
-`examples/standin` from a checkout of `tools/build`. Then run `tools/app-test`
-with `OLO_TREE` naming the folder and `TSESSION_PROFILE=release`.
+`examples/standin` and `examples/github` from a checkout of `tools/build`. Then run
+`tools/app-test` with `OLO_TREE` naming the folder and `TSESSION_PROFILE=release`.
 
 Don't ask `olo-session` for its version. It takes no `--version` and starts a
 session instead, on the next free display. `git describe` in its checkout tells

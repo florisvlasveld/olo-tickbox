@@ -166,6 +166,11 @@ magnifier for Search. They stay there while the places under them scroll. No
 other place has a magnifier: Filters & Labels has the funnel that each of its
 filters has.
 
+New Task has Olo's normal height. The other buttons in the main window are small
+ones, so it is the one that stands out. It has no ring, because Return doesn't
+make a task here, and no colour or plus. In a sidebar that is too narrow for it
+beside the magnifier it is a small one too.
+
 Inbox, Today, Upcoming, Filters & Labels, Completed. Then Favourites, then
 Projects, then each team with its folders. Todoist's word for it is
 workspace in its API and team in its apps, and Tickbox says team. The order
@@ -337,6 +342,11 @@ the app for its type, after a download that shows its progress. The field at
 the foot takes a file from a paper clip, by dropping it or by pasting it.
 Return begins a new line and ⌘Return sends. A comment can get a reaction, and "Notify…"
 chooses who hears of it.
+
+Add Comment is filled with blue. That says ⌘Return presses it and Return
+doesn't, where a ring says that Return does. One button at a time is filled:
+while a comment is being changed that is its Save, and Add Comment is a plain
+one. `app/src/filled.rs` paints it, because Olo's kit has no such button.
 
 In a window under 744 points wide the card fills it below the menu bar. Under
 532 the fields move under the description, in one column that scrolls.

@@ -29,6 +29,7 @@ use tickbox_core::{
 
 use crate::{
     acts::Act,
+    filled::{Size, filled},
     hub::hub,
     markdown::Rich,
     marks::{self, CHECK, Mark},
@@ -1464,7 +1465,7 @@ fn note(v: &Main, n: &Arc<Note>, room: f32, cx: &mut Cx<Main>) -> Element {
                 .flex_row()
                 .gap(px(m::TIGHT))
                 .child(Button::new(w("Cancel")).id("leave-comment").small().on_click(does(cx, "leave-comment")))
-                .child(Button::new(w("Save")).id("keep-comment").small().enabled(!over).on_click(does(cx, "keep-comment")))
+                .child(filled("keep-comment", w("Save"), Size::Small, 0.0, does(cx, "keep-comment")).enabled(!over).tip(w("⌘Return")))
                 .children(said),
         );
     } else if !n.text.is_empty() {
@@ -1689,10 +1690,13 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
             row = row.child(div().flex_1());
         }
         let (said, over) = count_of(text.trim().chars().count(), edit::COMMENT, &theme::palette());
-        col = col.child(
-            row.children(said.map(|s| div().flex_shrink_0().child(s)))
-                .child(Button::new(w("Add Comment")).id("send-comment").small().enabled(!over).tip(w("⌘Return")).on_click(does(cx, "send-comment"))),
-        );
+        // (While a comment is being changed, ⌘Return keeps that one.)
+        let add = if c.changing.is_some() {
+            Button::new(w("Add Comment")).id("send-comment").small().enabled(!over).on_click(does(cx, "send-comment")).into_any_element()
+        } else {
+            filled("send-comment", w("Add Comment"), Size::Small, 0.0, does(cx, "send-comment")).enabled(!over).tip(w("⌘Return")).into_any_element()
+        };
+        col = col.child(row.children(said.map(|s| div().flex_shrink_0().child(s))).child(add));
     }
     col.into_element()
 }

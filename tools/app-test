@@ -1917,6 +1917,36 @@ def quick_add_offers_what_else_a_task_has():
 
 
 @test
+def the_filled_button_is_the_one_that_command_return_presses():
+    t = yield T("filledone")
+    t.app()
+    task = t.tasks("Pick the handles")[0]["id"]
+    t.tell(elsewhere={"type": "note_add", "args": {"item_id": task, "content": "Brass"}})
+    said = lambda: [n["content"] for n in t.tell(all="notes") if n["item_id"] == task]
+    note = next(n["id"] for n in t.tell(all="notes") if n["item_id"] == task)
+    t.do("sync")
+    t.do(f"show:{task}")
+    t.sees("Brass")
+
+    def filled(name):
+        """Blue in its upper left corner, where it has no words."""
+        b = t.still(name, lambda: t.node("Button", name))
+        x, y = int(b["x"]) + 3, int(b["y"]) + 3
+        return all(blue > red + 60 for red, _, blue in t.colours(x, y, x + 3, y + 2, "Tickbox"))
+
+    t.do("comment")
+    t.type("Eight of them")
+    t.wait("Add Comment filled", lambda: filled("Add Comment"))
+    t.do(f"edit-comment:{note}")
+    t.wait("Save filled", lambda: filled("Save"))
+    assert not filled("Add Comment")
+    t.type(" or steel")
+    t.key(SUPER, ENTER)
+    t.wait("the comment changed", lambda: said() == ["Brass or steel"])
+    t.wait("Add Comment filled again", lambda: filled("Add Comment"))
+
+
+@test
 def the_sidebar_begins_with_a_new_task_and_search():
     t = yield T("begins")
     t.app()
@@ -1931,6 +1961,20 @@ def the_sidebar_begins_with_a_new_task_and_search():
     new = t.node("Button", "New Task")
     inbox = t.node("ListItem", "Inbox")
     assert new["y"] + new["height"] < inbox["y"], (new, inbox)
+
+
+@test
+def search_stays_in_the_narrowest_sidebar_in_a_long_language():
+    t = yield T("narrowside")
+    s = json.loads(t.ts("ipc", '{"type":"get_settings"}'))["settings"]
+    t.ts("ipc", json.dumps({"type": "set_settings", "settings": s | {"language": "fr"}}))
+    settings = Path(t.env()["XDG_CONFIG_HOME"]) / "tickbox/settings.json"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps({"sidebar_width": 140.0}))
+    t.start()
+    t.wait("the window", t.d.window)
+    find = t.still("the magnifier", lambda: t.node("Button", "Rechercher"))
+    assert find["x"] + find["width"] <= 140, find
 
 
 @test

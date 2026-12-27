@@ -8,7 +8,7 @@ use std::{rc::Rc, sync::Arc};
 use olo_kit::{
     Bounds, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, Menu, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _, Pixels, Point,
     ScrollHandle, Styled as _, View as _, agent, canvas, div, metrics as m, point, px, size, style, theme,
-    widgets::{Button, ScrollView, sidebar},
+    widgets::{Button, ScrollView, button_width_of, sidebar},
 };
 use tickbox_core::{
     Id, World,
@@ -445,6 +445,10 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
 /// Over the places, in line with the list's name: a new task, and what
 /// finds one.
 fn top(v: &Main, cx: &mut Cx<Main>) -> Element {
+    let new = Button::new(w("New Task")).id("side-new").enabled(!v.read_only()).on_click(does(cx, "quick-add"));
+    // (Beside the loupe, whatever the language and however narrow.)
+    let room = v.pane.width() - 2.0 * ICON_X + 6.0 - 24.0 - m::TIGHT;
+    let new = if button_width_of(w("New Task"), false) > room { new.small() } else { new };
     div()
         .w_full()
         .h(px(HEADER))
@@ -455,7 +459,7 @@ fn top(v: &Main, cx: &mut Cx<Main>) -> Element {
         .flex()
         .flex_row()
         .items_center()
-        .child(Button::new(w("New Task")).id("side-new").small().enabled(!v.read_only()).on_click(does(cx, "quick-add")))
+        .child(new)
         .child(div().flex_1())
         .child(tool("side-search", w("Search"), Mark::Loupe, does(cx, "search")))
         .into_element()
