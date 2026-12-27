@@ -183,7 +183,14 @@ pub fn toggle(v: &mut Main, word: &str, cx: &mut Cx<Main>) -> bool {
 fn sorted(v: &mut Main, cx: &mut Cx<Main>) {
     let Some((column, up)) = v.table.model.state().sort else { return };
     let Some(by) = v.table.fields.get(column).and_then(|f| f.sort()) else { return };
-    olo_kit::View::command(v, &format!("sort:{}:{}", by.word(), if up { "asc" } else { "desc" }), cx);
+    // (The first click sorts the way that Display does.)
+    let first = Sort::of(&v.place, v.shown()).by != by;
+    let way = match up {
+        _ if first => "",
+        true => ":asc",
+        false => ":desc",
+    };
+    olo_kit::View::command(v, &format!("sort:{}{way}", by.word()), cx);
 }
 
 /// The columns as they stand, left to right, and how wide each is.

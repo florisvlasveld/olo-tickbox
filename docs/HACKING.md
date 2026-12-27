@@ -515,6 +515,10 @@ Learned by writing, on 2026-12-25, in a project made for it
 - The words of a view (`view_type`, `view_mode`, `grouped_by`, `sorted_by`,
   `sort_order`) are taken in capitals alone, whatever the documentation shows.
   `Command::wire` writes them so. A project's `view_style` is in small letters.
+- `sort_order` for a priority follows the API's numbers, where P1 is 4: `DESC`
+  begins with P1. (Seen in Todoist for iOS on 2026-12-27, and in the help
+  centre's "Default sorting order in Todoist".) Its apps choose `DESC` when a
+  person sorts by priority, and `ASC` for everything else.
 - `view_options_delete` hides a view's settings and keeps them: the next
   `view_options_set` brings back whatever it doesn't name. So the first change
   to a view names everything.

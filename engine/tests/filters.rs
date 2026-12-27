@@ -408,6 +408,10 @@ fn what_display_shows_only() {
     assert_eq!(see(Place::Project("inbox".into()), by(look::By::Label)), [(Heading::Label(Some("home stuff".into())), "c0".into()), (Heading::Label(None), "d0l0".into())]);
     assert_eq!(see(Place::Project("site".into()), by(look::By::Assignee)), [(Heading::Who(Some("1".into())), "i0".into()), (Heading::Who(Some("2".into())), "j0h0".into())]);
     assert_eq!(see(Place::Today, by(look::By::Project)), [(Heading::In("inbox".into()), "d0".into()), (Heading::In("work".into()), "k0b0a0".into())]);
+    // Todoist's descending begins with P1, and its ascending with P4.
+    let sorted = |descending| ViewOption { sorted_by: Some("priority".into()), descending, ..ViewOption::default() };
+    assert_eq!(see(Place::Project("inbox".into()), sorted(true)), [(Heading::Plain, "d0l0c0".into())]);
+    assert_eq!(see(Place::Project("inbox".into()), sorted(false)), [(Heading::Plain, "l0c0d0".into())]);
     // A project can't be grouped by project, whatever a view says.
     assert_eq!(see(school, by(look::By::Project)), [(Heading::Plain, "g0f1".into())]);
 }

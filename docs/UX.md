@@ -457,6 +457,10 @@ The other panels are dialogs.
 | Show only | A menu each for Date, Deadline, Added, Priority, Label and Assignee. Added has Today, Last 7 Days, Last 30 Days and More Than 30 Days Ago |
 | Calendar | Days, future occurrences, colour by |
 
+Sorted by priority, descending goes from P1 to P4, as in Todoist's own apps, and
+that is how it begins. Everything else begins ascending. The first click on a
+title in the table does the same.
+
 A dot stands before each setting that isn't as it is at first, so the figure
 in the button can be found again. At the foot: Reset, and in a shared project
 Save for Everyone. The settings are Todoist's own, so they follow the person to

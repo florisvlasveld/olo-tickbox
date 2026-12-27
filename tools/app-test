@@ -1480,6 +1480,19 @@ def a_table_sorts_and_keeps_its_columns():
     t.wait("the sort", lambda: (there().get("sorted_by") or "").lower() == "due_date")
     t.click(head("Date"))
     t.wait("the other way", lambda: (there().get("sort_order") or "").lower() == "desc")
+    # A priority goes down from P1 first, as in Todoist's own apps, and up
+    # to P1 at the second click. Display's menu begins with P1 as well.
+    order = lambda: ((there().get("sorted_by") or "").lower(), (there().get("sort_order") or "").lower())
+    above = lambda a, b: t.node("Row", a)["y"] < t.node("Row", b)["y"]
+    p1, p2 = "Order the tiles", "Choose the worktop"
+    t.click(head("Priority"))
+    t.wait("P1 first", lambda: order() == ("priority", "desc") and above(p1, p2))
+    t.click(head("Priority"))
+    t.wait("P1 last", lambda: order() == ("priority", "asc") and above(p2, p1))
+    t.do("sort:due_date")
+    t.wait("by date", lambda: order() == ("due_date", "asc"))
+    t.do("sort:priority")
+    t.wait("P1 first again", lambda: order() == ("priority", "desc") and above(p1, p2))
     # The divider at its right makes it wider, and Undo gives it back.
     h = head("Date")
     w = t.d.window()

@@ -167,6 +167,12 @@ impl By {
             By::Label => "label",
         }
     }
+
+    /// Which way it goes until a person turns it round. Todoist counts a
+    /// priority up from P4 to P1, and begins with P1.
+    pub fn descends(self) -> bool {
+        self == By::Priority
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -357,7 +363,8 @@ impl<'a> Whole<'a> {
             By::Date => time(a, b),
             By::Added => a.added.cmp(&b.added),
             By::Deadline => deadline(a, b),
-            By::Priority => priority(a, b),
+            // (Todoist's ascending is from P4 to P1.)
+            By::Priority => priority(b, a),
             By::Project => project(a, b),
             By::Assignee => (who(a).is_none(), who(a)).cmp(&(who(b).is_none(), who(b))),
             By::Label => (label(a).is_none(), label(a)).cmp(&(label(b).is_none(), label(b))),

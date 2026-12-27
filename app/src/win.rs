@@ -2554,11 +2554,12 @@ impl View for Main {
                 }
             }
             "sort" => {
-                let (rest, way) = rest.split_once(':').unwrap_or((&rest, "asc"));
+                let (rest, way) = rest.split_once(':').unwrap_or((&rest, ""));
                 let Some(by) = By::ALL.into_iter().find(|b| b.word() == rest) else { return false };
+                let down = way == "desc" || way.is_empty() && by.descends();
                 // (Todoist's own way has no name in its API.)
                 let by = (by != By::Smart).then(|| by.word());
-                self.set_view(serde_json::json!({ "sorted_by": by, "sort_order": if way == "desc" { "desc" } else { "asc" } }), cx);
+                self.set_view(serde_json::json!({ "sorted_by": by, "sort_order": if down { "desc" } else { "asc" } }), cx);
             }
             "column" => return crate::table::toggle(self, &rest, cx),
             "descending" => self.set_view(serde_json::json!({ "sort_order": if rest == "true" { "desc" } else { "asc" } }), cx),
