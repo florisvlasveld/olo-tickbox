@@ -178,7 +178,9 @@ def main():
     def ours(pid, *a, **k):
         """Without what isn't Tickbox's to mend: Olo's keyboard profiles
         list Olo's own apps alone, and the review compares an open card
-        with the list it covers."""
+        with the list it covers. New Subtask is a line under those of the
+        subtasks: its box begins 5 points under the last circle, and what is
+        drawn in it 14."""
         found = drawn(pid, *a, **k)
         if found is not None and TO_DO:
             begin(lint, pid)
@@ -186,7 +188,8 @@ def main():
         nodes = [n for w in lint.ask_app(pid, {"tree": True}) or [] for n in w["nodes"]]
         wide = max((n["width"] for n in nodes if n["role"] == "Window"), default=0)
         over = wide >= CARD_FILLS and any(n["role"] == "Dialog" and n["width"] < wide for n in nodes)
-        return found and [(t, f) for t, f in found if not (f["kind"] == "menus" and "keyboard profile" in f["text"]) and not (over and f["kind"] in ("text-over-control", "text-over-text", "overlap", "control-edges", "near-level", "near-edge", "near-height", "seam", "crowded", "crowded-lines"))]
+        lines = lambda f: f["kind"] == "crowded" and f["text"].startswith("CheckBox") and 'and Button "New Subtask"' in f["text"]
+        return found and [(t, f) for t, f in found if not lines(f) and not (f["kind"] == "menus" and "keyboard profile" in f["text"]) and not (over and f["kind"] in ("text-over-control", "text-over-text", "overlap", "control-edges", "near-level", "near-edge", "near-height", "seam", "crowded", "crowded-lines"))]
 
     lint.drawn = ours
     return lint.main()

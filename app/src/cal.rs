@@ -811,6 +811,7 @@ fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, 
     let cy = if one { r.center().y } else { r.top() + px(sized().block() / 2.0) };
     let mut x = r.left() + px(if slim { 6.0 } else { 4.0 });
     let title = crate::markdown::plain(t.name());
+    let mut circle = None;
     if !slim {
         match it.why {
             Why::Deadline => marks::mark(g, Mark::Deadline, x, cy, style::c(edge)),
@@ -820,7 +821,7 @@ fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, 
                 let middle = point(x + px(CIRCLE / 2.0), cy);
                 marks::check(g, middle, CIRCLE, t.p(), tick, ground, p);
                 v.cheer.drawn(&t.id, middle, || within.into_iter().cloned().collect());
-                g.agent(agent::Node {
+                circle = Some(agent::Node {
                     role: "CheckBox",
                     name: Some(title.clone().into()),
                     bounds: Bounds { origin: point(middle.x - px(7.0), middle.y - px(7.0)), size: size(px(14.0), px(14.0)) },
@@ -878,6 +879,10 @@ fn block(v: &Main, g: &mut Painter, r: Bounds<Pixels>, it: &Dated, hover: bool, 
         focused: on && v.focused,
         ..Default::default()
     });
+    // (After the block: `told` says why.)
+    if let Some(circle) = circle {
+        g.agent(circle);
+    }
 }
 
 /// Where a drag would drop, or how a new task would lie.

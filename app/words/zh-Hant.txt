@@ -1868,3 +1868,21 @@ More Tasks Above
 
 More Tasks Below
 下方還有更多任務
+
+folded
+已收合
+
+{}, folded
+{}，已收合
+
+Subtasks of {}
+{} 的子任務
+
+Projects under {}
+{} 下的專案
+
+Role
+角色
+
+Role of {}
+{} 的角色

@@ -930,7 +930,7 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
                 agent::Node {
                     role: "Heading",
                     name: Some(said.clone().into()),
-                    value: Some(n.to_string().into()),
+                    value: Some(if *folded { say!("{}, folded", n) } else { n.to_string() }.into()),
                     bounds: at,
                     enabled: true,
                     clickable: matches!(of, Heading::Section(_)),
@@ -1115,17 +1115,6 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
         if hover && v.on_circle && !done && v.may_change(&t.project) {
             marks::check_over(g, circle, CHECK, t.p(), ground, p);
         }
-        if !gone {
-            g.agent(agent::Node {
-                role: "CheckBox",
-                name: Some(crate::markdown::plain(t.name()).into()),
-                bounds: Bounds { origin: point(circle.x - px(CHECK / 2.0), circle.y - px(CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) },
-                enabled: v.may_change(&t.project),
-                clickable: true,
-                checked: Some(done),
-                ..Default::default()
-            });
-        }
     }
     let mut end = b.right() - px(CHECK_X);
     if it.waiting {
@@ -1158,24 +1147,12 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
     if gone {
         return;
     }
-    let mut value = marks::said(&it.facts);
-    if t.p() < 4 {
-        value = if value.is_empty() { words::priority(t.p()).to_string() } else { format!("{}, {value}", words::priority(t.p())) };
-    }
-    if let Some(marks::Home { name, .. }) = &it.project {
-        value = if value.is_empty() { name.clone() } else { format!("{value}, {name}") };
-    }
-    if let Some(name) = &it.who {
-        let said = say!("Assigned to {}", name);
-        value = if value.is_empty() { said } else { format!("{value}, {said}") };
-    }
-    if it.waiting {
-        value = if value.is_empty() { w("Not sent yet").into() } else { format!("{value}, {}", w("not sent yet")) };
-    }
+    // (The row before its circle: `told` says why.)
+    let name = crate::markdown::plain(t.name());
     g.agent(agent::Node {
         role: "ListItem",
-        name: Some(crate::markdown::plain(t.name()).into()),
-        value: (!value.is_empty()).then(|| value.into()),
+        name: Some(name.clone().into()),
+        value: marks::told(t.p(), &it.facts, it.project.as_ref(), it.who.as_deref(), it.waiting),
         bounds: b,
         enabled: true,
         clickable: true,
@@ -1183,7 +1160,21 @@ fn task(v: &Main, g: &mut Painter, b: Bounds<Pixels>, it: &Item, hover: bool, go
         focused: v.on.as_ref() == Some(&t.id) && v.focused,
         ..Default::default()
     });
-    marks::tell_parts(g, &it.facts, &parts(v, it), b.left() + px(text_x(it)), b.right() - px(CHECK_X), b.top() + px(sized().second()));
+    if !t.uncompletable() {
+        g.agent(agent::Node {
+            role: "CheckBox",
+            name: Some(name.clone().into()),
+            bounds: Bounds { origin: point(circle.x - px(CHECK / 2.0), circle.y - px(CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) },
+            enabled: v.may_change(&t.project),
+            clickable: true,
+            checked: Some(done),
+            ..Default::default()
+        });
+    }
+    if it.row.folds {
+        marks::tell_arrow(g, say!("Subtasks of {}", name), it.row.folded, circle.x - px(CHECK / 2.0 + 16.0), 15.0, cy);
+    }
+    marks::tell_parts(g, &it.facts, &parts(v, it), it.row.folded, b.left() + px(text_x(it)), b.right() - px(CHECK_X), b.top() + px(sized().second()));
 }
 
 /// What an empty place says, and whether its New Task helps.
@@ -2023,6 +2014,31 @@ impl Dropped {
     }
 }
 
+/// The open tasks of Today as they stand, but for those that are overdue.
+fn day(v: &Main) -> Vec<Id> {
+    v.groups.iter().filter(|g| matches!(g.heading, Heading::Day(_))).flat_map(|g| g.own().filter(|r| !r.task.checked).map(|r| r.task.id.clone())).collect()
+}
+
+/// Where a task goes that changes places with the one above it, or the one
+/// below. None where there is none, and where the order isn't by hand.
+pub fn beside(v: &Main, id: &Id, up: bool) -> Option<Drop> {
+    if v.card.is_some() || v.is_calendar() || !v.place.by_hand(&v.world) {
+        return None;
+    }
+    let today = v.place == Place::Today;
+    let to = To::of(v.shown().tasks.get(id)?);
+    let all: Vec<Id> = if today { day(v) } else { to.holds(v.shown()).iter().filter(|t| !t.checked).map(|t| t.id.clone()).collect() };
+    let at = all.iter().position(|x| x == id)?;
+    let after = if up {
+        let above = at.checked_sub(1)?;
+        above.checked_sub(1).map(|i| all[i].clone())
+    } else {
+        Some(all.get(at + 1)?.clone())
+    };
+    // (The line and how deep are for what a drag draws.)
+    Some(if today { Drop::Today { after, line: 0 } } else { Drop::Slot { to, after, line: 0, depth: 0 } })
+}
+
 /// Drops what was dragged. What goes nowhere returns to where it was.
 pub fn let_go(v: &mut Main, ids: &[Id], to: Option<Drop>, from: Point<Pixels>, card: Option<crate::board::Card>, cx: &mut Cx<Main>) {
     v.dropped = motion::moves().then(|| Dropped { ids: ids.to_vec(), from, card, waits: false, since: None, lands: false });
@@ -2076,7 +2092,7 @@ pub fn drop_on(v: &mut Main, ids: &[Id], to: Drop, cx: &mut Cx<Main>) {
         Drop::Into(h, _) => into(v, &ids, &h, cx),
         Drop::Today { after, .. } => {
             let (mut book, mut step, mut after) = ((*v.book).clone(), Step::new(Did::Reorder), after);
-            let mut day: Vec<Id> = v.groups.iter().filter(|g| matches!(g.heading, Heading::Day(_))).flat_map(|g| g.own().filter(|r| !r.task.checked).map(|r| r.task.id.clone())).collect();
+            let mut day = day(v);
             for id in &ids {
                 day.retain(|x| x != id);
                 let at = after.as_ref().and_then(|a| day.iter().position(|x| x == a)).map_or(0, |i| i + 1);

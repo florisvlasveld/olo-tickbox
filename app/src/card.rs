@@ -1379,7 +1379,8 @@ fn subtask(v: &Main, k: &Arc<Task>, room: f32, cx: &mut Cx<Main>) -> Element {
     let high = if two { sized().short_two() } else { sized().short_row() };
     let done = k.checked;
     let tick = v.done(k);
-    let key = style::key((&facts, k.title.as_str(), k.priority, tick.key()));
+    let may = v.may_change(&k.project);
+    let key = style::key((&facts, k.title.as_str(), k.priority, tick.key(), may));
     let (shown, task) = (facts.clone(), k.clone());
     let paint = canvas(move |g, b| {
         let p = theme::palette();
@@ -1389,16 +1390,21 @@ fn subtask(v: &Main, k: &Arc<Task>, room: f32, cx: &mut Cx<Main>) -> Element {
         }
         crate::list::title(g, &task, b.left() + px(TEXT), b.right(), cy, (style::c(p.document_text), style::secondary_text(&p)), tick);
         marks::second_line(g, &shown, b.left() + px(TEXT), b.right(), b.top() + px(sized().short_second()), p.document_background, &p, None);
+        let name = crate::markdown::plain(task.name());
         g.agent(agent::Node {
             role: "ListItem",
-            name: Some(crate::markdown::plain(task.name()).into()),
-            value: Some(marks::said(&shown).into()),
+            name: Some(name.clone().into()),
+            value: marks::told(task.p(), &shown, None, None, false),
             bounds: b,
             enabled: true,
             clickable: true,
             checked: Some(done),
             ..Default::default()
         });
+        if !task.uncompletable() {
+            let circle = Bounds { origin: point(b.left(), cy - px(CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) };
+            g.agent(agent::Node { role: "CheckBox", name: Some(name.into()), bounds: circle, enabled: may, clickable: true, checked: Some(done), ..Default::default() });
+        }
     })
     .paint_key(key)
     .w(px(room))

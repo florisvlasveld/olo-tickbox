@@ -1898,3 +1898,21 @@ Mais tarefas acima
 
 More Tasks Below
 Mais tarefas abaixo
+
+folded
+recolhido
+
+{}, folded
+{}, recolhido
+
+Subtasks of {}
+Subtarefas de {}
+
+Projects under {}
+Projetos dentro de {}
+
+Role
+Função
+
+Role of {}
+Função de {}

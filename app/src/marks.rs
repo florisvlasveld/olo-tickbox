@@ -419,8 +419,9 @@ pub fn part_at(facts: &[Fact], parts: &[Part], at: Point<Pixels>, x: Pixels, rig
     parts.iter().copied().filter(|_| high).find(on)
 }
 
-/// Tells agents of the parts that a click is for.
-pub fn tell_parts(g: &mut Painter, facts: &[Fact], parts: &[Part], x: Pixels, right: Pixels, cy: Pixels) {
+/// Tells agents of the parts that a click is for, and with the count of
+/// subtasks whether these are `folded`.
+pub fn tell_parts(g: &mut Painter, facts: &[Fact], parts: &[Part], folded: bool, x: Pixels, right: Pixels, cy: Pixels) {
     for part in parts {
         let Some((from, to)) = part_in(facts, *part, f32::from(right - x)) else { continue };
         let it: Vec<Fact> = facts.iter().filter(|f| part.is(f)).cloned().collect();
@@ -428,7 +429,8 @@ pub fn tell_parts(g: &mut Painter, facts: &[Fact], parts: &[Part], x: Pixels, ri
         let name = Some(said(&it)).filter(|s| !s.is_empty()).unwrap_or_else(|| w("Date").into());
         let high = sized().detail() + 6.0;
         let bounds = Bounds { origin: point(x + px(from), cy - px(high / 2.0)), size: size((px(to - from)).min(right - x - px(from)), px(high)) };
-        g.agent(olo_kit::agent::Node { role: if *part == Part::Date { "Link" } else { "Button" }, name: Some(name.into()), bounds, enabled: true, clickable: true, ..Default::default() });
+        let (role, checked) = if *part == Part::Date { ("Link", None) } else { ("ToggleButton", Some(!folded)) };
+        g.agent(olo_kit::agent::Node { role, name: Some(name.into()), bounds, enabled: true, clickable: true, checked, ..Default::default() });
     }
 }
 
@@ -652,6 +654,29 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
             x += gap;
         }
     }
+}
+
+/// What agents are told of a task beside its title, on a row and on a card:
+/// its priority, which is only a colour there, its facts, and what else shows.
+pub fn told(priority: u8, facts: &[Fact], home: Option<&Home>, who: Option<&str>, waiting: bool) -> Option<SharedString> {
+    let mut all: Vec<String> = Vec::new();
+    if priority < 4 {
+        all.push(words::priority(priority).to_string());
+    }
+    all.extend(Some(said(facts)).filter(|s| !s.is_empty()));
+    all.extend(home.map(|h| h.name.to_string()));
+    all.extend(who.map(|n| crate::say!("Assigned to {}", n)));
+    if waiting {
+        all.push(if all.is_empty() { w("Not sent yet") } else { w("not sent yet") }.to_string());
+    }
+    (!all.is_empty()).then(|| all.join(", ").into())
+}
+
+/// The arrow before a task or a project that has others under it, for agents:
+/// a click from `left` on, `wide` points, is on it, and `cy` is its middle.
+pub fn tell_arrow(g: &mut Painter, name: String, folded: bool, left: Pixels, wide: f32, cy: Pixels) {
+    let bounds = Bounds { origin: point(left, cy - px(8.0)), size: size(px(wide), px(16.0)) };
+    g.agent(olo_kit::agent::Node { role: "ToggleButton", name: Some(name.into()), bounds, enabled: true, clickable: true, checked: Some(!folded), ..Default::default() });
 }
 
 /// The same facts as words, for the window's tree.

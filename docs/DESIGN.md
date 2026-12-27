@@ -337,6 +337,19 @@ Every menu command also works over the window's socket under its own name.
 Whatever is drawn by hand (rows, cards, calendar blocks) is recorded in the
 window's tree with its title, state, date and priority.
 
+An agent that gets a task's name takes the first thing with that name and
+clicks its middle. Two rules follow (`app/src/told.rs`):
+
+- A row, a card or a block comes before the circle on it, which has the same
+  name and would complete the task.
+- The middle of a row is a place where a click opens the task. Where the
+  middle is on a date, a count or a subtask, the row is told of without its
+  foot. A table's row is its title, and its other cells are there by
+  themselves.
+
+What is folded says "folded" after its count. The arrow of a task or a project
+is a button that is on while what is under it shows.
+
 ## 13. The stand-in server
 
 `engine/src/standin` answers on a loopback port with the parts of `/api/v1`
@@ -382,6 +395,7 @@ None is judged by elapsed time. A wait ends on an event and has a deadline.
 | The window forgets what was typed | An in-place upgrade with text in Quick Add and in a comment |
 | An old app damages a newer file | It refuses, and the file is unchanged |
 | A filter shows the wrong tasks | The help centre's queries |
+| An agent completes a task that it wanted to open | Each view is asked for a task by its name alone, and a click on the middle of what is found opens it |
 
 Pictures are taken with Olo's `tsession` from the stand-in's accounts, in
 light and dark, at 1×, 1.25×, 1.5×, 1.75× and 2×. Night Light is a colour

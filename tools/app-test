@@ -205,6 +205,10 @@ class T:
             assert command == "quit"
             return {"ok": True}
         assert r.get("ok") or not ok, f"{command}: {r}"
+        # (A window on its way out still has the keyboard, and would get the
+        # next command.)
+        if title and command == "close":
+            self.wait(f"the end of {title}", lambda: all(v["id"] != w["id"] for v in self.d.windows()))
         return r
 
     def drawn(self, w):
@@ -685,6 +689,7 @@ def a_text_that_is_too_long_waits():
     t.cli("--sync")
     id = t.tasks("Long story")[0]["id"]
     t.start("--show", id)
+    t.drawn(t.wait("the window", t.d.window))
     t.do("edit-description")
     t.sees("3 characters left")
     t.type("12345")
@@ -865,7 +870,7 @@ def filters_folders_labels_status_and_goals():
     t.wait("a label of one's own", lambda: there("labels", "camping"))
     # A status is typed, and the goals are changed.
     t.do("status")
-    t.wait("the form", lambda: t.d.window("Status")["focused"])
+    t.wait("the form", lambda: (t.d.window("Status") or {}).get("focused"))
     t.type("Diving")
     t.do("save", "Status")
     t.wait("the status", lambda: any(((c["args"].get("status") or {}).get("message")) == "Diving" for c in t.commands()))
@@ -1073,8 +1078,11 @@ def a_card_has_room_for_what_its_task_says():
     t.do("layout:board")
     # (A date with a time and how long, a deadline and a label are more
     # than one line holds; a date alone isn't.)
-    long, short = (t.still(n, lambda: t.node("ListItem", n)) for n in ("Call the plumber", "Pick the handles"))
-    assert "phone" in long["value"] and long["height"] > short["height"], (long, short)
+    # (From its circle to the next card's: an agent is told of the part of a
+    # card that opens the task.)
+    circle = lambda name: t.still(name, lambda: t.node("CheckBox", name))["y"]
+    long, short = (circle(b) - circle(a) for a, b in (("Call the plumber", "Move the socket"), ("Pick the handles", "Check the drawing")))
+    assert "phone" in t.node("ListItem", "Call the plumber")["value"] and long > short > 0, (long, short)
 
 
 @test
@@ -1151,7 +1159,7 @@ def an_upgrade_in_place_keeps_what_was_typed():
     p = t.app(own)
     task, other = t.tasks("Order the tiles")[0], t.tasks("Choose the worktop")[0]
     t.do("place:today")
-    t.press("Button", "1 of 3 subtasks done")
+    t.press("ToggleButton", "1 of 3 subtasks done")
     t.sees("Collect the samples")
     t.do("show:#Kitchen")
     t.do(f"show:{other['id']}")
@@ -1504,8 +1512,18 @@ def a_table_sorts_and_keeps_its_columns():
     t.do("undo")
     t.wait("the width as it was", lambda: head("Date")["width"] == h["width"] and wide() is None)
     # A column moved is where it was put, there too.
+    # (Olo moves it past one other at each move of the pointer that it hears,
+    # and a busy computer hears few: it is held until it is there.)
     a, b = head("Labels"), head("Date")
-    t.ts("drag", c["x"] + a["x"] + 20, y, c["x"] + b["x"] + 10, y)
+    send = lambda **e: t.ts("ipc", json.dumps({"type": "synthetic", "events": [e]}))
+    send(type="move", x=c["x"] + a["x"] + 20, y=y)
+    send(type="button", button=0x110, pressed=True)
+    step = itertools.count()
+    def first():
+        send(type="move", x=c["x"] + b["x"] + 10 - next(step) % 2, y=y)
+        return t.node("ColumnHeader", "Labels")["x"] < t.node("ColumnHeader", "Date")["x"]
+    t.wait("the column before the date", first)
+    send(type="button", button=0x110, pressed=False)
     t.wait("the order", lambda: ((there().get("property_settings") or {}).get("order") or [None])[0] == "labels")
     # A cell opens what it shows.
     due, row = head("Date"), t.still("a row", lambda: t.node("Row", "Pick the handles"))
@@ -1606,6 +1624,189 @@ def a_reminder_that_is_deleted_again_is_not_set():
     assert mine() == ["10:00"], mine()
 
 
+def by_name(t, name, title=""):
+    """What Olo's olo-screen takes when an agent gives it a name alone: the
+    first with that name that can be used. It then clicks the middle."""
+    acts = ("Button", "ToggleButton", "CheckBox", "TextInput", "ComboBox", "MenuItem", "Tab", "Link", "ListItem", "Row", "Cell")
+    return next((n for n in t.nodes(title) if n["role"] in acts and name == n.get("name") and n["width"] > 0 and n["height"] > 0 and not n.get("offscreen")), None)
+
+
+@test
+def an_agent_opens_a_task_by_its_name():
+    """And doesn't complete it, or open its date: in each view, and in a
+    window as small as a tile."""
+    t = yield T("byname", now=NOW)
+    t.app()
+    t.do("show:#Kitchen")
+    names = ("Order the tiles", "Call the plumber about the tap", "Move the socket behind the fridge", "Pick the handles")
+    def opens(name):
+        t.click(t.still(name, lambda: by_name(t, name)))
+        t.wait(f"{name} open", lambda: t.node("Dialog", name))
+        assert not t.panel("Date"), "its date opened too"
+        assert not t.tasks(name)[0]["checked"], "it was completed"
+        t.key(ESC)
+        t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    for layout in ("list", "board", "table"):
+        t.do(f"layout:{layout}")
+        t.wait(f"the {layout}", lambda: (t.node("ColumnHeader", "Date") is not None) == (layout == "table"))
+        for name in names:
+            opens(name)
+    # The subtasks on a card have a circle each, and the card is still found.
+    t.do("layout:board")
+    t.press("ToggleButton", "1 of 3 subtasks done")
+    t.sees("Collect the samples")
+    for name in ("Choose the worktop", "Collect the samples"):
+        opens(name)
+    t.do("layout:calendar")
+    opens("Order the tiles")
+    # In a table the date has a place of its own.
+    t.do("layout:table")
+    t.wait("the table", lambda: t.node("ColumnHeader", "Date"))
+    t.press("Cell", "Tomorrow 9:00")
+    t.wait("the panel of the date", lambda: t.panel("Date"))
+    t.key(ESC)
+    t.wait("the panel gone", lambda: not t.panel("Date"))
+    t.do("layout:list")
+    area = json.loads(t.ts("ipc", '{"type":"arrangement"}'))["area"]
+    t.ts("ipc", json.dumps({"type": "arrange", "windows": [{"id": t.d.window("Tickbox")["id"], "x": 0, "y": 0, "w": 430 / area["width"], "h": 420 / area["height"]}]}))
+    t.wait("the small window", lambda: t.panel("Tickbox")["width"] < 520)
+    for name in names[:2]:
+        opens(name)
+
+
+@test
+def a_card_says_what_its_row_says():
+    """The priority of a task is only a colour, so an agent has to be told."""
+    t = yield T("cardsaid")
+    t.app()
+    t.do("show:#Kitchen")
+    said = lambda name: t.still(name, lambda: t.node("ListItem", name)).get("value") or ""
+    names = ("Order the tiles", "Call the plumber about the tap", "Pick the handles", "Fuse box")
+    rows = [said(n) for n in names]
+    assert [r[:10] for r in rows[:3]] == ["Priority 1", "Priority 1", "Priority 3"] and "Priority" not in rows[3], rows
+    t.do("layout:board")
+    t.wait("the board", lambda: t.node("ListItem", "Order the tiles")["width"] < 400)
+    # (A card leaves out a description that it has no room for.)
+    cards = [said(n) for n in names]
+    assert all(r.startswith(c) for c, r in zip(cards, rows)) and cards[2:] == rows[2:], (cards, rows)
+
+
+@test
+def an_agent_completes_a_subtask_in_the_open_task():
+    t = yield T("subcircle")
+    t.app()
+    t.do(f"show:{t.tasks('Choose the worktop')[0]['id']}")
+    t.wait("the task", lambda: t.node("Dialog", "Choose the worktop"))
+    name = "Collect the samples"
+    t.press("CheckBox", name)
+    t.wait("it done in Todoist", lambda: t.tasks(name)[0]["checked"])
+    assert t.node("Dialog", "Choose the worktop"), "the subtask opened"
+    t.wait("its circle done", lambda: (t.node("CheckBox", name) or {}).get("checked"))
+
+
+@test
+def what_is_folded_says_so():
+    """And an agent finds the arrow that unfolds it."""
+    t = yield T("folded")
+    t.app()
+    t.do("show:#Kitchen")
+    head = lambda: t.node("Heading", "Water and power")
+    was = t.still("the section", head)["value"]
+    assert was == "3"
+    t.press("Heading", "Water and power")
+    t.wait("it says that it is folded", lambda: head()["value"] == "3, folded")
+    assert not t.node("ListItem", "Call the plumber")
+    t.do("layout:table")
+    t.wait("the table says it too", lambda: any(n["role"] == "Row" and "Water and power" in n["name"] and "folded" in n["name"] for n in t.nodes()))
+    arrow = "Subtasks of Choose the worktop"
+    for layout in ("table", "list"):
+        t.do(f"layout:{layout}")
+        t.wait(f"the {layout}", lambda: (t.node("ColumnHeader", "Date") is not None) == (layout == "table"))
+        t.wait("the arrow of a task that is open", lambda: (t.node("ToggleButton", arrow) or {}).get("checked") is True)
+        t.press("ToggleButton", arrow)
+        t.wait("it folded", lambda: t.node("ToggleButton", arrow)["checked"] is False and not t.node("CheckBox", "Collect the samples"))
+        t.press("ToggleButton", arrow)
+        t.wait("it open again", lambda: t.node("ToggleButton", arrow)["checked"] is True and t.node("CheckBox", "Collect the samples"))
+    t.press("Heading", "Water and power")
+    t.wait("the section open", lambda: head()["value"] == "3" and t.node("ListItem", "Call the plumber"))
+    # The sidebar has both kinds.
+    arrow = "Projects under Garden"
+    t.press("ToggleButton", arrow)
+    t.wait("the project folded", lambda: t.node("ToggleButton", arrow)["checked"] is False and not t.node("ListItem", "Raised beds"))
+    t.press("ToggleButton", arrow)
+    t.wait("the project open", lambda: t.node("ListItem", "Raised beds"))
+    t.press("Heading", "Projects")
+    t.wait("the heading says it", lambda: (t.node("Heading", "Projects") or {}).get("value") == "folded" and not t.node("ListItem", "Garden"))
+
+
+@test
+def each_picker_has_a_name():
+    t = yield T("pickers", "--account", "shared")
+    t.app()
+    nameless = lambda title="": [n for n in t.nodes(title) if n["role"] == "ComboBox" and not n.get("name")]
+    t.do("place:activity")
+    names = lambda title="": {n.get("name") for n in t.nodes(title) if n["role"] == "ComboBox"}
+    t.wait("the pickers", lambda: len([n for n in t.nodes() if n["role"] == "ComboBox"]) == 3)
+    assert names() == {"Project", "Person", "Kind"}, names()
+    t.do("show:#New website")
+    t.do("share")
+    t.wait("the roles", lambda: len([n for n in t.nodes("Share") if n["role"] == "ComboBox"]) > 1)
+    assert not nameless("Share") and "Role" in names("Share") and any(n.startswith("Role of ") for n in names("Share")), names("Share")
+
+
+@test
+def tasks_and_projects_move_without_a_drag():
+    t = yield T("updown")
+    t.app()
+    t.do("show:#Kitchen")
+    key = lambda name: t.tasks(name)[0]["order_key"]
+    drawn = lambda *names: [n["name"] for n in t.nodes() if n["role"] == "ListItem" and n["name"] in names]
+    entries = lambda: {e["command"]: e["enabled"] for w in [t.d.window("Tickbox")] for e in t.d.ask(w["pid"], {"menus_in": w["surface"]})["entries"] if e.get("command") in ("move-up", "move-down")}
+    def on(name):
+        with t.holding(SUPER):
+            t.press("ListItem", name)
+        t.wait(f"{name} chosen", lambda: (t.node("ListItem", name) or {}).get("selected"))
+    a, b = "Call the plumber about the tap", "Move the socket behind the fridge"
+    # The first can only go down, and what it changes places with is above
+    # it then.
+    on(a)
+    t.wait("only Move Down", lambda: entries() == {"move-up": False, "move-down": True})
+    t.do("move-down")
+    t.wait("the new order in Todoist", lambda: key(b) < key(a))
+    t.wait("and here", lambda: drawn(a, b) == [b, a])
+    t.wait("both ways", lambda: entries() == {"move-up": True, "move-down": True})
+    t.do("undo")
+    t.wait("the order as it was", lambda: key(a) < key(b) and drawn(a, b) == [a, b])
+    # On a board too, from the task's own menu.
+    t.do("layout:board")
+    t.wait("the board", lambda: t.node("ListItem", a)["width"] < 400)
+    t.do("move-down")
+    t.wait("the new order from the board", lambda: key(b) < key(a))
+    # A list that is sorted has no order of its own.
+    t.do("layout:list")
+    t.do("sort:priority")
+    t.wait("neither", lambda: entries() == {"move-up": False, "move-down": False})
+    # Today, in the order that somebody gave it.
+    t.do("place:today")
+    t.do("sort:manual")
+    day = lambda: drawn("Book the ferry", "Return the drill to Joost", "Choose the worktop")
+    was = t.wait("the day", lambda: len(day()) == 3 and day())
+    on(was[1])
+    t.wait("both ways in Today", lambda: entries() == {"move-up": True, "move-down": True})
+    t.do("move-up")
+    t.wait("the day’s new order", lambda: day() == [was[1], was[0], was[2]])
+    # A project, by its menu.
+    order = lambda: [p["name"] for p in sorted(t.tell(all="projects"), key=lambda p: p.get("order_key") or "") if p["name"] in ("Kitchen", "Garden", "Work")]
+    side = lambda: drawn("Kitchen", "Garden", "Work")[-3:]
+    assert order() == ["Kitchen", "Garden", "Work"], order()
+    kitchen = next(p["id"] for p in t.tell(all="projects") if p["name"] == "Kitchen")
+    t.do(f"project-down:{kitchen}")
+    t.wait("the projects’ new order", lambda: order() == ["Garden", "Kitchen", "Work"] and side() == ["Garden", "Kitchen", "Work"])
+    t.do("undo")
+    t.wait("the projects as they were", lambda: order() == ["Kitchen", "Garden", "Work"])
+    assert not t.do(f"project-up:{kitchen}", ok=False).get("ok"), "the first went up"
+
+
 @test
 def subtasks_unfold_where_their_task_stands():
     """In a list that isn't their project's: under their task, from its
@@ -1616,18 +1817,18 @@ def subtasks_unfold_where_their_task_stands():
     figure = "1 of 3 subtasks done"
     said = t.wait("the count", lambda: re.search(r"\d+ to do", t.text()))[0]
     t.misses("Collect the samples")
-    t.press("Button", figure)
+    t.press("ToggleButton", figure)
     t.sees("Collect the samples", "Ask two suppliers for a price", said)
     # One is completed there, and the task over it knows.
     t.press("CheckBox", "Collect the samples")
     t.wait("it completed in Todoist", lambda: t.tasks("Collect the samples")[0]["checked"])
     t.misses("Collect the samples")
-    t.press("Button", "2 of 3 subtasks done")
+    t.press("ToggleButton", "2 of 3 subtasks done")
     t.misses("Ask two suppliers")
     # One with a date of its own is on two days, and the keyboard goes past
     # both.
     t.do("place:upcoming")
-    t.press("Button", "2 of 3 subtasks done")
+    t.press("ToggleButton", "2 of 3 subtasks done")
     twice = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and n["name"] == "Ask two suppliers for a price"]
     t.wait("it twice", lambda: len(twice()) == 2)
     t.click(twice()[0])
@@ -1651,7 +1852,7 @@ def a_card_shows_its_subtasks():
     t.do("layout:board")
     card = lambda: t.still("the card", lambda: t.node("ListItem", "Choose the worktop"))
     low = card()["height"]
-    t.press("Button", "1 of 3 subtasks done")
+    t.press("ToggleButton", "1 of 3 subtasks done")
     t.sees("Collect the samples", "Ask two suppliers for a price")
     high = card()
     under = t.node("ListItem", "Collect the samples")
@@ -1679,7 +1880,7 @@ def a_card_shows_its_subtasks():
     t.wait("it completed in Todoist", lambda: t.tasks("Collect the samples")[0]["checked"])
     t.wait("a lower card", lambda: card()["height"] < high["height"])
     # They are there again after an upgrade or a quit, until they are folded.
-    t.press("Button", "2 of 3 subtasks done")
+    t.press("ToggleButton", "2 of 3 subtasks done")
     t.wait("the card as it was", lambda: card()["height"] == low)
 
 
@@ -1968,7 +2169,7 @@ def a_list_in_a_wide_window_stays_a_column():
     t.wait("the new order", lambda: there("Call the plumber about the tap")["order_key"] < there("Order the tiles")["order_key"] and there("Call the plumber about the tap")["section_id"] == there("Order the tiles")["section_id"])
     # A board and a table have use for all of it.
     t.do("layout:table")
-    t.wait("the table", lambda: (n := t.node("Row", "Order the tiles")) and n["width"] > 1400)
+    t.wait("the table", lambda: t.node("Row", "Order the tiles") and sum(n["width"] for n in t.nodes() if n["role"] == "ColumnHeader") > 1400)
 
 
 @test
@@ -2745,7 +2946,7 @@ def a_long_column_says_that_it_goes_on():
     c = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")["content"]
     point = lambda x, y: t.ts("move", c["x"] + x, c["y"] + y)
     # (Those in columns that the window has whole.)
-    cards = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and 200 < n["x"] < c["width"] - 260 and n["height"] > 50]
+    cards = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and 200 < n["x"] < c["width"] - 260 and n["height"] > 30]
     first = t.still("the first card", lambda: next((n for n in cards() if "Choose the worktop" in n["name"]), None))
     # Nothing is narrower for the bar: a title is broken for this width.
     assert {n["width"] for n in cards()} == {first["width"]}, {n["name"]: n["width"] for n in cards()}
@@ -2786,12 +2987,18 @@ def a_long_column_says_that_it_goes_on():
     t.wait("the top", lambda: below() and not above())
     # A task that the keys go to is clear of the fade.
     t.do(f"added:{t.tasks(first['name'])[0]['id']}")
-    seen = set()
+    # (An agent is told of the part of a card that opens the task, from its
+    # top. So the card ends where the next one begins, less the room between
+    # two of them, which one that is told of whole shows.)
+    seen, column = set(), lambda: [m for m in t.nodes() if m["role"] == "ListItem" and m["x"] == first["x"]]
     for _ in range(9):
         t.key(DOWN)
         n = t.still("the task", lambda: next((n for n in cards() if n.get("selected")), None))
         if below():
-            assert n["y"] + n["height"] <= below()["y"] + 1, n
+            told = column()
+            room = min(b["y"] - a["y"] - a["height"] for a, b in zip(told, told[1:]))
+            foot = next(b["y"] for a, b in zip(told, told[1:]) if a["name"] == n["name"]) - room
+            assert 0 < room < 20 and n["y"] + 60 < foot <= below()["y"] + 1, (n, room, foot, below())
         seen.add(n["name"])
     assert len(seen) > 6, seen
 

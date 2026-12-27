@@ -533,6 +533,7 @@ impl Main {
         olo_kit::app_menu::on_about(cx, crate::panel::about);
         olo_kit::agent::tree_from(cx, |cx, mut tree| {
             card::cover(tree.nodes());
+            crate::told::rows(tree.nodes());
             tree.finish(cx);
         });
         let to = cx.messenger();
@@ -1901,6 +1902,11 @@ impl Main {
         m = m.submenu(p);
         m = add(m, "Labels…", "labels").enabled(may);
         m = add(m, "Move To…", "move").enabled(may);
+        if !self.alone {
+            let goes = |up| may && one && task.is_some_and(|t| list::beside(self, &t.id, up).is_some());
+            m = add(m, "Move Up", "move-up").enabled(goes(true));
+            m = add(m, "Move Down", "move-down").enabled(goes(false));
+        }
         let shared = task.is_some_and(|t| self.book.shown.projects.get(&t.project).is_some_and(|p| p.assigns()));
         if shared {
             m = add(m, "Assign To…", "assign").enabled(may && about.iter().filter_map(|i| self.task(i)).all(|t| Some(&t.project) == task.map(|t| &t.project)));
@@ -2458,6 +2464,11 @@ impl View for Main {
                 }
                 None => self.act(&about, &Act::Duplicate, cx),
             },
+            "move-up" | "move-down" if may => {
+                let Some(first) = first.filter(|_| about.len() == 1) else { return false };
+                let Some(to) = list::beside(self, &first, name == "move-up") else { return false };
+                list::drop_on(self, &[first], to, cx);
+            }
             "indent" | "outdent" => {
                 let Some(t) = first.as_ref().and_then(|i| self.book.shown.tasks.get(i)).filter(|t| self.may_change(&t.project)) else { return false };
                 let step = if name == "indent" { edit::indent(&self.book.shown, t) } else { edit::outdent(&self.book.shown, t) };

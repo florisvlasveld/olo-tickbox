@@ -71,7 +71,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
 - X chooses several tasks, for one change to all of them. Paste a few lines
   into a list and each line can become a task.
 - Drag a task to another place in its list, onto a project in the sidebar or
-  between the columns of a board.
+  between the columns of a board. Item ▸ Move Up and Move Down move it one
+  place. A project's menu has them too.
 - View shows a project as a list, a board, a calendar or a table. Display…
   groups, sorts and narrows what is in it. Todoist keeps those choices, so its
   own apps show them too.

@@ -34,6 +34,7 @@ mod status;
 mod sweep;
 mod table;
 mod templates;
+mod told;
 mod view;
 mod win;
 #[macro_use]

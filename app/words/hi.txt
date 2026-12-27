@@ -1898,3 +1898,21 @@ More Tasks Above
 
 More Tasks Below
 नीचे और कार्य हैं
+
+folded
+समेटा हुआ
+
+{}, folded
+{}, समेटा हुआ
+
+Subtasks of {}
+{} के उप-कार्य
+
+Projects under {}
+{} के अंदर के प्रोजेक्ट
+
+Role
+भूमिका
+
+Role of {}
+{} की भूमिका

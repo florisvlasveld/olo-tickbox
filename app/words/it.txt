@@ -1898,3 +1898,21 @@ Altre attività sopra
 
 More Tasks Below
 Altre attività sotto
+
+folded
+compresso
+
+{}, folded
+{}, compresso
+
+Subtasks of {}
+Sottoattività di {}
+
+Projects under {}
+Progetti all’interno di {}
+
+Role
+Ruolo
+
+Role of {}
+Ruolo di {}

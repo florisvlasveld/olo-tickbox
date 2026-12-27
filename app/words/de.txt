@@ -1898,3 +1898,21 @@ Weitere Aufgaben darüber
 
 More Tasks Below
 Weitere Aufgaben darunter
+
+folded
+eingeklappt
+
+{}, folded
+{}, eingeklappt
+
+Subtasks of {}
+Unteraufgaben von {}
+
+Projects under {}
+Projekte unter {}
+
+Role
+Rolle
+
+Role of {}
+Rolle von {}

@@ -81,17 +81,25 @@ which Olo it is.
 The test desktops don't repeat a held key. On a busy computer a key is let go
 late, and "the" was typed as "tthe".
 
+Olo moves a column past one other at each move of the pointer that it hears,
+and a busy computer hears fewer. So a test holds the title until the column is
+where it should be.
+
 Run `tools/app-test --jobs 8` a few times before a release. On a busy computer
 things happen in another order. Two faults of Tickbox showed only there: a
 snooze that was lost, and a token said to be refused that wasn't.
 
-`tools/ui-lint` is Olo's lint with Tickbox's windows. It leaves out:
+`tools/ui-lint` is Olo's lint with Tickbox's windows. In a new build tree it
+needs `cargo build -p olo-fakesound` first: without that it lints nothing, and
+says so for every window. It leaves out:
 
 - "not in the keyboard profile": Olo's profiles know only Olo's own apps, so
   every key of ours would be reported. `tsession review` still prints these
   lines, under "menus".
 - What the card has in common with the list under it, while a card is open.
   The two are layers, and the lint reads them as one.
+- The room between the last subtask's circle and New Subtask, which are two
+  lines of one list.
 
 `--text 11..16` and `--spacing compact|standard|roomy` open every window in
 those sizes. After a change to a row, run the lint for the two ends, 11 with
@@ -276,6 +284,23 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - A field's own `is_focused()` says what its last picture said. The view that
   holds it asks the `Child` (`self.about.is_focused(cx)`), and draws again with
   `on_focus_changed` when it paints the keyboard's frame itself.
+
+## What agents read
+
+- `olo-screen click --name` takes the first thing that has exactly that name and
+  can be used, in the order of the tree, and clicks its middle
+  (`apps/screen/src/find.rs`). Tickbox told of a task's circle before its row,
+  so a click by name completed the task. In a table the middle of a row was the
+  date. The views tell of a row first now, and `told::rows` gives each row a
+  middle that opens it, once the window has told what it has. `by_name` in
+  `tools/app-test` picks as Olo does.
+- The kit's column list names a row by the words of all its cells, and tells of
+  it after them. `told` gives it the title as its name and the rest as its value.
+  A cell of the app's own has to record itself (`table::says`).
+- `UiNode` has no word for "folded". A heading says it in its value, and an arrow
+  is a `ToggleButton`.
+- A test that measures a card or a row by its node measures what an agent is
+  told, which can be less than what is drawn.
 
 ## The command key
 

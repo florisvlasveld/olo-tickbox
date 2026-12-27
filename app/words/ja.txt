@@ -1868,3 +1868,21 @@ More Tasks Above
 
 More Tasks Below
 下にさらにタスクがあります
+
+folded
+折りたたみ中
+
+{}, folded
+{}、折りたたみ中
+
+Subtasks of {}
+{} のサブタスク
+
+Projects under {}
+{} の下のプロジェクト
+
+Role
+役割
+
+Role of {}
+{} の役割

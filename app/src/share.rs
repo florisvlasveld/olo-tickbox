@@ -179,6 +179,7 @@ impl Share {
             } else {
                 let at = ROLES.iter().position(|x| x == r).unwrap_or(1);
                 MenuField::new(SharedString::from(format!("role-{id}")), ROLES.iter().map(|r| role(r)).collect(), at)
+                    .name(say!("Role of {}", if person.name.is_empty() { &person.email } else { &person.name }))
                     .width(150.0)
                     .on_change(cx.msg_with(move |i: &usize| Msg::Give(id.clone(), *i)))
                     .into_element()
@@ -256,7 +257,7 @@ impl View for Share {
         self.email.update(cx, |f, cx| f.set_enabled(may && !full, cx));
         let mut line = div().flex().flex_row().items_center().gap(px(m::STACK)).child(div().flex_1().min_w_0().child(TextControl::new(cx, &self.email)));
         if team {
-            line = line.child(MenuField::new("role", ROLES.iter().map(|r| role(r)).collect(), self.role).width(150.0).enabled(may && !full).on_change(cx.msg_with(|i: &usize| Msg::Role(*i))));
+            line = line.child(MenuField::new("role", ROLES.iter().map(|r| role(r)).collect(), self.role).name(w("Role")).width(150.0).enabled(may && !full).on_change(cx.msg_with(|i: &usize| Msg::Role(*i))));
         }
         col = col.child(line.child(Button::new(w("Invite")).id("invite").default(true).enabled(may && !full && address(&text)).on_click(cx.msg_with(|_: &ClickEvent| Msg::Invite))));
         let said = if hub().read_only() {

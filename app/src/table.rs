@@ -19,6 +19,7 @@ use tickbox_core::{
 use crate::{
     list::{self, Item, Line},
     marks::{self, Mark},
+    say,
     sizes::sized,
     win::{Main, with_command},
     words::{self, w},
@@ -334,14 +335,23 @@ fn labels<'a>(g: &mut Painter, c: &mut Cell, all: impl Iterator<Item = (&'a str,
         let sign = px(marks::MARK);
         x = style::label_fit(g, x + sign, cy, style::Align::Left, name.to_owned(), sized().plain(), marks::plain(), c.text_color, right - x - sign).right() + px(10.0);
     }
-    c.say(said.join(", "));
+    if !said.is_empty() {
+        says(g, c, said.join(", "), true);
+    }
+}
+
+/// What a cell says, for agents too, and whether a click on it opens a panel.
+fn says(g: &mut Painter, c: &mut Cell, said: impl Into<String>, clickable: bool) {
+    let said = said.into();
+    g.agent(agent::Node { role: "Cell", name: Some(said.clone().into()), bounds: c.bounds, enabled: true, clickable, ..Default::default() });
+    c.say(said);
 }
 
 /// A cell's words, in the person's text size.
-fn say_in(g: &mut Painter, c: &mut Cell, said: impl Into<String>, ink: olo_kit::Hsla) {
+fn say_in(g: &mut Painter, c: &mut Cell, said: impl Into<String>, ink: olo_kit::Hsla, opens: bool) {
     let (said, b) = (said.into(), c.bounds);
     style::label_fit(g, b.left() + px(m::CELL_INSET), b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::plain(), ink, b.size.width - px(2.0 * m::CELL_INSET));
-    c.say(said);
+    says(g, c, said, opens);
 }
 
 fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
@@ -362,6 +372,12 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
                 style::label(g, end + px(6.0), b.center().y, style::Align::Left, n.to_string(), sized().plain(), marks::plain(), quiet);
             }
             c.say(said.clone());
+            if *n > 0 {
+                c.say(n.to_string());
+            }
+            if *folded {
+                c.say(w("folded"));
+            }
             return;
         }
         Line::New(_) => {
@@ -385,6 +401,7 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
     if done {
         c.text_color = ink(quiet);
     }
+    let opens = field.does().is_some();
     match field {
         Field::Task => name(v, c, g, it, done, ground, (one.unwrap_or_else(|| style::c(p.document_text)), ink(quiet)), &p),
         Field::Date => {
@@ -397,24 +414,24 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
                 let x = b.left() + px(m::CELL_INSET);
                 let at = style::label_fit(g, x, b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::plain(), color, b.right() - px(m::CELL_INSET + 16.0) - x);
                 marks::mark(g, Mark::Repeat, at.right() + px(5.0), b.center().y, color);
-                c.say(said);
+                says(g, c, said, opens);
             } else {
-                say_in(g, c, said, color);
+                say_in(g, c, said, color, opens);
             }
         }
         Field::Deadline => {
             let Some(d) = t.deadline else { return };
             let late = d < v.now.date() && !done;
             let color = if late { ink(style::c(p.hue_text(Hue::Red))) } else { c.text_color };
-            say_in(g, c, words::day(d, v.now.date()), color);
+            say_in(g, c, words::day(d, v.now.date()), color, opens);
         }
-        Field::Priority if t.p() < 4 => say_in(g, c, words::priority(t.p()), c.text_color),
+        Field::Priority if t.p() < 4 => say_in(g, c, words::priority(t.p()), c.text_color, opens),
         Field::Priority => {}
         Field::Labels => labels(g, c, t.labels.iter().map(|l| (l.as_str(), v.world.label(l).map_or("charcoal", |l| l.color.as_str()))), ground),
         Field::Assignee | Field::AddedBy => {
             let who = if field == Field::Assignee { &t.responsible } else { &t.added_by };
             if let Some(who) = who.as_ref().and_then(|r| v.world.person(r)) {
-                say_in(g, c, who.name.clone(), c.text_color);
+                say_in(g, c, who.name.clone(), c.text_color, opens);
             }
         }
         Field::Project => {
@@ -423,12 +440,12 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
                 home.sign(g, x, b.center().y, ground);
                 let x = x + px(marks::MARK);
                 style::label_fit(g, x, b.center().y, style::Align::Left, home.name.clone(), sized().plain(), marks::plain(), c.text_color, b.right() - px(m::CELL_INSET) - x);
-                c.say(home.name);
+                says(g, c, home.name, opens);
             }
         }
         Field::Added => {
             if let Some(a) = t.added {
-                say_in(g, c, words::day(a.to_zoned(v.now.time_zone().clone()).date(), v.now.date()), c.text_color);
+                say_in(g, c, words::day(a.to_zoned(v.now.time_zone().clone()).date(), v.now.date()), c.text_color, opens);
             }
         }
     }
@@ -445,6 +462,12 @@ fn name(v: &Main, c: &mut Cell, g: &mut Painter, it: &Item, done: bool, ground: 
         marks::mark(g, if it.row.folded { Mark::Fold } else { Mark::Unfold }, b.left() + px(5.0) + shift, cy, quiet);
     }
     let said = crate::markdown::plain(t.name());
+    let from = b.left() + px(TITLE) + shift;
+    let title = Bounds { origin: point(from, b.top()), size: size((b.right() - from).max(px(0.0)), b.size.height) };
+    g.agent(agent::Node { role: crate::told::TITLE, name: Some(said.clone().into()), bounds: title, enabled: true, ..Default::default() });
+    if it.row.folds {
+        marks::tell_arrow(g, say!("Subtasks of {}", said), it.row.folded, b.left() + shift, LEFT - 1.0, cy);
+    }
     if !t.uncompletable() {
         marks::check(g, circle, CIRCLE, t.p(), tick, ground, p);
         v.cheer.drawn(&t.id, circle, || vec![v.table.model.scroll()]);

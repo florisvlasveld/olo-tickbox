@@ -1868,3 +1868,21 @@ More Tasks Above
 
 More Tasks Below
 아래에 작업이 더 있음
+
+folded
+접힘
+
+{}, folded
+{}, 접힘
+
+Subtasks of {}
+{}의 하위 작업
+
+Projects under {}
+{}의 하위 프로젝트
+
+Role
+역할
+
+Role of {}
+{}의 역할

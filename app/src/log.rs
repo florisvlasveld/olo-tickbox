@@ -147,7 +147,7 @@ pub fn bar(v: &Main, cx: &mut Cx<Main>) -> Element {
     projects.extend(crate::pick::places(world, false, &|_| true).into_iter().filter(|i| !i.heading).map(|i| (format!("activity-{}", i.key), i.name.into())));
     let at = which.project.as_ref().and_then(|p| projects.iter().position(|x| x.0 == format!("activity-project:{p}"))).unwrap_or(0);
     let (commands, names): (Vec<_>, Vec<_>) = projects.into_iter().unzip();
-    row = row.child(MenuField::new("activity-project", names, at).width(170.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))));
+    row = row.child(MenuField::new("activity-project", names, at).name(w("Project")).width(170.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))));
     if world.shares() {
         let mut people: Vec<(String, SharedString)> = vec![("activity-who:".into(), w("Everyone")), (format!("activity-who:{}", world.user.id), w("Me"))];
         let mut others: Vec<_> = world.people.values().filter(|p| p.id != world.user.id).collect();
@@ -155,13 +155,13 @@ pub fn bar(v: &Main, cx: &mut Cx<Main>) -> Element {
         people.extend(others.into_iter().map(|p| (format!("activity-who:{}", p.id), p.name.clone().into())));
         let at = which.who.as_ref().and_then(|p| people.iter().position(|x| x.0 == format!("activity-who:{p}"))).unwrap_or(0);
         let (commands, names): (Vec<_>, Vec<_>) = people.into_iter().unzip();
-        row = row.child(MenuField::new("activity-who", names, at).width(150.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))));
+        row = row.child(MenuField::new("activity-who", names, at).name(w("Person")).width(150.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))));
     }
     let all = kinds();
     let at = all.iter().position(|k| k.1 == which.thing && k.2.map(str::to_owned) == which.what).unwrap_or(0);
     let commands: Vec<String> = (0..all.len()).map(|i| format!("activity-kind:{i}")).collect();
     row.child(
-        MenuField::new("activity-kind", all.into_iter().map(|k| k.0).collect(), at).width(160.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))),
+        MenuField::new("activity-kind", all.into_iter().map(|k| k.0).collect(), at).name(w("Kind")).width(160.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))),
     )
     .into_element()
 }

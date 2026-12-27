@@ -636,14 +636,11 @@ fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
     let name = crate::markdown::plain(t.name());
     let (on, may) = (selected(v, &t.id), v.may_change(&t.project));
     let circle = Bounds { origin: point(r.left() + px(PAD), r.top() + px(sized().card_first() - CHECK / 2.0)), size: size(px(CHECK), px(CHECK)) };
-    if !t.uncompletable() && circle.bottom() <= r.bottom() {
-        let done = t.checked || v.lingering.contains_key(&t.id);
-        g.agent(agent::Node { role: "CheckBox", name: Some(name.clone().into()), bounds: circle, enabled: may, clickable: true, checked: Some(done), ..Default::default() });
-    }
+    // (The card before its circle: `told` says why.)
     g.agent(agent::Node {
         role: "ListItem",
-        name: Some(name.into()),
-        value: Some(marks::said(&c.facts.concat()).into()),
+        name: Some(name.clone().into()),
+        value: marks::told(t.p(), &c.facts.concat(), c.project.as_ref(), c.who.as_deref(), c.waiting),
         bounds: r,
         enabled: true,
         clickable: true,
@@ -651,8 +648,12 @@ fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
         focused: on && v.focused,
         ..Default::default()
     });
+    if !t.uncompletable() && circle.bottom() <= r.bottom() {
+        let done = t.checked || v.lingering.contains_key(&t.id);
+        g.agent(agent::Node { role: "CheckBox", name: Some(name.into()), bounds: circle, enabled: may, clickable: true, checked: Some(done), ..Default::default() });
+    }
     for (n, line) in c.facts.iter().enumerate() {
-        marks::tell_parts(g, line, &parts(v, c), r.left() + px(TEXT), r.right() - px(PAD), r.top() + px(c.line(n)));
+        marks::tell_parts(g, line, &parts(v, c), c.row.folded, r.left() + px(TEXT), r.right() - px(PAD), r.top() + px(c.line(n)));
     }
     for (n, u) in c.under.iter().enumerate() {
         let row = Bounds { origin: point(r.left() + px(TEXT), r.top() + px(c.under_at(n))), size: size(r.size.width - px(TEXT + PAD), px(sized().card_under())) };
@@ -661,7 +662,8 @@ fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
         }
         let (name, on) = (crate::markdown::plain(u.task.name()), selected(v, &u.task.id));
         let circle = Bounds { origin: point(r.left() + px(under_x(u) - UNDER + TEXT), row.center().y - px(SMALL / 2.0)), size: size(px(SMALL), px(SMALL)) };
-        g.agent(agent::Node { role: "ListItem", name: Some(name.clone().into()), bounds: row, enabled: true, clickable: true, selected: Some(on), focused: on && v.focused, ..Default::default() });
+        let value = marks::told(u.task.p(), &[], None, None, false);
+        g.agent(agent::Node { role: "ListItem", name: Some(name.clone().into()), value, bounds: row, enabled: true, clickable: true, selected: Some(on), focused: on && v.focused, ..Default::default() });
         if !u.task.uncompletable() {
             g.agent(agent::Node { role: "CheckBox", name: Some(name.into()), bounds: circle, enabled: may, clickable: true, checked: Some(u.done), ..Default::default() });
         }

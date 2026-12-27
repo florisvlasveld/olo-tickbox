@@ -185,7 +185,7 @@ never changes, and a heading with nothing under it is left out.
   and nests them. Dropping a task on a project moves it there, and on Today
   gives it today's date.
 - A right click offers New Task Here, Edit…, Add to Favourites, New Section…,
-  Share…, Copy Link, Duplicate, Archive and Delete….
+  Move Up and Move Down (among the projects beside it), Share…, Copy Link, Duplicate, Archive and Delete….
 - Notifications stands under Completed for an account that shares
   projects. Its count is in the look's `unread` colour.
 - Unsent Changes and No Longer in Todoist appear under Completed only while
@@ -264,15 +264,16 @@ the window closes, and Todoist doesn't hear of it. Fold All hides them again.
 | ← → | Folds and unfolds subtasks |
 | Drag | Reorders. Sideways makes it a subtask, or stops it being one |
 | ⌃] ⌃[ | The same with keys |
+| Item ▸ Move Up, Move Down | Changes places with the task above or below, among those beside it |
 | Delete, ⌘⌫ | Asks, then deletes |
 | Right click | The Item menu |
 
 A completed row stays struck through for two seconds and then leaves, unless
 Display shows completed tasks. The rows below close up when it goes.
 
-Reordering works where the order is manual. Elsewhere the drag shows no
-place to drop, and a tip says "Sorted by priority. Choose Manual in Display
-to reorder."
+Reordering works where the order is manual. Elsewhere Move Up and Move Down
+are dimmed, the drag shows no place to drop, and a tip says "Sorted by
+priority. Choose Manual in Display to reorder."
 
 **The last row of each section** is New Task. A click or ⌘N opens a line
 there that reads like Quick Add. Return adds the task and stays for the next
@@ -667,7 +668,7 @@ no key show none.
   All, Delete… ⌘⌫, Find… ⌘F, Find Again, Find Previous
 - **Item**: Complete ⌘K, Complete for Good, Date ▸ (Today ⌘T, Tomorrow, Next
   Week, Postpone, No Date, Other…), Deadline…, Priority ▸, Labels…, Move To…,
-  Reminders…, Assign To ▸, New Subtask, Show Subtasks, New Task Above,
+  Move Up, Move Down, Reminders…, Assign To ▸, New Subtask, Show Subtasks, New Task Above,
   New Task Below, Duplicate, Copy Link ⇧⌘C, Copy as Text, Open Link (when the title or the
   description has one, and a submenu of them when there are more), Open in New
   Window, Open in Todoist, Activity

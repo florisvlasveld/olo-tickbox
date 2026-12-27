@@ -1898,3 +1898,21 @@ Más tareas encima
 
 More Tasks Below
 Más tareas debajo
+
+folded
+contraído
+
+{}, folded
+{}, contraído
+
+Subtasks of {}
+Subtareas de {}
+
+Projects under {}
+Proyectos dentro de {}
+
+Role
+Rol
+
+Role of {}
+Rol de {}

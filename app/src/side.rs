@@ -272,7 +272,7 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             if adds && hover {
                 marks::mark(g, Mark::Plus, r.right() - px(ICON_X + 10.0), cy, quiet);
             }
-            g.agent(agent::Node { role: "Heading", name: Some(name), bounds: r, enabled: true, clickable: true, ..Default::default() });
+            g.agent(agent::Node { role: "Heading", name: Some(name), value: folded.then(|| w("folded")), bounds: r, enabled: true, clickable: true, ..Default::default() });
             continue;
         }
         if let Some(c) = sidebar::row_ground(&p, selected, v.side.focused, hover) {
@@ -353,10 +353,19 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             g.agent(agent::Node { role: "Image", name: Some(said), bounds, enabled: true, ..Default::default() });
             x += px(AFTER);
         }
+        // (A project says it with its arrow.)
+        let shut = matches!(row, Row::Folder(_, _, true));
+        let said = match (n, shut) {
+            (0, false) => None,
+            (0, true) => Some(w("folded")),
+            (n, true) => Some(say!("{}, folded", n).into()),
+            (n, false) => Some(n.to_string().into()),
+        };
+        let arrow = if let Row::Project { folds: true, folded, depth, .. } = row { Some((say!("Projects under {}", name), *folded, *depth)) } else { None };
         g.agent(agent::Node {
             role: "ListItem",
             name: Some(name),
-            value: (n > 0).then(|| n.to_string().into()),
+            value: said,
             bounds: r,
             enabled: true,
             clickable: true,
@@ -364,6 +373,9 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
             focused: selected && v.side.focused,
             ..Default::default()
         });
+        if let Some((name, folded, depth)) = arrow {
+            marks::tell_arrow(g, name, folded, r.left(), ICON_X + LEVEL * depth.min(5) as f32, cy);
+        }
     }
     if let Some(To { line, depth, .. }) = v.side.drag.as_ref().and_then(|d| d.to.as_ref()) {
         let y = b.top() + px(v.side.tops.get(*line).copied().unwrap_or(0.0));
@@ -669,6 +681,14 @@ fn run(_: &Main, menu: Menu, at: Point<Pixels>, cx: &mut Cx<Main>, f: impl Fn(&s
     });
 }
 
+/// The projects that a project stands among, itself with them, in order.
+fn beside(v: &Main, p: &Project) -> Vec<Arc<Project>> {
+    match &p.workspace {
+        Some(team) => v.shown().projects_in(team, p.folder.as_deref()),
+        None => v.shown().projects_under(p.parent.as_deref()),
+    }
+}
+
 pub fn project_menu(v: &mut Main, id: &Id, at: Point<Pixels>, cx: &mut Cx<Main>) {
     let Some(p) = v.shown().projects.get(id) else { return };
     let write = !v.read_only();
@@ -679,6 +699,10 @@ pub fn project_menu(v: &mut Main, id: &Id, at: Point<Pixels>, cx: &mut Cx<Main>)
     m = add(m, "Edit…", "edit").enabled(write);
     m = add(m, if p.favorite { "Remove from Favourites" } else { "Add to Favourites" }, "favorite").enabled(write);
     m = add(m, "New Project Under It…", "under").enabled(write).separator();
+    let all = beside(v, p);
+    let n = all.iter().position(|q| q.id == p.id);
+    m = add(m, "Move Up", "up").enabled(write && n.is_some_and(|n| n > 0));
+    m = add(m, "Move Down", "down").enabled(write && n.is_some_and(|n| n + 1 < all.len())).separator();
     m = add(m, "Share…", "share").enabled(!p.inbox);
     m = add(m, "Copy Link", "link");
     m = add(m, "Duplicate", "duplicate").enabled(may).separator();
@@ -841,6 +865,13 @@ fn project_command(v: &mut Main, what: &str, id: &str, cx: &mut Cx<Main>) -> boo
             return true;
         }
         "favorite" => edit::set_project(&p, "is_favorite", (!p.favorite).into(), p.favorite.into()),
+        "up" | "down" => {
+            let all = beside(v, &p);
+            let Some(n) = all.iter().position(|q| q.id == p.id) else { return false };
+            let to = if what == "up" { n.checked_sub(1) } else { Some(n + 1).filter(|n| *n < all.len()) };
+            let Some(step) = to.and_then(|to| edit::place_project(v.shown(), &p, p.parent.as_ref(), to)) else { return false };
+            step
+        }
         "duplicate" => edit::duplicate_project(v.shown(), &p, &say!("Copy of {}", p.name)).0,
         "archive" => {
             if v.place == Place::Project(id) {

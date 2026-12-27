@@ -1898,3 +1898,21 @@ Autres tâches au-dessus
 
 More Tasks Below
 Autres tâches en dessous
+
+folded
+replié
+
+{}, folded
+{}, replié
+
+Subtasks of {}
+Sous-tâches de {}
+
+Projects under {}
+Projets sous {}
+
+Role
+Rôle
+
+Role of {}
+Rôle de {}

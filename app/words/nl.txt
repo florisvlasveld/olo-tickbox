@@ -1920,3 +1920,21 @@ Nieuwe omschrijving
 
 Board
 Board
+
+folded
+ingeklapt
+
+{}, folded
+{}, ingeklapt
+
+Subtasks of {}
+Subtaken van {}
+
+Projects under {}
+Projecten onder {}
+
+Role
+Rol
+
+Role of {}
+Rol van {}

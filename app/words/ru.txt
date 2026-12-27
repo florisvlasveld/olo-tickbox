@@ -1931,3 +1931,21 @@ More Tasks Above
 
 More Tasks Below
 Ниже есть ещё задачи
+
+folded
+свёрнуто
+
+{}, folded
+{}, свёрнуто
+
+Subtasks of {}
+Подзадачи: {}
+
+Projects under {}
+Проекты внутри: {}
+
+Role
+Роль
+
+Role of {}
+Роль: {}
