@@ -5,7 +5,7 @@ use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use olo_kit::{
     Bounds, Child, ClickEvent, Corner, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter,
-    ParentElement as _, Pixels, Point, ScrollHandle, SharedString, Styled as _, View, WindowCx, WindowHandle, WindowKind, WindowOptions, WindowSpec, agent, canvas, div, metrics as m, open_window,
+    ParentElement as _, Pixels, Point, ScrollHandle, SharedString, Styled as _, TextInput as _, View, WindowCx, WindowHandle, WindowKind, WindowOptions, WindowSpec, agent, canvas, div, metrics as m, open_window,
     point, px, size, style, theme,
     widgets::{Button, ScrollView, StringView, TextControl, TextField, TextFieldEvent, button_width, open_alert, text_field},
 };
@@ -19,6 +19,38 @@ use crate::{
 
 /// Closes the small window a view has open.
 pub type Closer = Box<dyn Fn()>;
+
+thread_local! {
+    /// How many windows this thread's window has opened that take the
+    /// keyboard.
+    static OPENED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// What was typed for a window that hadn't the keyboard yet.
+static AHEAD: Mutex<String> = Mutex::new(String::new());
+
+/// A window opens, and will have the keyboard.
+pub fn opens() {
+    OPENED.set(OPENED.get() + 1);
+    AHEAD.lock().unwrap().clear();
+}
+
+pub fn opened() -> u64 {
+    OPENED.get()
+}
+
+/// Changes what is typed for a window that has no keyboard yet.
+pub fn ahead(change: impl FnOnce(&mut String)) {
+    change(&mut AHEAD.lock().unwrap());
+}
+
+/// A window has the keyboard now: what was typed for it goes into its field.
+pub fn catch_up<V: View>(field: &Child<TextField>, cx: &mut Cx<V>) {
+    let typed = std::mem::take(&mut *AHEAD.lock().unwrap());
+    if !typed.is_empty() {
+        field.update(cx, |f, cx| f.insert_text(&typed, cx));
+    }
+}
 
 type Open = Box<dyn Fn() -> bool + Send>;
 
@@ -65,6 +97,7 @@ pub fn open<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, 
     if let Some(close) = kept.take() {
         close();
     }
+    opens();
     let window = open_window(small(title, wide).child(), build);
     form_opened(&window);
     *kept = Some(Box::new(move || window.with(|cx| cx.close_window())));
@@ -116,6 +149,7 @@ pub fn hang<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, 
     };
     let kind = WindowKind::Popup { parent: cx.window_id(), anchor, corner, offset: Point::default() };
     let spec = WindowSpec { kind, ..WindowSpec::new(title, wide, 400.0) };
+    opens();
     let Some(window) = cx.open_window_here(spec, move |cx| Hung::new(cx, wide, build)) else { return };
     cx.window_state::<Hanging>().open = Some(Box::new(move |cx| window.with(cx, |cx| cx.close_window()).is_some()));
     let handle = window.handle(cx);
@@ -613,6 +647,12 @@ impl View for Pick {
             _ => return false,
         }
         true
+    }
+
+    fn window_activated(&mut self, active: bool, cx: &mut Cx<Self>) {
+        if active {
+            catch_up(&self.field, cx);
+        }
     }
 
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {

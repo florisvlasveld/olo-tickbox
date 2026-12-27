@@ -1031,6 +1031,10 @@ fn face(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
 }
 
 fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
+    if v.is_ahead(e) {
+        cx.stop_propagation();
+        return;
+    }
     let (key, md) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
     // (On a Mac's keyboard Olo sends ⌘↑ and ⌘↓ as Ctrl with Home and End to
     // every app whose ID isn't one of its own.)
@@ -1074,7 +1078,7 @@ fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
             ("delete" | "backspace", _) => "delete",
             _ => return,
         };
-        if v.command(command, cx) {
+        if v.by_letter(command, cx) {
             cx.stop_propagation();
         }
     }

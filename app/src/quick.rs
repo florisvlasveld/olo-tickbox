@@ -339,6 +339,7 @@ pub fn restore(saved: Saved, from: Option<Messenger<crate::win::Msg>>) {
 }
 
 fn show(into: New, saved: Saved, from: Option<Messenger<crate::win::Msg>>) {
+    panel::opens();
     let mut open = OPEN.lock().unwrap();
     if olo_kit::raise(open.as_ref()) {
         return;
@@ -774,6 +775,12 @@ impl View for Add {
         }
         cx.invalidate();
         true
+    }
+
+    fn window_activated(&mut self, active: bool, cx: &mut Cx<Self>) {
+        if active {
+            panel::catch_up(&self.line, cx);
+        }
     }
 
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {

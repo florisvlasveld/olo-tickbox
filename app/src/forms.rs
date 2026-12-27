@@ -606,6 +606,12 @@ impl View for Form {
         true
     }
 
+    fn window_activated(&mut self, active: bool, cx: &mut Cx<Self>) {
+        if active {
+            panel::catch_up(&self.name, cx);
+        }
+    }
+
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
         let p = theme::palette();
         let room = wide() - 2.0 * m::WINDOW_INSET;

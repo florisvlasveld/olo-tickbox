@@ -669,6 +669,12 @@ impl View for Panel {
         true
     }
 
+    fn window_activated(&mut self, active: bool, cx: &mut Cx<Self>) {
+        if active {
+            panel::catch_up(&self.field, cx);
+        }
+    }
+
     fn body(&mut self, cx: &mut Cx<Self>) -> Element {
         let today = self.ask.context.now.date();
         let tz = self.ask.context.now.time_zone().clone();

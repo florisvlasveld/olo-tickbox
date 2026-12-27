@@ -46,6 +46,9 @@ use crate::{
 
 pub const HEADER: f32 = 46.0;
 pub const MIN: (f32, f32) = (346.0, 220.0);
+/// How long what a letter opened may take to get the keyboard. After that it
+/// isn't coming.
+const AHEAD: Duration = Duration::from_secs(5);
 
 /// What this computer keeps about the windows. Everything about tasks is
 /// in Todoist.
@@ -345,6 +348,8 @@ pub struct Main {
     /// A project Todoist made, to go to when the sync brings it.
     pub expected: Option<Id>,
     g: Option<Instant>,
+    /// When a letter opened a window that hasn't the keyboard yet.
+    opening: Option<Instant>,
     alarm: Alarm,
     active: bool,
     /// The service that rings reminders: None until it was looked for.
@@ -625,6 +630,7 @@ impl Main {
             doing: crate::files::Doing::default(),
             expected: None,
             g: None,
+            opening: None,
             alarm: Alarm::default(),
             active: false,
             service: None,
@@ -1582,8 +1588,53 @@ impl Main {
         !self.focus.is_focused(cx)
     }
 
+    /// The command of a letter. What it opens gets the keyboard a moment
+    /// later, and longer when the computer is busy.
+    pub fn by_letter(&mut self, command: &str, cx: &mut Cx<Self>) -> bool {
+        let before = crate::panel::opened();
+        let did = self.command(command, cx);
+        if crate::panel::opened() != before {
+            self.opening = Some(Instant::now());
+        }
+        did
+    }
+
+    /// A key typed on behind a letter that opened a window, before that
+    /// window has the keyboard. It is for that window, and never for the
+    /// task: an “e” would complete it.
+    pub fn is_ahead(&mut self, e: &KeyDownEvent) -> bool {
+        let m = e.keystroke.modifiers;
+        if self.opening.is_none() || m.control || m.alt || m.platform {
+            return false;
+        }
+        if self.opening.is_some_and(|at| at.elapsed() > AHEAD) {
+            self.opening = None;
+            return false;
+        }
+        match e.keystroke.key.as_str() {
+            "escape" => {
+                crate::panel::ahead(String::clear);
+                self.opening = None;
+                if let Some(close) = self.picker.take() {
+                    close();
+                }
+            }
+            "backspace" => crate::panel::ahead(|s| _ = s.pop()),
+            _ if e.is_held => {}
+            _ => {
+                if let Some(c) = e.keystroke.key_char.as_ref().filter(|c| !c.chars().any(char::is_control)) {
+                    crate::panel::ahead(|s| s.push_str(c));
+                }
+            }
+        }
+        true
+    }
+
     /// A key that no field took.
     pub fn key(&mut self, e: &KeyDownEvent, cx: &mut Cx<Self>) -> bool {
+        if self.is_ahead(e) {
+            return true;
+        }
         let (key, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
         if key == "escape" {
             return self.escape(cx);
@@ -1668,7 +1719,7 @@ impl Main {
                 "p" => "go-to",
                 _ => return false,
             };
-            return self.command(to, cx);
+            return self.by_letter(to, cx);
         }
         let command = match (key, m.shift) {
             ("g", false) => {
@@ -1699,7 +1750,7 @@ impl Main {
             ("r", true) => "assign",
             _ => return false,
         };
-        self.command(command, cx)
+        self.by_letter(command, cx)
     }
 
     fn escape(&mut self, cx: &mut Cx<Self>) -> bool {
@@ -2804,6 +2855,7 @@ impl View for Main {
     }
 
     fn window_activated(&mut self, active: bool, cx: &mut Cx<Self>) {
+        self.opening = None;
         if self.active != active {
             self.active = active;
             hub().front(active);

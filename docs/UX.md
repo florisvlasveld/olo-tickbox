@@ -737,6 +737,11 @@ Upcoming and in any calendar), `?` the list of these keys, and `G` followed by `
 `T`, `U`, `V`, `A` (activity), `N` (notifications) or `P` (Go To). Todoist gives
 `D`, `P`, `N` and `R` to sorting as well. Here they don't sort.
 
+What a letter opens gets the keyboard a moment later. What is typed on until
+then goes into its field, and never to the task: `T` and "tue" at once is
+Tuesday, and doesn't complete the task at the "e". Esc closes a panel that is
+still opening.
+
 ## 9. Narrow and tiled windows
 
 ![A narrow window](pictures/narrow.png)

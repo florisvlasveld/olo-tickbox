@@ -1917,6 +1917,46 @@ def quick_add_offers_what_else_a_task_has():
 
 
 @test
+def what_is_typed_behind_a_letter_is_for_what_it_opens():
+    """A letter opens a window, and the next ones come before that window
+    has the keyboard. In the list an “e” completes the task."""
+    t = yield T("ahead")
+    t.app()
+    t.do("show:#Kitchen")
+    task = lambda: t.tasks("Pick the handles")[0]
+    said = lambda title, field: next((n.get("value") or "" for n in t.nodes(title) if n["role"] == "TextInput" and n.get("name") == field), None)
+    t.press("ListItem", "Pick the handles")
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    pid = t.d.window("Tickbox")["pid"]
+
+    def at_once(keys):
+        """As when Tickbox is busy: all of it waits there together."""
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            t.type(keys)
+        finally:
+            os.kill(pid, signal.SIGCONT)
+
+    def each(where):
+        for key, title, field, typed in (("t", "Date", "Date", "tue"), ("d", "Deadline", "Date", "1 sep"), ("l", "Labels", "Labels", "e e"), ("v", "Move To", "Move To", "te"), ("q", "Quick Add", "Task", "Free the shelf")):
+            if where == "card" and key == "q":
+                continue
+            at_once(key + typed)
+            t.wait(f"{typed!r} behind {key} in the {where}", lambda: said(title, field) == typed)
+            assert not task()["checked"], (where, key)
+            t.key(ESC)
+            t.wait("it gone", lambda: said(title, field) is None)
+
+    each("card")
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    each("list")
+    # Then a letter is a letter again.
+    t.type("e")
+    t.wait("it done", lambda: task()["checked"])
+
+
+@test
 def the_filled_button_is_the_one_that_command_return_presses():
     t = yield T("filledone")
     t.app()
@@ -2571,6 +2611,8 @@ def a_line_is_free_while_the_disk_is_busy():
     db.execute("ROLLBACK")
     t.wait("both in Todoist", lambda: t.tasks("Brass") and t.tasks("Black"))
     t.key(ESC)
+    # (A command goes another way than a key, and could overtake it.)
+    t.wait("the end of the line", lambda: said("New Subtask") is None)
     t.do("comment")
     db.execute("BEGIN IMMEDIATE")
     t.type("Sixteen of them")
