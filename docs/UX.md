@@ -105,7 +105,10 @@ of a second and starts fast. Only the sparks of a goal take longer.
 
 - **A task that is completed.** Its colour fills the circle from the ring
   inwards, the tick is drawn from left to right, and the line goes through the
-  title. The row stays for two seconds as before, and then folds away.
+  title. The row stays for 0.8 seconds, so that a click on its circle can take it
+  back, and then folds away. When more are completed in that time, they go
+  together, 0.8 seconds after the last one: until then the list stands still
+  under the pointer. A click on one of their circles takes back that task alone.
 - **Rows that make room.** A new task, a new date, Undo, a deleted task and a
   folded section open or close the list at that place. Rows that come are
   uncovered from their top, rows that go are covered from their foot and fade,
@@ -126,9 +129,9 @@ of a second and starts fast. Only the sparks of a goal take longer.
   it is closed, the card is gone at once and the list gets light again. From one
   task to the next the card stays where it is.
 - **A goal that is reached.** Sparks in six colours fly from the circle of the
-  task that did it, for less than a second, and the header says “You reached
-  today's goal” for six seconds in the place of its count. The week's goal has
-  more sparks and its own words.
+  task that did it, or from where that was when the row has gone, for less than
+  a second, and the header says “You reached today's goal” for six seconds in
+  the place of its count. The week's goal has more sparks and its own words.
 
 The goals:
 
@@ -273,7 +276,7 @@ the window closes, and Todoist doesn't hear of it. Fold All hides them again.
 | Delete, ⌘⌫ | Asks, then deletes |
 | Right click | The Item menu |
 
-A completed row stays struck through for two seconds and then leaves, unless
+A completed row stays struck through for 0.8 seconds and then leaves, unless
 Display shows completed tasks. The rows below close up when it goes.
 
 Reordering works where the order is manual. Elsewhere Move Up and Move Down
@@ -592,14 +595,14 @@ tells of it and follows what happens:
 
 | When | The line | Buttons |
 | --- | --- | --- |
-| There is a newer one | "Tickbox 2026.12.25-5 is available." | Install, What's New, Later |
-| The same, and Tickbox can't replace itself where it is | The same | What's New, Later |
-| Olo was built from source, and there is one for a newer Olo | "Tickbox 2026.12.30-1 is available for Olo 2026.12.30.", once for each version | What's New, OK |
+| There is a newer one | "Tickbox 2026.12.25-5 is available." | Later, What's New, Install |
+| The same, and Tickbox can't replace itself where it is | The same | Later, What's New |
+| Olo was built from source, and there is one for a newer Olo | "Tickbox 2026.12.30-1 is available for Olo 2026.12.30.", once for each version | OK, What's New |
 | Check for Updates… was chosen | "Asking GitHub…" | Stop |
 | Downloading | "Getting Tickbox 2026.12.25-5… 40%" | Stop |
 | Installing | "Installing Tickbox 2026.12.25-5…" | None |
 | A form is open | "Tickbox 2026.12.25-5 is installed. It starts when you close the form." | None |
-| It failed | "Tickbox 2026.12.25-5 couldn't be installed: the download was damaged. Nothing was changed." | Try Again, Later |
+| It failed | "Tickbox 2026.12.25-5 couldn't be installed: the download was damaged. Nothing was changed." | Later, Try Again |
 
 What's New opens the release's page in the browser. Later hides the line until
 the next day. A line that says what is available waits for a window that is wide
@@ -655,7 +658,7 @@ in the header.
 | Read-only | "Read-only. Changes are off." |
 | Too many requests | "Todoist asked to wait until 14:20." |
 | Service not running | "Reminders aren't running." with Start |
-| A newer Tickbox for this Olo | "Tickbox 2026.12.25-5 is available." with Install, What's New and Later ("Updates" in section 4). It comes before Read-only, which can stay for good |
+| A newer Tickbox for this Olo | "Tickbox 2026.12.25-5 is available." with Later, What's New and Install ("Updates" in section 4). It comes before Read-only, which can stay for good |
 
 Of the lines above, only the one about a refused change is red. The others are
 in the ordinary quiet ink.

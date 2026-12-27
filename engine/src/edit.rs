@@ -1255,10 +1255,42 @@ impl History {
 
     pub fn undo(&mut self) -> Option<Back> {
         let step = self.done.pop()?;
+        Some(self.back(step))
+    }
+
+    /// Takes back that one task was completed, also when other steps came
+    /// after it or other tasks were completed with it. Those stay done.
+    /// `now` gives the real ID of something that was made here.
+    pub fn undo_completing(&mut self, id: &str, now: &dyn Fn(&str) -> Id) -> Option<Back> {
+        let id = now(id);
+        let about = |c: &Command| c.about().map(|i| now(&i));
+        let i = self.done.iter().rposition(|s| s.did == Did::Complete && s.forward.iter().any(|c| about(c).as_ref() == Some(&id)))?;
+        let step = self.done.remove(i);
+        let tops: Vec<Id> = step.forward.iter().filter_map(about).collect();
+        let (mut mine, mut others) = (Step::new(step.did), Step::new(step.did));
+        for c in step.forward {
+            if about(&c).as_ref() == Some(&id) { &mut mine } else { &mut others }.forward.push(c);
+        }
+        // (What takes a task back begins with the task, and what was under it
+        // follows.)
+        let mut its = false;
+        for c in step.back {
+            if let Some(top) = about(&c).filter(|i| tops.contains(i)) {
+                its = top == id;
+            }
+            if its { &mut mine } else { &mut others }.back.push(c);
+        }
+        if !others.is_empty() {
+            self.done.insert(i, others);
+        }
+        Some(self.back(mine))
+    }
+
+    fn back(&mut self, step: Step) -> Back {
         let send = step.back.iter().map(fresh).collect();
         let back = Back { withdraw: step.forward.iter().map(|c| c.uuid.clone()).collect(), send };
         self.undone.push(step);
-        Some(back)
+        back
     }
 
     /// The commands of the step that was taken back last, to be done

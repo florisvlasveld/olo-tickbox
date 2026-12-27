@@ -122,7 +122,8 @@ fn went(run: u64, doing: Doing) -> bool {
 pub type Buttons = Vec<(SharedString, &'static str)>;
 
 /// What the foot of a window says about a new version, its buttons, and
-/// whether it may be left out where they don't fit.
+/// whether it may be left out where they don't fit. What goes on is at the
+/// right, as in an alert.
 pub fn line() -> Option<(String, Buttons, bool)> {
     let doing = STATE.lock().unwrap().doing.clone();
     Some(match doing {
@@ -132,19 +133,19 @@ pub fn line() -> Option<(String, Buttons, bool)> {
         Doing::Installed(v) if !olo_app_update::restarts() => (say!("Tickbox {} is installed. Quit Tickbox and start it again.", v), Vec::new(), false),
         Doing::Installed(v) if panel::form_open() => (say!("Tickbox {} is installed. It starts when you close the form.", v), Vec::new(), false),
         Doing::Installed(v) => (say!("Installing Tickbox {}…", v), Vec::new(), false),
-        Doing::Failed(v, why) => (say!("Tickbox {} couldn't be installed: {}. Nothing was changed.", v, reason(&why)), vec![(w("Try Again"), "install-update"), (w("Later"), "later-update")], false),
+        Doing::Failed(v, why) => (say!("Tickbox {} couldn't be installed: {}. Nothing was changed.", v, reason(&why)), vec![(w("Later"), "later-update"), (w("Try Again"), "install-update")], false),
         Doing::Rest => {
             let news = hub().news();
             let page = (w("What's New"), "update-page");
             match news.offer.filter(|_| news.unasked)? {
                 Offer::New(v) => {
-                    let mut buttons = vec![page, (w("Later"), "later-update")];
+                    let mut buttons = vec![(w("Later"), "later-update"), page];
                     if news.replaces {
-                        buttons.insert(0, (w("Install"), "install-update"));
+                        buttons.push((w("Install"), "install-update"));
                     }
                     (say!("Tickbox {} is available.", v), buttons, true)
                 }
-                Offer::NewerOlo(v) => (say!("Tickbox {} is available for Olo {}.", v, v.olo), vec![page, (w("OK"), "update-heard")], true),
+                Offer::NewerOlo(v) => (say!("Tickbox {} is available for Olo {}.", v, v.olo), vec![(w("OK"), "update-heard"), page], true),
             }
         }
     })

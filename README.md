@@ -47,8 +47,8 @@ When you upgrade Olo, you need the Tickbox built for the new release. A Tickbox
 built for an older Olo may not work with a newer one.
 
 Once a day Tickbox asks GitHub whether there is a newer one for your Olo. If
-there is, a line at the foot of the window says so, with Install, What's New and
-Later. Nothing is installed before you press Install. Tickbox then downloads the
+there is, a line at the foot of the window says so, with Later, What's New and
+Install. Nothing is installed before you press Install. Tickbox then downloads the
 release, compares it with the checksum that was published with it, tries whether
 it starts on your computer, and goes on as the new version where you were. Later
 hides the line until the next day. Tasks ▸ Check for Updates… asks at once, and

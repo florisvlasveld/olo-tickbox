@@ -236,6 +236,47 @@ fn an_undone_completion_comes_back_in_its_place() {
     assert_eq!(order(), was);
 }
 
+/// Three are completed in one step and another after it. One of the three
+/// comes back with what was under it, and the others stay completed.
+#[test]
+fn one_of_several_completed_tasks_comes_back() {
+    let server = Standin::start("ordinary");
+    let d = Desk::ready(&server);
+    for n in ["one", "two", "three", "four"] {
+        d.go(&edit::add(&d.book().shown, &plain(n)).0);
+    }
+    let two = d.task("two").unwrap();
+    d.go(&edit::add(&d.book().shown, &New { parent: Some(two.id.clone()), project: Some(two.project.clone()), ..plain("under two") }).0);
+    let open = || ["one", "two", "under two", "three", "four"].into_iter().filter(|n| d.task(n).is_some()).collect::<Vec<_>>();
+    for sent in [true, false] {
+        if sent {
+            d.sync();
+        }
+        let (mut h, w) = (History::default(), d.book().shown.clone());
+        let done = |names: &[&str]| Step::all(edit::Did::Complete, names.iter().map(|n| edit::complete(&w, &d.task(n).unwrap())));
+        for step in [done(&["one", "two", "three"]), done(&["four"])] {
+            d.go(&step);
+            h.push(step);
+        }
+        if sent {
+            d.sync();
+        }
+        assert!(open().is_empty());
+        let book = d.book();
+        let back = h.undo_completing(&two.id, &|id| book.now(id)).unwrap();
+        if !d.store.withdraw(&back.withdraw).unwrap() {
+            d.store.enqueue(&back.send, d.clock.get()).unwrap();
+        }
+        assert_eq!(open(), ["two", "under two"]);
+        // It isn't there to be taken back again, and Undo goes on with the rest.
+        assert!(h.undo_completing(&two.id, &|id| book.now(id)).is_none());
+        d.undo(&mut h);
+        assert_eq!(open(), ["two", "under two", "four"]);
+        d.undo(&mut h);
+        assert_eq!(open().len(), 5);
+    }
+}
+
 /// Todoist answers 400 for an ID it can't read. A thing with one is kept
 /// apart as well, and isn't asked for in every round.
 #[test]

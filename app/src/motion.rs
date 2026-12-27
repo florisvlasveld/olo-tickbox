@@ -72,9 +72,19 @@ pub fn moves() -> bool {
     ON.load(Ordering::Relaxed) && slower() > 0.0
 }
 
-/// How long a completed row stays before it goes.
+/// How long a completed row stays before it goes: its circle and its line are
+/// done after a third of that, and the rest is for a look at it.
 pub fn linger() -> Duration {
-    Duration::from_secs(2).mul_f32(slowed().1.max(1.0))
+    wait(Duration::from_millis(800))
+}
+
+/// How long the header says that a goal was reached.
+pub fn glad() -> Duration {
+    wait(Duration::from_secs(6))
+}
+
+fn wait(usual: Duration) -> Duration {
+    usual.mul_f32(slowed().1.max(1.0))
 }
 
 /// How far what began at `since` is, from 0 to 1.

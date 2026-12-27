@@ -16,6 +16,8 @@ use olo_kit::{Cx, Element, IntoElement as _, Pixels, Point, ScrollHandle, Shared
 use olo_theme::Hue;
 use tickbox_core::{
     Id,
+    look::Layout,
+    places::Place,
     sync::Failure,
     web::{self, Goal, Stats},
 };
@@ -56,6 +58,8 @@ pub struct State {
     /// What was completed last, and where its circle was drawn.
     last: Option<Id>,
     circle: RefCell<Option<Circle>>,
+    /// The place and the layout it was drawn in.
+    laid: Option<(Place, Layout)>,
     /// What was celebrated already.
     had: Vec<(Goal, Date)>,
     now: Option<Cheer>,
@@ -100,7 +104,7 @@ impl State {
     }
 
     pub fn until(&self) -> Option<Instant> {
-        self.now.as_ref().map(|c| c.since + motion::linger() * 3)
+        self.now.as_ref().map(|c| c.since + motion::glad())
     }
 
     pub fn tick(&mut self, at: Instant) {
@@ -123,6 +127,7 @@ pub fn completed(v: &mut Main, ids: &[Id]) {
     v.cheer.waits = Some(Count { tasks, since: Instant::now(), written: false });
     v.cheer.last = ids.last().cloned();
     v.cheer.circle.take();
+    v.cheer.laid = v.laid.clone();
 }
 
 /// An edit was written.
@@ -172,10 +177,10 @@ pub fn message(v: &mut Main, m: Msg, cx: &mut Cx<Main>) {
     }
 }
 
-/// Where the circle is, when it can be seen.
+/// Where the circle is, or was: Todoist's answer often comes when the row has
+/// gone. None when that is out of view.
 fn circle(v: &Main) -> Option<Circle> {
-    let last = v.cheer.last.as_ref()?;
-    let there = v.card.is_none() && (v.lingering.contains_key(last) || v.row_ids().contains(last));
+    let there = v.card.is_none() && v.laid == v.cheer.laid;
     v.cheer.circle.borrow().clone().filter(|c| there && c.at().is_some())
 }
 

@@ -23,7 +23,7 @@ use tickbox_core::{
     Book, Command, Id, World,
     account::Account,
     command,
-    edit::{self, History, New, Step},
+    edit::{self, Back, History, New, Step},
     look::{Layout, Only},
     model::{Due, Task, Tint},
     places::{self, By, Counts, Group, Heading, Look, Place, Sort},
@@ -267,7 +267,7 @@ pub struct Main {
     /// The lines on their way there.
     pub slide: Option<Slide<Line>>,
     /// The place they were last laid out for, and its layout.
-    laid: Option<(Place, Layout)>,
+    pub laid: Option<(Place, Layout)>,
     /// An edit was made here a moment ago: what it moves is shown moving.
     pub here: Here,
     pub scale: f32,
@@ -953,8 +953,6 @@ impl Main {
         if ids.is_empty() || self.read_only() {
             return;
         }
-        // (A row completed twice in its two seconds is one that is to
-        // come back.)
         let step = acts::step(&self.book.shown, ids, act, &self.now);
         if matches!(act, Act::Complete | Act::ForGood) {
             let (at, stay) = (Instant::now(), self.show_completed());
@@ -963,8 +961,13 @@ impl Main {
                 let Some(t) = self.book.shown.tasks.get(id) else { continue };
                 self.ticked.insert(id.clone(), at);
                 if !stay {
-                    self.lingering.insert(id.clone(), (at + motion::linger(), t.clone()));
+                    self.lingering.insert(id.clone(), (at, t.clone()));
                 }
+            }
+            // (Those that are still there wait for the last one, so that the
+            // list stands still for who completes one after the other.)
+            for l in self.lingering.values_mut() {
+                l.0 = at + motion::linger();
             }
             crate::cheer::completed(self, ids);
         }
@@ -986,10 +989,19 @@ impl Main {
         if self.read_only() {
             return;
         }
+        // (A row that is still there is to come back, and no other: more may
+        // have been completed since.)
         if self.lingering.contains_key(id) {
-            self.lingering.remove(id);
-            if self.book.shown.done.contains_key(id) || self.book.shown.tasks.contains_key(id) {
-                self.undo(cx);
+            let book = self.book.clone();
+            let done = book.shown.done.contains_key(id);
+            if !done && !book.shown.tasks.contains_key(id) {
+                self.lingering.remove(id);
+            } else if let Some(back) = self.history.undo_completing(id, &|id| book.now(id)) {
+                self.lingering.remove(id);
+                self.take_back(back, cx);
+            } else if done {
+                self.lingering.remove(id);
+                self.act(std::slice::from_ref(id), &Act::Uncomplete, cx);
             }
             return;
         }
@@ -1006,6 +1018,10 @@ impl Main {
         }
         let Some(back) = self.history.undo() else { return };
         self.lingering.clear();
+        self.take_back(back, cx);
+    }
+
+    fn take_back(&mut self, back: Back, cx: &mut Cx<Self>) {
         self.here.now();
         let to = cx.messenger();
         hub().with(

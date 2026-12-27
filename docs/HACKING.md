@@ -73,6 +73,8 @@ in `target/release` copies of `olo-app-server`, `olo-session`, `olo-bus`,
 `olo-notifications`, `olo-deskbar` and `olo-palette`, the `tickbox` to try, and
 `examples/standin` and `examples/github` from a checkout of `tools/build`. Then run
 `tools/app-test` with `OLO_TREE` naming the folder and `TSESSION_PROFILE=release`.
+Two runs at once need a `TSESSION_DIR` each: a test's desk is a folder with the
+test's name in there.
 
 Don't ask `olo-session` for its version. It takes no `--version` and starts a
 session instead, on the next free display. `git describe` in its checkout tells
@@ -88,6 +90,18 @@ where it should be.
 Run `tools/app-test --jobs 8` a few times before a release. On a busy computer
 things happen in another order. Two faults of Tickbox showed only there: a
 snooze that was lost, and a token said to be refused that wasn't.
+
+A busy computer can be had in one test without any load: stop Tickbox with
+SIGSTOP, type, and let it go on with SIGCONT. All the keys then wait for it
+together (`what_is_typed_behind_a_letter_is_for_what_it_opens`). A command
+through the socket goes another way than a key and can come before it, so wait
+for what the key does and then give the command.
+
+A window that opens has the keyboard only after Olo's display server gave it,
+and until then the keys still come to the window behind it. What opens a window
+by a single letter goes through `Main::by_letter`, and the field that is typed in
+takes what came too early with `panel::catch_up` in `window_activated`. A new
+panel with a field needs that line too.
 
 `tools/ui-lint` is Olo's lint with Tickbox's windows. In a new build tree it
 needs `cargo build -p olo-fakesound` first: without that it lints nothing, and
@@ -390,9 +404,9 @@ choice back.
 - `partly` fades a row by covering it with the ground. Fading its pieces shows
   the ring through the pale middle of a circle.
 
-`TICKBOX_MOTION=300` makes everything 300 times slower, the two seconds of a
-completed row too, so that a test or a picture finds a movement under way. With
-0 nothing moves, and with `300,1` the two seconds stay two. In `tools/app-test`
+`TICKBOX_MOTION=300` makes everything 300 times slower, the wait of a completed
+row too, so that a test or a picture finds a movement under way. With
+0 nothing moves, and with `300,1` the wait stays what it is. In `tools/app-test`
 that is `T(name, motion=300)`. `t.frames()` counts what was drawn and `t.wakes()`
 how often the window woke up: Olo draws no frame that looks like the last one,
 so a movement that never ends shows in the second alone.
