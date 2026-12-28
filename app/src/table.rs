@@ -632,8 +632,12 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
         all = all.child(mark.paint_key(high.to_bits() as u64).absolute().left(px(x)).right(px(SCROLL_BAR + 4.0)).top(px(at)).h(px(high)));
     }
     if let (Some(i), Some(n)) = (entry, &v.names) {
-        let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
-        all = all.child(div().absolute().left(px(TITLE)).top(px(y_of(list::span(v, i).1))).child(n.view(260.0, pick)));
+        let (from, to) = list::span(v, i);
+        all = all.on_scroll_of(&model.scroll(), cx.listener(|_: &mut Main, _: &Point<Pixels>, cx| cx.invalidate()));
+        if let Some(y) = n.beside((y_of(from), y_of(to)), (top, f32::from(area.get().size.height))) {
+            let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
+            all = all.child(div().absolute().left(px(TITLE)).top(px(y)).child(n.view(260.0, pick)));
+        }
     }
     all.into_element()
 }

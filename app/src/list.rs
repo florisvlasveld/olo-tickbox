@@ -680,10 +680,15 @@ pub fn reveal(v: &Main, id: &Id) {
     }
 }
 
+/// Brings the line for a new task into view, and the names under it.
 pub fn reveal_entry(v: &Main) {
-    if let Some(i) = v.lines.iter().position(|l| matches!(l, Line::Entry(_))) {
+    if v.is_board() {
+        crate::board::reveal_entry(v);
+    } else if let Some(i) = v.lines.iter().position(|l| matches!(l, Line::Entry(_))) {
         let s = rest(v, i);
-        scroller(v).reveal_span(px(s.0), px(s.1 + PAD));
+        // (Over a table they aren't among the rows.)
+        let names = v.names.as_ref().filter(|_| !v.is_table()).map_or(0.0, |n| n.high());
+        scroller(v).reveal_span(px(s.0), px(s.1 + names + PAD));
     }
 }
 

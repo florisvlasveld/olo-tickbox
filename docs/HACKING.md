@@ -324,7 +324,12 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - `UiNode` has no word for "folded". A heading says it in its value, and an arrow
   is a `ToggleButton`.
 - A test that measures a card or a row by its node measures what an agent is
-  told, which can be less than what is drawn.
+  told, which can be less than what is drawn. That goes for the names under a
+  New Task line too, where they lie over a circle. And the tree has what is cut
+  off by the part that holds it: whether something can be seen is a question for
+  the picture.
+- `layout:` is a change that is saved first. `do` returns before the view is
+  another, so a test looks for a thing's place after that, and not once.
 
 ## New versions
 

@@ -1222,6 +1222,9 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
     let key = style::key((wide.to_bits(), high.to_bits(), head_high.to_bits(), main.to_bits()));
     let seen = move |cell: Rc<Cell<Bounds<Pixels>>>| canvas(move |_, b| cell.set(b)).paint_key(key).absolute().inset_0();
     let mut body = div().relative().w(px(main)).h_full().flex_shrink_0().flex().flex_col();
+    // (Where the line for a new task stands in all of it, and from where on
+    // it would show.)
+    let mut typed = None;
     if v.cal.month {
         grid.set(Bounds::default());
         let (cell, most) = v.cal.cell();
@@ -1232,7 +1235,10 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             && let Some(n) = v.cal.col(d)
         {
             let row = v.cal.cell_items(n).0.len().min(most.saturating_sub(1));
-            all = all.children(entry(v, step * (n % 7) as f32 + 2.0, cell * (n / 7) as f32 + sized().number() - 3.0 + step_down() * row as f32, 28.0, main, cx));
+            let y = cell * (n / 7) as f32 + sized().number() - 3.0 + step_down() * row as f32;
+            let (line, x, wide) = entry(v, step * (n % 7) as f32 + 2.0, y, 28.0, main, cx);
+            all = all.child(line);
+            typed = Some((x, wide, sized().names() + y + f32::from(v.cal.month_scroll.offset().y), 28.0, sized().names()));
         }
         let names = olo_kit::view_canvas::<Main>(paint_names).key_by::<Main>(|v| style::key((v.cal.first.to_string(), v.cal.step().to_bits()))).w_full().h(px(sized().names())).flex_shrink_0();
         let weeks = crate::more::upright(&v.cal.month_scroll, v.cal.tight(), all);
@@ -1271,18 +1277,34 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             Some(Spot::Slot(d, Some((from, long)))) => {
                 if let Some(n) = v.cal.col(d) {
                     let tall = (long as f32 / 60.0 * sized().hour() - 1.0).max(28.0);
-                    inner = inner.children(entry(v, gutter + step * n as f32 + 2.0, from as f32 / 60.0 * sized().hour(), tall, main - SCROLL_BAR, cx));
+                    let y = from as f32 / 60.0 * sized().hour();
+                    let (line, x, wide) = entry(v, gutter + step * n as f32 + 2.0, y, tall, main - SCROLL_BAR, cx);
+                    inner = inner.child(line);
+                    typed = Some((x, wide, head_high + y + f32::from(v.cal.scroll.offset().y), tall, head_high));
                 }
             }
             Some(Spot::Slot(d, None)) => {
                 if let Some(n) = v.cal.col(d) {
-                    top = top.children(entry(v, gutter + step * n as f32 + 2.0, sized().names() - 2.0 + v.cal.lane() * v.cal.fresh as f32, 28.0, main - SCROLL_BAR, cx));
+                    let y = sized().names() - 2.0 + v.cal.lane() * v.cal.fresh as f32;
+                    let (line, x, wide) = entry(v, gutter + step * n as f32 + 2.0, y, 28.0, main - SCROLL_BAR, cx);
+                    top = top.child(line);
+                    typed = Some((x, wide, y, 28.0, 0.0));
                 }
             }
             _ => {}
         }
         let scroll = v.cal.scroll.clone();
         body = body.child(top).child(div().relative().w_full().flex_1().min_h_0().child(crate::more::upright(&scroll, true, inner)).child(seen(grid)));
+    }
+    if let (Some((x, wide, y, tall, from)), Some(n)) = (typed, &v.names) {
+        // (Over the whole of it: the part with the line in it would cut them.)
+        let scroll = if v.cal.month { &v.cal.month_scroll } else { &v.cal.scroll };
+        body = body.on_scroll_of(scroll, cx.listener(|_: &mut Main, _: &Point<Pixels>, cx| cx.invalidate()));
+        if let Some(top) = n.beside((y, y + tall), (from, high)) {
+            let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
+            let list = div().absolute().left(px(x)).top(px(top)).child(n.view(wide, pick));
+            body = body.child(list.on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation()));
+        }
     }
     let body = body.on_scroll_wheel(cx.listener(crate::sweep::swept));
     let mut row = div()
@@ -1339,8 +1361,9 @@ pub fn view(v: &mut Main, cx: &mut Cx<Main>) -> Element {
 }
 
 /// The line for a new task, on its day or its hour. It is wide enough to
-/// type in, whatever the column is.
-fn entry(v: &mut Main, x: f32, y: f32, high: f32, room: f32, cx: &mut Cx<Main>) -> Vec<Element> {
+/// type in, whatever the column is. With it, where it begins and how wide
+/// it is.
+fn entry(v: &mut Main, x: f32, y: f32, high: f32, room: f32, cx: &mut Cx<Main>) -> (Element, f32, f32) {
     let wide = (v.cal.step() - 5.0).max(200.0).min(room - 8.0);
     let x = x.min(room - wide - 4.0).max(2.0);
     let face = canvas(|g, b| {
@@ -1365,11 +1388,5 @@ fn entry(v: &mut Main, x: f32, y: f32, high: f32, room: f32, cx: &mut Cx<Main>) 
         .capture_key_down(cx.listener(list::name_key))
         .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &olo_kit::MouseUpEvent, cx| v.unread_word(cx)));
     let line = div().absolute().left(px(x)).top(px(y)).w(px(wide)).h(px(high)).child(face).child(field).on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation());
-    let mut out = vec![line.into_element()];
-    if let Some(n) = &v.names {
-        let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
-        let list = div().absolute().left(px(x)).top(px(y + high)).child(n.view(wide.max(200.0), pick)).on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation());
-        out.push(list.into_element());
-    }
-    out
+    (line.into_element(), x, wide)
 }

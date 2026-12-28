@@ -820,7 +820,12 @@ impl Main {
         // (What changes while something is dragged is under the pointer at
         // once, and so is another place.)
         let to = Some((self.place.clone(), self.place.layout(&world)));
-        let same = std::mem::replace(&mut self.laid, to.clone()) == to;
+        let was = std::mem::replace(&mut self.laid, to.clone());
+        let same = was == to;
+        let turned = !same && self.adding.is_some() && was.is_some_and(|w| w.0 == self.place);
+        if turned && !self.is_calendar() {
+            self.move_entry();
+        }
         let dragged = self.drag.as_ref().is_some_and(|d| d.at.is_some()) || self.board.drag.is_some();
         let moves = same && self.active && !dragged && motion::moves();
         list::lay(self, moves && self.place.layout(&world) == Layout::List);
@@ -836,6 +841,14 @@ impl Main {
         }
         if self.is_calendar() {
             crate::cal::lay(self);
+            // (Its days are known now.)
+            if turned && self.move_entry() {
+                crate::cal::lay(self);
+            }
+        }
+        if turned {
+            self.read_entry(cx);
+            list::reveal_entry(self);
         }
         // (The row that had the focus is gone: the one that took its
         // place has it.)
@@ -1368,6 +1381,25 @@ impl Main {
                 }
             }
         })
+    }
+
+    /// Another layout may have no place for the line for a new task where it
+    /// was. It goes to the nearest one there: a calendar has days, a board
+    /// has the ends of its columns, and a list and a table have no hours.
+    fn move_entry(&mut self) -> bool {
+        let Some(a) = &self.adding else { return false };
+        let to = |h: &Heading| format!("end:{}", heading_word(h));
+        let word = match &a.at {
+            Spot::Slot(..) if self.is_calendar() => return false,
+            _ if self.is_calendar() => crate::cal::day_for_new(self),
+            Spot::Slot(d, _) => self.groups.iter().map(|g| &g.heading).find(|h| **h == Heading::Day(*d)).map_or_else(|| "end".into(), to),
+            Spot::Before(id) | Spot::After(id) | Spot::Under(id) if self.is_board() => {
+                self.groups.iter().find(|g| g.rows.iter().any(|r| r.task.id == *id)).map_or_else(|| "end".into(), |g| to(&g.heading))
+            }
+            _ => return false,
+        };
+        self.adding = self.adding_at(&word);
+        true
     }
 
     fn adding_word(a: &Adding) -> String {
@@ -2306,10 +2338,15 @@ impl View for Main {
             }
             Msg::Command(c) => _ = self.command(&c, cx),
             Msg::EntryChanged => {
-                let was = list::entry_height(self);
+                let offered = |v: &Self| v.names.as_ref().map_or(0.0, |n| n.high());
+                let was = (list::entry_height(self), offered(self));
                 self.read_entry(cx);
-                if self.adding.is_some() && list::entry_height(self) != was {
+                if self.adding.is_some() && list::entry_height(self) != was.0 {
                     self.rework(cx);
+                }
+                // (At the foot of the window they would open out of sight.)
+                if offered(self) > was.1 {
+                    list::reveal_entry(self);
                 }
             }
             Msg::EntryEntered => self.enter(cx),

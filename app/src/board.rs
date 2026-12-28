@@ -267,6 +267,17 @@ pub fn reveal(v: &Main, id: &Id) {
     c.scroll.reveal_span(px((top - clear).max(0.0)), px(top + high + clear));
 }
 
+fn entry_high() -> f32 {
+    sized().card_room() + sized().card_line()
+}
+
+/// Brings the line for a new task into view, and the names under it.
+pub fn reveal_entry(v: &Main) {
+    let Some(c) = v.adding.as_ref().and_then(|a| v.board.columns.iter().find(|c| a.at == Spot::End(c.heading.clone()))) else { return };
+    let top = c.foot().0;
+    c.scroll.reveal_span(px(top), px(top + entry_high() + v.names.as_ref().map_or(0.0, |n| n.high()) + m::SPACING));
+}
+
 /// The focus goes to another card: along its column, or to the one beside.
 pub fn step(v: &mut Main, across: isize, down: isize, cx: &mut Cx<Main>) -> bool {
     let at = v.on.as_ref().and_then(|id| stop_of(v, id));
@@ -770,7 +781,8 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
     let adding = matches!(&v.adding, Some(a) if a.at == Spot::End(heading.clone()));
     let may = !v.read_only() && list::takes_tasks(&v.place) && v.project().is_none_or(|p| v.may_change(&p)) && !matches!(heading, Heading::Overdue | Heading::Unread(..));
     let last = if adding {
-        sized().card_room() + sized().card_line() + 2.0
+        // (The names offered under it need room to stand in.)
+        entry_high() + v.names.as_ref().map_or(2.0, |n| n.high())
     } else if may {
         sized().short_row()
     } else {
@@ -801,21 +813,27 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
                 .left(px(0.0))
                 .right(px(0.0))
                 .top(px(foot))
-                .h(px(sized().card_room() + sized().card_line()))
+                .h(px(entry_high()))
                 .child(face)
                 .child(
                     div()
                         .absolute()
                         .left(px(TEXT))
                         .right(px(6.0))
-                        .top(px((sized().card_room() + sized().card_line() - m::CONTROL_HEIGHT) / 2.0))
+                        .top(px((entry_high() - m::CONTROL_HEIGHT) / 2.0))
                         .h(px(m::CONTROL_HEIGHT))
                         .children(hint)
                         .child(div().absolute().inset_0().children(v.understood(cx)).child(&v.entry))
+                        .capture_key_down(cx.listener(list::name_key))
                         .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &olo_kit::MouseUpEvent, cx| v.unread_word(cx))),
                 )
                 .on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation()),
         );
+        if let Some(n) = &v.names {
+            let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
+            let names = div().absolute().left(px(0.0)).top(px(foot + entry_high())).child(n.view(wide, pick));
+            body = body.child(names.on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation()));
+        }
     } else if may {
         let word = format!("end:{}", crate::win::heading_word(&heading));
         let line = olo_kit::widgets::control(format!("new-in-{k}"), wide, sized().short_row(), |g, b, s| {

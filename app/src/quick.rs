@@ -198,6 +198,14 @@ impl Suggest {
         self.items.len() as f32 * 24.0 + 2.0
     }
 
+    /// Where the list begins beside a line from `top` to `foot`: under it, or
+    /// above it when there is no room. Lines show from `from` to `end`, and a
+    /// line that is scrolled out of that has no list.
+    pub fn beside(&self, (top, foot): (f32, f32), (from, end): (f32, f32)) -> Option<f32> {
+        let y = if foot + self.high() <= end || top < self.high() { foot } else { top - self.high() };
+        (foot > from && top < end).then_some(y)
+    }
+
     /// The list, as wide as it is given.
     pub fn view(&self, wide: f32, on_pick: impl Fn(&usize, &mut WindowCx) + 'static) -> Element {
         let on_pick = Rc::new(on_pick);
@@ -205,7 +213,7 @@ impl Suggest {
         for (i, (name, sign)) in self.items.iter().enumerate() {
             let on = i == self.at;
             let (said, sign, pick) = (name.clone(), sign.clone(), on_pick.clone());
-            let row = control(SharedString::from(format!("name-{i}")), wide, 24.0, move |g, b, s| {
+            let row = control(SharedString::from(format!("name-{i}")), wide - 2.0, 24.0, move |g, b, s| {
                 let p = theme::palette();
                 let b = style::snap(g, b);
                 let mut ground = p.document_background;

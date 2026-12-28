@@ -288,7 +288,9 @@ there that reads like Quick Add. Return adds the task and stays for the next
 one. Several pasted lines ask once: "Add 6 tasks?", with Add 6 Tasks and Add
 as One. Words it understood are marked as in Quick Add, and a click on one makes
 it ordinary text. The line stays one line, as the rows around it do. When it is
-wider than its field it scrolls sideways, and the words are blue.
+wider than its field it scrolls sideways, and the words are blue. In another
+layout the line goes along with what was typed: to a day in a calendar, and to
+the end of a column on a board.
 
 ### Several tasks chosen
 
@@ -537,9 +539,12 @@ both say something, the line's part comes under the field's, so neither hides
 what was typed in the other. A click between the two slashes makes them ordinary
 text.
 
-`#`, `/`, `@`, `+` and `!` open a list of names under the word. Tab or Return
-takes one. Return adds the task, from the description too. ⌘Return adds it and
-opens it. Escape closes, and asks only when more than the title was typed.
+`#`, `/`, `@`, `+` and `!` open a list of names under the line, also where a
+task is typed in a list, a board, a table or a calendar. A list and a board
+scroll until all of it shows. In a table and a calendar it stands above the line
+when there is no room below. Tab or Return takes a name. Return adds the task,
+from the description too. ⌘Return adds it and opens it. Escape closes, and asks
+only when more than the title was typed.
 
 After adding, the window closes. If the main window is open and shows the
 place the task went to, the list chooses it.

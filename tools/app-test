@@ -1080,15 +1080,20 @@ def a_click_on_a_marked_word_makes_it_ordinary_everywhere():
     for layout in ("list", "board", "table", "calendar"):
         t.do(f"layout:{layout}")
         t.do("new")
-        n = t.still("the line", lambda: next((n for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None))
-        x, y, high = int(n["x"]), int(n["y"]), int(n["height"])
-        # (Two dots a point.)
-        lit = lambda: sorted({i % 320 / 2 for i, c in enumerate(t.colours(x, y + 2, x + 160, y + high - 2)) if is_lit(c)})
+        # (Looked for each time: the view may change after the line is there.)
+        line = lambda: next((n for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None)
+        def lit():
+            """Where in the window something is marked, across."""
+            if n := line():
+                x, y = int(n["x"]), int(n["y"])
+                # (Two dots a point.)
+                return sorted({x + i % 320 / 2 for i, c in enumerate(t.colours(x, y + 2, x + 160, y + int(n["height"]) - 2)) if is_lit(c)})
+        t.still("the line", line)
         title = f"Oil the {layout} p1"
         t.type(title)
         marked = t.wait(f"a marked word in the {layout}", lit)
-        t.click({"x": x + (marked[0] + marked[-1]) / 2, "y": y, "width": 0, "height": high})
-        t.wait(f"an ordinary word in the {layout}", lambda: not lit())
+        t.click(line() | {"x": (marked[0] + marked[-1]) / 2, "width": 0})
+        t.wait(f"an ordinary word in the {layout}", lambda: lit() == [])
         t.key(ENTER)
         t.wait(f"the task of the {layout}", lambda: t.tasks(title))
         assert [i["priority"] for i in t.tasks(title)] == [1], t.tasks(title)
@@ -3204,6 +3209,81 @@ def a_sweep_over_a_long_column_moves_the_board():
     assert t.still("the card", card)["y"] == was["y"], "the column went up"
     t.sweep(0, 100)
     t.wait("the column a bit on", lambda: card()["y"] < was["y"] - 60)
+
+
+@test
+def a_task_that_is_being_typed_stays_in_sight_in_another_view():
+    """The line for it goes along, to a place that the view has: a calendar
+    has days, and a list has none of its hours."""
+    t = yield T("along", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]")
+    t.app()
+    t.do("show:#Kitchen")
+    line = lambda: next(((n.get("value"), n["focused"]) for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None)
+    t.do("new")
+    typed = "Oil"
+    t.type(typed)
+    for layout in ("calendar", "list", "calendar", "board", "calendar", "table"):
+        t.do(f"layout:{layout}")
+        # (A calendar alone has this button.)
+        t.wait(f"the {layout}", lambda: bool(t.node("Button", "Plan")) == (layout == "calendar"))
+        t.wait(f"the line in the {layout}", lambda: line() == (typed, True))
+        typed += f" {layout}"
+        t.type(f" {layout}")
+        t.wait(f"more of it in the {layout}", lambda: line() == (typed, True))
+    t.key(ENTER)
+    t.wait("the task", lambda: t.tasks(typed))
+    # A line beside a task goes to the end of that task's column.
+    t.do("layout:list")
+    t.press("ListItem", "Pick the handles")
+    t.do("show:#Kitchen")
+    t.do("below")
+    t.type("Oil")
+    t.wait("the line in the list", lambda: line() == ("Oil", True))
+    t.do("layout:board")
+    column = t.wait("the board", lambda: t.node("Heading", "Cabinets") if t.node("Button", "Section") else None)
+    t.wait("the line on the board", lambda: line() == ("Oil", True))
+    at = t.still("the line", lambda: next((n for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None))
+    assert column["x"] <= at["x"] < column["x"] + 240, (column, at)
+
+
+@test
+def names_are_offered_where_a_task_is_typed():
+    """In every view, and in sight when the line is at the foot of the
+    window: with a click, and with the keyboard."""
+    t = yield T("offered", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]", size="2560x1200")
+    t.app()
+    for n in range(14):
+        t.tell(elsewhere={"type": "item_add", "args": {"content": f"Shelf {n + 1:02}", "project_id": t.tasks("Order the tiles")[0]["project_id"]}})
+    t.do("sync")
+    t.do("show:#Kitchen")
+    t.sees("Shelf 14")
+    # (A table has labels in its cells too, further on, and the sidebar one.)
+    offered = lambda: [n for n in t.nodes() if n["role"] == "ListItem" and n["name"] in ("phone", "shop", "waiting") and 200 < n["x"] < 460]
+    for layout in ("list", "board", "table", "calendar"):
+        t.do(f"layout:{layout}")
+        t.do("new")
+        t.type(f"Oil the {layout} @")
+        t.drawn(t.d.window())
+        high = next(v for v in json.loads(t.ts("ipc", '{"type":"list_windows"}'))["windows"] if v["title"] == "Tickbox")["content"]["height"]
+        def all_seen():
+            names = offered()
+            if len(names) != 3 or any(n["y"] + n["height"] > high for n in names):
+                return False
+            # (What is cut off is in the tree and not in the picture. The sign
+            # of "waiting" is brown, left of where the words begin.)
+            x, y = int(next(n for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"])["x"]), int(names[-1]["y"])
+            return any(r > 180 and 95 < g < 125 and b < 40 for r, g, b in t.colours(x - 40, y + 4, x + 20, y + 20))
+        t.wait(f"the names in the {layout}, in sight", all_seen)
+        t.click(t.still("a name", lambda: next((n for n in offered() if n["name"] == "shop"), None)))
+        t.wait("no names", lambda: not offered())
+        t.type("@wai")
+        t.wait("one name", lambda: [n["name"] for n in offered()] == ["waiting"])
+        t.key(TAB)
+        t.wait("no names", lambda: not offered())
+        t.key(ENTER)
+        made = t.wait(f"the task of the {layout}", lambda: t.tasks(f"Oil the {layout}"))
+        assert sorted(made[0]["labels"]) == ["shop", "waiting"], made
+        t.key(ESC)
 
 
 @test
