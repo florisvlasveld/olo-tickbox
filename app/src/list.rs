@@ -1447,7 +1447,7 @@ fn entry(v: &Main, depth: usize, cx: &mut Cx<Main>) -> olo_kit::Element {
             .top(px(top))
             .h(px(m::CONTROL_HEIGHT))
             .children(hint)
-            .child(div().absolute().inset_0().child(&v.entry))
+            .child(div().absolute().inset_0().children(v.understood(cx)).child(&v.entry))
             .capture_key_down(cx.listener(name_key))
             // (A click on a word that was read makes it an ordinary one.)
             .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &MouseUpEvent, cx| v.unread_word(cx))),

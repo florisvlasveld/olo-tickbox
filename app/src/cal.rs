@@ -1361,8 +1361,9 @@ fn entry(v: &mut Main, x: f32, y: f32, high: f32, room: f32, cx: &mut Cx<Main>) 
         .top(px(2.0))
         .h(px(m::CONTROL_HEIGHT))
         .children(hint)
-        .child(div().absolute().inset_0().child(&v.entry))
-        .capture_key_down(cx.listener(list::name_key));
+        .child(div().absolute().inset_0().children(v.understood(cx)).child(&v.entry))
+        .capture_key_down(cx.listener(list::name_key))
+        .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &olo_kit::MouseUpEvent, cx| v.unread_word(cx)));
     let line = div().absolute().left(px(x)).top(px(y)).w(px(wide)).h(px(high)).child(face).child(field).on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation());
     let mut out = vec![line.into_element()];
     if let Some(n) = &v.names {

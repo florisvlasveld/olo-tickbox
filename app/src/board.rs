@@ -811,7 +811,8 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
                         .top(px((sized().card_room() + sized().card_line() - m::CONTROL_HEIGHT) / 2.0))
                         .h(px(m::CONTROL_HEIGHT))
                         .children(hint)
-                        .child(div().absolute().inset_0().child(&v.entry)),
+                        .child(div().absolute().inset_0().children(v.understood(cx)).child(&v.entry))
+                        .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &olo_kit::MouseUpEvent, cx| v.unread_word(cx))),
                 )
                 .on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, cx| cx.stop_propagation()),
         );

@@ -6,9 +6,9 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 
 use jiff::Zoned;
 use olo_kit::{
-    Bounds, Child, ClickEvent, Cx, Element, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels,
-    ScrollHandle, SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, point, px, size, style, theme,
-    widgets::{ScrollView, StringView, TextControl, TextField, TextFieldEvent, control, open_alert, text_field},
+    Bounds, Child, ClickEvent, Cx, Element, InteractiveElement as _, IntoElement as _, KeyDownEvent, Messenger, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement as _, Pixels, ScrollHandle,
+    SharedString, Styled as _, View, WindowCx, WindowHandle, div, metrics as m, open_window, point, px, size, style, theme,
+    widgets::{ScrollView, StringView, TextField, TextFieldEvent, control, open_alert, text_field},
 };
 use olo_sync::Mutex;
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,7 @@ use crate::{
     acts::{self, Act},
     card::{Before, SIGN, Value, field},
     hub::{Ear, Not, Told, hub, now},
+    lit,
     marks::{self, Fact},
     panel::{self, Item, List, Sign},
     say,
@@ -32,25 +33,10 @@ use crate::{
     words::{self, count, w},
 };
 
-/// What the kit's field colours its text by.
-type Colors = Rc<dyn Fn(&str, &olo_theme::Palette) -> Vec<(Range<usize>, Hsla)>>;
-
 const WIDE: f32 = 460.0;
 const MOST: usize = 6;
-/// The lines a description shows before it scrolls.
+/// The lines that the task and its description show before they scroll.
 const LINES: usize = 6;
-
-/// The ink of the words that were understood.
-pub fn colors(marks: &[Mark]) -> Option<Colors> {
-    if marks.is_empty() {
-        return None;
-    }
-    let spans: Vec<Range<usize>> = marks.iter().map(|m| m.span.clone()).collect();
-    Some(Rc::new(move |text: &str, p: &olo_theme::Palette| -> Vec<(Range<usize>, Hsla)> {
-        let ink = style::c(p.hue_text(olo_theme::Hue::Blue));
-        spans.iter().filter(|s| s.end <= text.len()).map(|s| (s.clone(), ink)).collect()
-    }))
-}
 
 /// The task a line describes, over what its place gives it.
 pub fn made(q: &Quick, into: &New, world: &World) -> New {
@@ -291,9 +277,10 @@ pub struct Add {
     book: Arc<Book>,
     signed_in: bool,
     line: Child<TextField>,
+    line_scroll: ScrollHandle,
     /// The description: what was typed here, and what the line says of it.
     about: Child<TextField>,
-    scroll: ScrollHandle,
+    about_scroll: ScrollHandle,
     read: Quick,
     /// What was set in a field, or is the window's own project.
     into: New,
@@ -349,14 +336,15 @@ fn show(into: New, saved: Saved, from: Option<Messenger<crate::win::Msg>>) {
 
 impl Add {
     fn new(cx: &mut Cx<Self>, into: New, saved: Saved, from: Option<Messenger<crate::win::Msg>>) -> Add {
-        let line = text_field(cx, |f| f.name(w("Task")).hint(w("Task, “fri 9:00”, #project, @label, p1")));
+        let line_scroll = ScrollHandle::new();
+        let line = text_field(cx, |f| f.name(w("Task")).hint(w("Task, “fri 9:00”, #project, @label, p1")).multiline(true).scrolled_by(&line_scroll));
         cx.subscribe(&line, |_: &mut Add, e: &TextFieldEvent, cx| match e {
             TextFieldEvent::Changed => cx.send(Msg::Changed),
             TextFieldEvent::Entered => cx.send(Msg::Entered),
             _ => {}
         });
-        let scroll = ScrollHandle::new();
-        let about = text_field(cx, |f| f.name(w("Description")).hint(w("Description")).multiline(true).scrolled_by(&scroll));
+        let about_scroll = ScrollHandle::new();
+        let about = text_field(cx, |f| f.name(w("Description")).hint(w("Description")).multiline(true).scrolled_by(&about_scroll));
         cx.subscribe(&about, |_: &mut Add, e: &TextFieldEvent, cx| match e {
             TextFieldEvent::Changed => cx.send(Msg::Described),
             TextFieldEvent::Entered => cx.send(Msg::Entered),
@@ -369,8 +357,9 @@ impl Add {
             book: hub().book(),
             signed_in: !hub().loaded() || hub().account().is_some(),
             line,
+            line_scroll,
             about,
-            scroll,
+            about_scroll,
             read: Quick::default(),
             into,
             plain: saved.plain,
@@ -401,8 +390,6 @@ impl Add {
         let world = &self.book.shown;
         self.read = quick::read(&text, world, &self.context(), self.into.project.as_deref(), &self.plain);
         self.names = suggest(&text, cursor, world, self.into.project.as_deref(), &self.read);
-        let colors = colors(&self.read.marks);
-        self.line.update(cx, |f, cx| f.set_colors(colors, cx));
         let said = self.task().description;
         if self.about.read(cx).text() != said {
             self.about.update(cx, |f, cx| f.set_text(said, cx));
@@ -551,33 +538,6 @@ impl Add {
         });
     }
 
-    /// The description's field: a line high like the title's, and higher
-    /// with its text until it has `LINES`. Then it scrolls.
-    fn described_in(&mut self, wide: f32, cx: &mut Cx<Self>) -> Element {
-        let (scale, p) = (cx.scale_factor(), theme::palette());
-        let f = self.about.read(cx);
-        let line = f32::from(TextField::line_height_for(scale, style::PLAIN_SIZE));
-        let rows = f.rows_at(px(wide - 2.0 * m::TEXT_INSET)).clamp(1, LINES) as f32;
-        // (The frame is part of the room round the text.)
-        let frame = style::line_pixels(scale) * 2.0 / scale;
-        let room = ((m::CONTROL_HEIGHT - line) / 2.0 * scale).round() / scale;
-        div()
-            .mt(px(m::TIGHT))
-            .h(px(rows * line + 2.0 * room))
-            .on_mouse_down(MouseButton::Left, cx.listener(|v: &mut Add, _: &MouseDownEvent, cx| v.about.focus(cx)))
-            // (Its frame shows the keyboard.)
-            .on_focus_changed(cx.listener(|_: &mut Add, _: &bool, cx| cx.invalidate()))
-            .child(
-                ScrollView::new(&self.scroll)
-                    .auto_hide(true)
-                    .focused(self.about.is_focused(cx))
-                    .background(p.document_background)
-                    .margin(room - frame, room - frame)
-                    .child(div().px(px(m::TEXT_INSET - frame)).child(&self.about)),
-            )
-            .into_element()
-    }
-
     fn fields(&mut self, cx: &mut Cx<Self>) -> Vec<Element> {
         let p = theme::palette();
         let (n, z) = (self.task(), now());
@@ -640,6 +600,30 @@ impl Add {
     }
 }
 
+/// A field of Quick Add: a line high, and higher with its text until it has
+/// `LINES`. Then it scrolls.
+fn grown(f: &Child<TextField>, scroll: &ScrollHandle, under: Option<Element>, wide: f32, which: fn(&Add) -> &Child<TextField>, cx: &mut Cx<Add>) -> Element {
+    let (scale, p) = (cx.scale_factor(), theme::palette());
+    let line = f32::from(TextField::line_height_for(scale, style::PLAIN_SIZE));
+    let rows = f.read(cx).rows_at(px(wide - 2.0 * m::TEXT_INSET)).clamp(1, LINES) as f32;
+    // (The frame is part of the room round the text.)
+    let frame = style::line_pixels(scale) * 2.0 / scale;
+    let room = ((m::CONTROL_HEIGHT - line) / 2.0 * scale).round() / scale;
+    div()
+        .h(px(rows * line + 2.0 * room))
+        .on_mouse_down(MouseButton::Left, cx.listener(move |v: &mut Add, _: &MouseDownEvent, cx| which(v).focus(cx)))
+        // (Its frame shows the keyboard.)
+        .on_focus_changed(cx.listener(|_: &mut Add, _: &bool, cx| cx.invalidate()))
+        .child(
+            ScrollView::new(scroll)
+                .auto_hide(true)
+                .focused(f.is_focused(cx))
+                .background(p.document_background)
+                .margin(room - frame, room - frame)
+                .child(div().px(px(m::TEXT_INSET - frame)).child(div().relative().children(under).child(f))),
+        )
+}
+
 /// A plus and what it adds, in line with the plus of an empty field.
 fn adds(name: SharedString, on_click: impl Fn(&ClickEvent, &mut WindowCx) + 'static) -> Element {
     let said = name.clone();
@@ -676,7 +660,10 @@ impl View for Add {
             Msg::Told(Told::Account(a)) => self.signed_in = a.is_some(),
             Msg::Told(Told::Face | Told::Settings | Told::News) => {}
             Msg::Told(Told::Sync(..)) => {}
-            Msg::Changed => self.reread(cx),
+            Msg::Changed => {
+                lit::keep_unbroken(&self.line, cx);
+                self.reread(cx);
+            }
             Msg::Described => self.described(cx),
             Msg::Entered => self.enter(false, cx),
             Msg::Act(a) => self.act(a, cx),
@@ -788,6 +775,9 @@ impl View for Add {
         let wide = WIDE - 2.0 * m::WINDOW_INSET;
         let may = self.may();
         let left = self.read.title.chars().count();
+        let marked = lit::under(self.line.read(cx).text(), &self.read.marks, style::PLAIN_SIZE, None);
+        let line = grown(&self.line, &self.line_scroll, marked, wide, |v| &v.line, cx);
+        let about = grown(&self.about, &self.about_scroll, None, wide, |v| &v.about, cx).mt(px(m::TIGHT));
         let mut col = div()
             .relative()
             .w_full()
@@ -813,7 +803,7 @@ impl View for Add {
                         Some(None) => {}
                         None => return,
                     }
-                } else {
+                } else if !(lit::is_break(e) && v.line.is_focused(cx)) {
                     return;
                 }
                 cx.stop_propagation();
@@ -831,7 +821,7 @@ impl View for Add {
                             }
                         }),
                     )
-                    .child(TextControl::new(cx, &self.line)),
+                    .child(line),
             );
         if let Some(n) = &self.names {
             col = col.child(div().mt(px(2.0)).child(n.view(
@@ -851,7 +841,7 @@ impl View for Add {
             col = col.child(div().mt(px(m::TIGHT)).child(StringView::new(said).wrap(true).color(red)));
         }
         let (said, over) = crate::card::count_of(self.about.read(cx).text().chars().count(), edit::DESCRIPTION, &p);
-        col = col.child(self.described_in(wide, cx)).children(said.map(|s| div().mt(px(m::TIGHT)).child(s)));
+        col = col.child(about).children(said.map(|s| div().mt(px(m::TIGHT)).child(s)));
         let trouble = if !self.signed_in {
             Some(w("You are signed out. Open Tickbox to sign in.").into())
         } else if !may {

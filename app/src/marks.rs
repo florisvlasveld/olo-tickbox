@@ -54,6 +54,17 @@ pub fn priority(p: u8, ground: Rgba, pal: &Palette) -> Rgba {
     }
 }
 
+/// The ground of a word that was understood in a line: a marker pen's yellow.
+/// By day it is the look's yellow made pale. (A look's yellow is dark enough to
+/// read on white, and mixed with white it turns to khaki.)
+pub fn understood(p: &Palette) -> Hsla {
+    let yellow = p.hue(olo_theme::Hue::Yellow);
+    match p.mode {
+        ThemeMode::Light => Hsla { s: 0.95, l: 0.81, ..style::c(yellow) },
+        ThemeMode::Dark => style::c(olo_theme::mix(p.document_background, yellow, 0.36)),
+    }
+}
+
 /// A line between rows, on the document's ground.
 pub fn rule(p: &Palette) -> Hsla {
     style::c(olo_theme::mix(p.document_background, p.panel_text, if p.mode == ThemeMode::Light { 0.13 } else { 0.2 }))

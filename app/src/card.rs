@@ -133,6 +133,8 @@ pub enum Msg {
     Fetched(Id, Result<PathBuf, String>),
     Part(Id),
     Pasted(Option<(String, Vec<u8>)>),
+    /// The title was changed in its field.
+    Titled,
     Commit,
 }
 
@@ -183,7 +185,7 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
 }
 
 // The card's fields, in the person's text size. (Never `no_controls` for
-// one of several lines: a line break is a control character too.)
+// one that wraps: a line break is a control character too.)
 
 fn comment_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
     let f = text_field(cx, |f| f.name(w("Comment")).hint(w("Comment")).multiline(false).font_size(sized().plain()).window_handles_paste().with_text(text));
@@ -197,10 +199,10 @@ fn comment_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
 }
 
 fn title_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
-    let f = text_field(cx, |f| f.name(w("Title")).multiline(true).no_controls().font_size(sized().lead()).font(marks::bold()).with_text(text));
+    let f = text_field(cx, |f| f.name(w("Title")).multiline(true).font_size(sized().lead()).font(marks::bold()).with_text(text));
     cx.subscribe(&f, |_: &mut Main, e: &TextFieldEvent, cx| match e {
         TextFieldEvent::Entered => cx.send(Say::Card(Msg::Commit)),
-        TextFieldEvent::Changed => cx.invalidate(),
+        TextFieldEvent::Changed => cx.send(Say::Card(Msg::Titled)),
         _ => {}
     });
     f
@@ -337,7 +339,7 @@ fn commit_as(v: &mut Main, cut: bool, cx: &mut Cx<Main>) {
         return;
     }
     cx.invalidate();
-    let (title, description) = (title.map(|f| f.read(cx).text().trim().to_owned()), description.map(|f| f.read(cx).text().trim_end().to_owned()));
+    let (title, description) = (title.map(|f| crate::lit::unbroken(f.read(cx).text()).trim().to_owned()), description.map(|f| f.read(cx).text().trim_end().to_owned()));
     let Some(t) = v.shown().tasks.get(&id).cloned() else { return };
     if let Some(s) = title.filter(|s| !s.is_empty() && *s != t.title) {
         let s: String = s.chars().take(edit::TITLE).collect();
@@ -655,6 +657,11 @@ fn attach(v: &mut Main, files: Vec<PathBuf>, cx: &mut Cx<Main>) {
 
 pub fn message(v: &mut Main, message: Msg, cx: &mut Cx<Main>) {
     match message {
+        Msg::Titled => {
+            if let Some(f) = v.card.as_ref().and_then(|c| c.title.as_ref()) {
+                crate::lit::keep_unbroken(f, cx);
+            }
+        }
         Msg::Commit => {
             if waits(v, cx) {
                 return;
@@ -1212,7 +1219,7 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
             let n = f.read(cx).text().chars().count();
             let rows = f.read(cx).rows_at(px(room)) as f32;
             let high = rows * f32::from(TextField::line_height_for(scale, sized().lead()));
-            let mut d = div().flex_1().min_w_0().flex().flex_col().child(div().h(px(high)).on_focus_changed(left_field(cx)).child(f));
+            let mut d = div().flex_1().min_w_0().flex().flex_col().child(div().h(px(high)).capture_key_down(crate::lit::no_break).on_focus_changed(left_field(cx)).child(f));
             if let Some(said) = count_of(n, edit::TITLE, &p).0 {
                 d = d.child(said);
             }

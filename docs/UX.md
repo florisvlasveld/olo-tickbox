@@ -286,7 +286,9 @@ priority. Choose Manual in Display to reorder."
 **The last row of each section** is New Task. A click or ⌘N opens a line
 there that reads like Quick Add. Return adds the task and stays for the next
 one. Several pasted lines ask once: "Add 6 tasks?", with Add 6 Tasks and Add
-as One.
+as One. Words it understood are marked as in Quick Add, and a click on one makes
+it ordinary text. The line stays one line, as the rows around it do. When it is
+wider than its field it scrolls sideways, and the words are blue.
 
 ### Several tasks chosen
 
@@ -514,23 +516,26 @@ yet.
 
 ![Quick Add](pictures/quick-add.png)
 
-A window of 460 points with a line for the task and a field for its
-description. Words it understood are marked in the line. Under it stand the
-fields they set: Date, Project, Priority and Labels
-from the start, so the window stays as it is while a line is typed. Under them
-one row offers what else a task can have, each with a plus: Deadline, Reminder,
-Duration when the task has a time, and Assignee in a shared project. What isn't in
-the plan isn't offered. One that is set, there or by a word in the line, leaves
-that row and becomes a field. A click on a field changes it, and a click on a
-marked word makes it ordinary text again.
+A window of 460 points with a line for the task and a field for its description.
+Words it understood have a yellow ground with round corners, as in Todoist, in
+Olo's yellow. Under the line stand the fields they set: Date, Project, Priority
+and Labels from the start, so the window stays as it is while a line is typed.
+Under them one row offers what else a task can have, each with a plus: Deadline,
+Reminder, Duration when the task has a time, and Assignee in a shared project.
+What isn't in the plan isn't offered. One that is set, there or by a word in the
+line, leaves that row and becomes a field. A click on a field changes it, and a
+click on a marked word makes it ordinary text again.
 
-The description's field is as high as the line and grows with its text up to
-six lines, and then it scrolls. Tab goes there from the line. ⇧Return begins a
-new line in it. What follows a ` // ` in the line is the description too, and
-nothing in it is read. The field shows it as it is typed. Typing in the field
-moves all of it there, out of the line. When both say something, the line's
-part comes under the field's, so neither hides what was typed in the other. A
-click between the two slashes makes them ordinary text.
+Both fields begin one line high and grow with their text up to six lines, and
+then they scroll. So a long title can be read before it is added. A title is one
+line of text: ⇧Return does nothing there, and a line break that is pasted
+becomes a space. The title of an open task does the same. Tab goes from the line
+to the description, where ⇧Return begins a new line. What follows a ` // ` in
+the line is the description too, and nothing in it is read. The field shows it
+as it is typed. Typing in the field moves all of it there, out of the line. When
+both say something, the line's part comes under the field's, so neither hides
+what was typed in the other. A click between the two slashes makes them ordinary
+text.
 
 `#`, `/`, `@`, `+` and `!` open a list of names under the word. Tab or Return
 takes one. Return adds the task, from the description too. ⌘Return adds it and

@@ -16,6 +16,7 @@ mod forms;
 mod goals;
 mod hub;
 mod list;
+mod lit;
 mod log;
 mod markdown;
 mod marks;

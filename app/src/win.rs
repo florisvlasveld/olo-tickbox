@@ -12,7 +12,7 @@ use std::{
 
 use jiff::{Zoned, civil::Date};
 use olo_kit::{
-    Bounds, Child, Cx, FocusHandle, KeyDownEvent, Menu, Modifiers, Pixels, ScrollHandle, View, WindowHandle, WindowOptions,
+    Bounds, Child, Cx, Element, FocusHandle, KeyDownEvent, Menu, Modifiers, Pixels, ScrollHandle, View, WindowCx, WindowHandle, WindowOptions,
     due::Due as Alarm,
     open_window, px,
     widgets::{SidePane, TextField, TextFieldEvent, open_alert, text_field},
@@ -38,6 +38,7 @@ use crate::{
     card::Card,
     hub::{Ear, Not, Sync, Told, hub, now},
     list::{self, Line},
+    lit,
     motion::{self, Here, Slide, Tick},
     say, side,
     sizes::{self, Sizes, Spacing, sized},
@@ -337,6 +338,8 @@ pub struct Main {
     pub focused: bool,
     /// The names offered under the new-task line.
     pub names: Option<crate::quick::Suggest>,
+    /// Whether that line is wider than its field.
+    over: lit::Over,
     /// Closes the panel or form that is open.
     pub picker: Option<crate::panel::Closer>,
     pub account_window: Option<Box<dyn Fn() -> bool>>,
@@ -624,6 +627,7 @@ impl Main {
             focus: FocusHandle::new(),
             focused: false,
             names: None,
+            over: lit::Over::default(),
             picker: None,
             account_window: None,
             windows: HashMap::new(),
@@ -1426,8 +1430,13 @@ impl Main {
         self.typed = quick::read(&line, &self.book.shown, &self.context(), into.as_deref(), &self.plain);
         let cursor = self.entry.read(cx).selection().end;
         self.names = self.adding.as_ref().and_then(|_| crate::quick::suggest(&line, cursor, &self.book.shown, into.as_deref(), &self.typed));
-        let colors = crate::quick::colors(&self.typed.marks);
+        let colors = self.over.colors(&self.typed.marks);
         self.entry.update(cx, |f, cx| f.set_colors(colors, cx));
+    }
+
+    /// The grounds of the words that were understood, for under the line.
+    pub fn understood(&self, cx: &WindowCx) -> Option<Element> {
+        lit::under(self.entry.read(cx).text(), &self.typed.marks, sized().plain(), Some(&self.over))
     }
 
     /// Puts an offered name in the line.

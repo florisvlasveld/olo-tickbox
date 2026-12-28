@@ -592,7 +592,7 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
             .top(px(0.0))
             .h(px(sized().table_row()))
             .children(hint)
-            .child(div().absolute().inset_0().child(&v.entry))
+            .child(div().absolute().inset_0().children(v.understood(cx)).child(&v.entry))
             .capture_key_down(cx.listener(list::name_key))
             .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &olo_kit::MouseUpEvent, cx| v.unread_word(cx)));
         rows = rows.over_cell(i, 0, div().relative().size_full().child(field));

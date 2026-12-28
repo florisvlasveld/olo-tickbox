@@ -23,6 +23,7 @@ loader.exec_module(desk)
 TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/standin/mod.rs").read_text())[1]
 ENTER, ESC, TAB, BACKSPACE, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 15, 14, 108, 103, 29, 125, 42, 44, 45, 31, 21
 LEFT, RIGHT, PLUS, MINUS, ZERO = 105, 106, 13, 12, 11
+A, V, HOME = 30, 47, 102
 
 
 NAMES = set()
@@ -989,6 +990,135 @@ def quick_add_stays_as_it_is_while_a_line_is_typed():
     assert high() == before, (before, high())
 
 
+def is_lit(colour):
+    """The ground of a word that was understood."""
+    r, g, b = colour
+    return r > b + 60 and g > b + 40
+
+
+@test
+def quick_add_shows_all_of_a_long_task():
+    t = yield T("quicklong")
+    t.app()
+    t.do("quick-add")
+    t.sees("Date Add…", title="Quick Add")
+    high = lambda: t.wait("its height", lambda: t.d.window("Quick Add")["content"]["height"])
+    line = lambda name="Task": next(n for n in t.nodes("Quick Add") if n.get("name") == name and "Text" in n["role"])
+    has = lambda text, name="Task": t.wait(f"“{text}” in {name}", lambda: (line(name).get("value") or "") == text)
+    low = high()
+    # What is pasted over two lines is one, and no two words of it become one.
+    t.key(TAB)
+    t.type("Ask the carpenter whether the old worktop")
+    t.key(SHIFT, ENTER)
+    t.type("can go to the neighbours")
+    t.key(SUPER, A)
+    t.key(SUPER, X)
+    has("", "Description")
+    t.wait("the height it had", lambda: high() == low)
+    t.key(SHIFT, TAB)
+    t.key(SUPER, V)
+    title = "Ask the carpenter whether the old worktop can go to the neighbours"
+    has(title)
+    # Nor does ⇧Return break it.
+    t.key(SHIFT, ENTER)
+    t.type(" tomorrow p1")
+    has(title + " tomorrow p1")
+    t.sees("Date Tomorrow", "Priority Priority 1", title="Quick Add")
+    # It is on two lines, and what was understood is marked where it stands.
+    t.wait("a taller window", lambda: high() > low)
+    two = high()
+    def lit(half):
+        n = line()
+        x, y, h = int(n["x"]), int(n["y"]), int(n["height"]) // 2
+        return sum(map(is_lit, t.colours(x, y + h * half, x + int(n["width"]), y + h * (half + 1), "Quick Add")))
+    t.wait("marked words on the second line", lambda: lit(1) > 400)
+    assert not lit(0), "a mark where no word was understood"
+    # It grows to six lines, and no further.
+    t.do("type:" + "One more word. " * 25, title="Quick Add")
+    t.wait("the tallest window", lambda: high() > two)
+    most = high()
+    t.do("type:" + "One more word. " * 33, title="Quick Add")
+    has("One more word. " * 32 + "One more word.")
+    assert high() == most, (most, high())
+    t.do(f"type:{title} tomorrow p1", title="Quick Add")
+    t.wait("two lines again", lambda: high() == two)
+    t.key(ENTER)
+    t.wait("the task in Todoist", lambda: t.tasks(title))
+
+
+@test
+def a_line_marks_what_it_understood():
+    t = yield T("marks")
+    t.app()
+    t.do("show:#Kitchen")
+    t.do("layout:board")
+    t.do("new")
+    line = lambda: t.still("the line", lambda: next((n for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None))
+    def seen(what):
+        """In how many columns of dots, two a point. (The cursor is blue too,
+        and is in two of them.)"""
+        n = line()
+        x, y, w = int(n["x"]), int(n["y"]), int(n["width"])
+        return len({i % (2 * w) for i, c in enumerate(t.colours(x, y + 2, x + w, y + int(n["height"]) - 2)) if what(c)})
+    blue = lambda c: c[2] > c[0] + 70
+    line()
+    t.type("Oil it tomorrow p1")
+    t.wait("marked words", lambda: seen(is_lit) > 100 and seen(blue) < 5)
+    # (Wider than its field it scrolls sideways, and nobody but Olo knows how
+    # far. The words are blue then, and no ground stands beside its word.)
+    t.type(" and the other one beside it as well")
+    t.key(HOME)
+    t.wait("blue words", lambda: seen(blue) > 40 and not seen(is_lit))
+    t.key(ESC)
+
+
+@test
+def a_click_on_a_marked_word_makes_it_ordinary_everywhere():
+    t = yield T("unmark")
+    t.app()
+    t.do("show:#Kitchen")
+    for layout in ("list", "board", "table", "calendar"):
+        t.do(f"layout:{layout}")
+        t.do("new")
+        n = t.still("the line", lambda: next((n for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None))
+        x, y, high = int(n["x"]), int(n["y"]), int(n["height"])
+        # (Two dots a point.)
+        lit = lambda: sorted({i % 320 / 2 for i, c in enumerate(t.colours(x, y + 2, x + 160, y + high - 2)) if is_lit(c)})
+        title = f"Oil the {layout} p1"
+        t.type(title)
+        marked = t.wait(f"a marked word in the {layout}", lit)
+        t.click({"x": x + (marked[0] + marked[-1]) / 2, "y": y, "width": 0, "height": high})
+        t.wait(f"an ordinary word in the {layout}", lambda: not lit())
+        t.key(ENTER)
+        t.wait(f"the task of the {layout}", lambda: t.tasks(title))
+        assert [i["priority"] for i in t.tasks(title)] == [1], t.tasks(title)
+        t.key(ESC)
+
+
+@test
+def a_title_that_is_pasted_over_two_lines_keeps_its_words():
+    t = yield T("pasted")
+    t.app()
+    task = t.tasks("Order the tiles")[0]["id"]
+    t.do(f"show:{task}")
+    t.do("comment")
+    t.type("Then ask")
+    t.key(SHIFT, ENTER)
+    t.type("for samples")
+    t.key(SUPER, A)
+    t.key(SUPER, X)
+    t.misses("for samples")
+    t.do("edit-title")
+    t.wait("the title's field", lambda: any(n.get("name") == "Title" and "Text" in n["role"] for n in t.nodes()))
+    t.key(SUPER, A)
+    t.key(SUPER, V)
+    t.wait("the pasted title", lambda: any(n.get("name") == "Title" and n.get("value") == "Then ask for samples" for n in t.nodes()))
+    t.key(SHIFT, ENTER)
+    t.type(" and bricks")
+    t.key(ENTER)
+    t.wait("the title in Todoist", lambda: [i["content"] for i in t.tasks() if i["id"] == task] == ["Then ask for samples and bricks"])
+
+
 @test
 def quick_add_takes_a_description():
     t = yield T("about")
@@ -1053,14 +1183,13 @@ def quick_add_takes_a_description():
     has("Description", "or b")
     n = next(n for n in t.nodes("Quick Add") if n.get("name") == "Task" and "Text" in n["role"])
     x, y, high_ = int(n["x"]), int(n["y"]), int(n["height"])
-    # (Its middle alone: the frame round it is blue too.)
-    seen = t.colours(x, y + 6, x + 120, y + high_ - 6, "Quick Add")
-    blue = sorted({i % 240 / 2 for i, (r, g, b) in enumerate(seen) if b > r + 60})
+    seen = t.colours(x, y, x + 120, y + high_, "Quick Add")
+    lit = sorted({i % 240 / 2 for i, c in enumerate(seen) if is_lit(c)})
     at = lambda dx: t.click({"x": x + dx, "y": y, "width": 0, "height": high_}, "Quick Add")
-    at(blue[-1] - 12)
+    at(lit[-1] - 12)
     t.type("+")
     t.wait("a changed description", lambda: "+" in said("Description"))
-    at(blue[0] + 4)
+    at(lit[0] + 4)
     has("Description", "")
     t.key(ESC)
     gone()

@@ -294,8 +294,17 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   closed on Return and lost the time in its field, because “Done” was the
   default. Now “Add” is, while there is text.
 - `TextField::no_controls` leaves out line breaks as well, because they are
-  control characters. A field of several lines never has it. `engine/src/edit.rs`
+  control characters. A field of several lines never has it. Nor has a field
+  that wraps and holds a title: a paste over two lines made one word of the two
+  at the break. `lit::keep_unbroken` puts a space there. `engine/src/edit.rs`
   takes the other control characters out of descriptions and comments.
+- `TextField::set_colors` does nothing in a field of several lines. So
+  `app/src/lit.rs` draws a ground under the words that were understood, and the
+  field draws its text over it. It breaks the text at the same width as the
+  field does. A field of one line that is wider than its box scrolls sideways,
+  and the kit doesn't tell how far, so there the words are coloured instead.
+  While an input method composes, the field says nothing to its owner, and the
+  grounds stay where they were until it is done.
 - A field's own `is_focused()` says what its last picture said. The view that
   holds it asks the `Child` (`self.about.is_focused(cx)`), and draws again with
   `on_focus_changed` when it paints the keyboard's frame itself.

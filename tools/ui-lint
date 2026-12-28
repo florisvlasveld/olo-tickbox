@@ -38,6 +38,7 @@ ENTRIES = {
     "Nothing Yet": ("empty", []),
     "Signed Out": (None, []),
     "Quick Add": ("ordinary", ["--quick"]),
+    "A Long Task": ("ordinary", ["--quick"]),
     "A Table": ("ordinary", ["--show", "#Kitchen"]),
     "A Week": ("ordinary", ["--show", "#Kitchen"]),
     "A Month": ("ordinary", ["--show", "#Kitchen"]),
@@ -67,6 +68,7 @@ ENTRIES = {
 # a colon gets the ID of the project that shows, and {A Title} is the ID of
 # that task.
 THEN = {
+    "A Long Task": ["type:Ask the carpenter whether the old worktop can go to the neighbours tomorrow p1 #Kitchen @phone // Not before ten"],
     "Upcoming": ["place:upcoming"],
     "Subtasks in a List": ["place:today", "show-subtasks:{Choose the worktop}"],
     "Subtasks on a Card": ["place:today", "layout:board", "show-subtasks:{Choose the worktop}"],
@@ -165,7 +167,7 @@ def begin(lint, pid):
         window = (lint.ask_app(pid, {"tree": True}) or [])[0]
         # (It is refused until the window has the account.)
         desk.until(f"{c} to be possible", lambda: (lint.ask_app(pid, {"invoke_in": {"surface": window["surface"], "command": c}}) or {}).get("ok"))
-    if todo and todo[0] not in ("layout:table", "layout:calendar") and not todo[0].startswith("place:"):
+    if todo and todo[0] not in ("layout:table", "layout:calendar") and not todo[0].startswith(("place:", "type:")):
         desk.until(f"the window of {todo[-1]}", lambda: len(lint.ask_app(pid, {"tree": True}) or []) > 1)
 
 
