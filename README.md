@@ -73,11 +73,12 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
   under it.
 - New Task and Search are at the top of the sidebar.
 - Quick Add (Q) reads Todoist's own short forms: `Water the plants every
-  friday 9:00 #Garden @outside p2 {fri}`. The description has a field of its
-  own, or you type it in the same line after ` // `. A deadline, a reminder and a
-  duration can also be added with a click. Quick Add reads dates in
-  English, Dutch, German and Spanish without a network. A date in another
-  language goes to Todoist as you typed it, and Todoist reads it.
+  friday 9:00 #Garden @outside p2 {fri}`. `for 1h` sets how long a task takes,
+  also without a date. The description has a field of its own, or you type it in
+  the same line after ` // `. A deadline, a reminder and a duration can also be
+  added with a click. Quick Add reads dates in English, Dutch, German and Spanish
+  without a network. A date in another language goes to Todoist as you typed it,
+  and Todoist reads it.
 - Tickbox Quick Add is also an application of its own, so you can start it
   from Olo's palette while Tickbox is closed.
 - Todoist's single keys work while you aren't typing: T for the date, 1 to 4
@@ -111,6 +112,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
   network.
 - Share… invites people to a project. You can give them tasks and write to
   them in the comments with @.
+- What a project or a section is about stands under its name. Click it to change
+  it.
 - The speech bubble at the top of a project opens the comments on the project
   itself. C opens them too, as long as no task has the keyboard.
 - Go ▸ Productivity shows your goals, streaks and karma, and Go ▸ Activity who

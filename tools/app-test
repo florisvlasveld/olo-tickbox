@@ -2242,7 +2242,7 @@ def a_length_shows_and_is_set_without_a_date():
 
 @test
 def what_a_project_and_a_section_are_about_stands_under_their_names():
-    t = yield T("about")
+    t = yield T("described")
     t.app()
     t.do("show:#Kitchen")
     kitchen, fitter = "New cabinets, water and light. Ready before the summer.", "The fitter comes in week 3"
@@ -4264,6 +4264,10 @@ def run(name):
 
 
 def main():
+    # (Read from here, so that a run of a few tests says it too.)
+    names = re.findall(r'\bT\("([^"]+)"', Path(__file__).read_text())
+    if twice := sorted({n for n in names if names.count(n) > 1}):
+        sys.exit(f"app-test: two tests are both called {', '.join(twice)} on their desktop")
     args = sys.argv[1:]
     if "-h" in args or "--help" in args:
         sys.exit(__doc__)
