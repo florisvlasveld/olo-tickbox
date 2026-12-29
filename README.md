@@ -150,6 +150,8 @@ tickbox --update                    installs a newer Tickbox, if there is one
   tested against a stand-in server. Nobody has used them with a real team yet.
 - Productivity, Activity, Templates and Backups need a network, because Tickbox
   asks Todoist for them each time and keeps no copy.
+- You can read and write comments on a task. Those on a project can only be
+  found with Search.
 - Todoist decides which parts your plan includes. Tickbox greys out the rest.
 - Tickbox doesn't import the lists of Olo's own To-Do.
 

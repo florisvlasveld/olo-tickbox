@@ -646,7 +646,7 @@ impl State {
         match read {
             Some(What::Repeat(_, _, r)) => {
                 let from = r.start.unwrap_or(self.now().date());
-                let first = r.next(plus(from, -1)).unwrap_or(from);
+                let first = r.first(from).unwrap_or(from);
                 Ok(as_said(&timed(first, r.time), true))
             }
             Some(What::Once(at)) => Ok(as_said(&at.date(), false)),

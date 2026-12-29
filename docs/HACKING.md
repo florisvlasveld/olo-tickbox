@@ -520,6 +520,11 @@ the help centre doesn't say, we chose:
 - "Later this week" is two days from now and Friday at the latest. From
   Friday on it is the next day.
 
+- "voor" before an amount is a length in Dutch: the help centre has "Vandaag
+  21:00 voor 2u". So "voor 1 uur" is an hour long, and "voor 17 uur" is 17 hours
+  long. A click on the marked words makes them ordinary text. "voor 17:00" is a
+  time.
+
 A repeat goes to Todoist in the person's words. Tickbox works out the next
 date only to show something while there is no network, and takes Todoist's
 date when it comes.

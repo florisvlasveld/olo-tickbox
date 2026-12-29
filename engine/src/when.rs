@@ -813,6 +813,17 @@ impl Reader<'_> {
         minutes(self.text(i)).map(|m| (m, Unit::Minute, i + 1))
     }
 
+    /// An amount in minutes: "25 minutes", "1h15m", and "1u15min" in Dutch.
+    fn length(&self, i: usize) -> Option<(i64, usize)> {
+        match self.amount(i) {
+            Some((n, Unit::Minute, end)) => Some((n as i64, end)),
+            Some((n, Unit::Hour, end)) => Some((n as i64 * 60, end)),
+            Some(_) => None,
+            None if self.l.code == "nl" => minutes(&self.text(i).replacen('u', "h", 1)).map(|m| (m as i64, i + 1)),
+            None => None,
+        }
+    }
+
     /// "9:30", "7pm", "16:00", "9h", "9 uur", "noon". A bare number only
     /// after "at".
     fn time(&self, i: usize) -> Option<(Time, usize)> {
@@ -1493,18 +1504,14 @@ pub fn find(text: &str, c: &Context, skip: &[Range<usize>]) -> Option<Found> {
     (0..w.len()).find_map(|i| readers(c).filter_map(|l| at(text, &w, i, l, c, true)).max_by_key(|f| f.span.end).filter(|f| !skip.iter().any(|s| s.start < f.span.end && f.span.start < s.end)))
 }
 
-/// "for 1h15m", "for 25 minutes": how long a task takes, up to a day.
+/// "for 1h15m", "for 25 minutes", "voor 2u": how long a task takes, up to a
+/// day.
 pub fn find_duration(text: &str, c: &Context, skip: &[Range<usize>]) -> Option<(Range<usize>, i64)> {
     let w = words(text);
     (0..w.len()).find_map(|i| {
         readers(c).find_map(|l| {
             let r = Reader { w: &w, l, c, strict: true };
-            let (n, u, end) = r.phrase(i, l.during).and_then(|n| r.amount(n))?;
-            let minutes = match u {
-                Unit::Minute => n as i64,
-                Unit::Hour => n as i64 * 60,
-                _ => return None,
-            };
+            let (minutes, end) = r.phrase(i, l.during).and_then(|n| r.length(n))?;
             let span = w[i].span.start..w[end - 1].span.end;
             ((1..=24 * 60).contains(&minutes) && !skip.iter().any(|s| s.start < span.end && span.start < s.end)).then_some((span, minutes))
         })
@@ -1530,22 +1537,63 @@ impl Repeat {
         }?;
         self.end.is_none_or(|e| next <= e).then_some(next)
     }
+
+    /// The day it begins on when `d` is set: `d` itself when the repeat can
+    /// fall on it, else the next day it falls on.
+    pub fn first(&self, d: Date) -> Option<Date> {
+        let from = |rule: Rule| Repeat { rule, ..self.clone() }.next(plus(d, -1));
+        match &self.rule {
+            // (Every 3 workdays begin on a workday.)
+            Rule::Every(_, Unit::Workday) => from(Rule::Every(1, Unit::Workday)),
+            // (Every 3 days begin on any day, and are counted from there.)
+            Rule::Every(..) => self.end.is_none_or(|e| d <= e).then_some(d),
+            // (Every other Monday begins on the first one.)
+            Rule::Weekdays(days, _) => from(Rule::Weekdays(days.clone(), 1)),
+            _ => self.next(plus(d, -1)),
+        }
+    }
+
+    /// Its first day after today, counted on from `d`, the day it has.
+    fn after(&self, d: Date, today: Date) -> Option<Date> {
+        let step = match &self.rule {
+            // (Each month counts from `d`: after a short one the 31st is the
+            // 31st again.)
+            Rule::Every(n, u @ (Unit::Month | Unit::Quarter | Unit::Year)) => Some((*n, *u)),
+            // (Every other Monday can be told from a Monday.)
+            Rule::Weekdays(days, n) if *n > 1 && days[..] == [weekday(d)] => Some((*n, Unit::Week)),
+            _ => None,
+        };
+        let mut at = d;
+        // (Fifty years, for one that comes every day.)
+        for k in 1..=20_000 {
+            let next = match step {
+                Some((n, u)) => shift(d, n.checked_mul(k)?, u).filter(|x| self.end.is_none_or(|e| *x <= e)),
+                None => self.next(at),
+            };
+            let next = next.filter(|x| *x > at)?;
+            if next > today {
+                return Some(next);
+            }
+            at = next;
+        }
+        None
+    }
 }
 
-/// Where a repeating task goes when it is postponed: its next day, or
-/// tomorrow when it is overdue. None when its words aren't read here.
+/// Where a task goes when it is postponed: tomorrow, and one that repeats
+/// to its next day after today. An overdue one whose next day can't be told
+/// here goes to tomorrow too, and another stays where it is (None).
 pub fn postponed(due: &Due, now: &Zoned) -> Option<At> {
     let tz: &TimeZone = now.time_zone();
     let at = due.at.as_ref()?;
-    let today = now.date();
-    if !due.recurring || at.day(tz) < today {
-        return Some(at.on(plus(today, 1), tz));
-    }
+    let (day, today) = (at.day(tz), now.date());
     let c = Context { now: now.clone(), lang: due.lang.clone(), desk: "en", next_week: 1, weekend: 6, week_start: 1, month_first: false };
-    match read(&due.string, &c)?.what {
-        What::Repeat(_, _, r) => r.next(at.day(tz)).map(|d| at.on(d, tz)),
+    let next = match read(&due.string, &c).filter(|_| due.recurring).map(|f| f.what) {
+        // ("every!" counts from the day it is completed, so from today.)
+        Some(What::Repeat(_, _, r)) => r.after(if r.from_completion { day.max(today) } else { day }, today),
         _ => None,
-    }
+    };
+    next.or_else(|| (!due.recurring || day < today).then(|| plus(today, 1))).map(|d| at.on(d, tz))
 }
 
 /// How a language says a repeat, for one put together from menus.

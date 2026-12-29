@@ -24,7 +24,7 @@ use tickbox_core::{
     edit::{self, New},
     model::{Attachment, Note, Remind, Reminder, Task},
     places::{Place, nearness},
-    quick,
+    quick::{self, Meant},
 };
 
 use crate::{
@@ -502,7 +502,7 @@ fn add_subtask(v: &mut Main, cx: &mut Cx<Main>) {
         escape(v, cx);
         return;
     }
-    let q = quick::read(&line, v.shown(), &v.context(), Some(&t.project), &[]);
+    let q = quick::read(&line, v.shown(), &v.context(), Some(&t.project), &Meant::default());
     let into = New { priority: 1, project: Some(t.project.clone()), section: t.section.clone(), parent: Some(t.id.clone()), ..New::default() };
     let step = edit::add(v.shown(), &crate::quick::made(&q, &into, v.shown())).0;
     // (The line is free at once: who types on doesn't wait for the disk.)

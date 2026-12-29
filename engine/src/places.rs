@@ -547,7 +547,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
         Place::Today if pile.is_some() => {
             let mut tasks: Vec<_> = w.tasks.values().filter(|t| w.listed(t) && w.mine(t) && t.day(tz).is_some_and(|d| d <= today) && keep(t)).cloned().collect();
             if look.show_completed {
-                tasks.extend(all.done(|t| t.completed.is_some_and(|c| c.to_zoned(tz.clone()).date() == today) && keep(t)));
+                tasks.extend(all.done(|t| w.in_use(t) && w.mine(t) && t.completed.is_some_and(|c| c.to_zoned(tz.clone()).date() == today) && keep(t)));
             }
             piled(pile.unwrap(), tasks, sort)
         }
@@ -582,7 +582,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
                 let mut g = Group::new(Heading::Day(d));
                 all.stand(tasks, look, &mut g.rows);
                 if look.show_completed {
-                    let done = all.done(|t| t.completed.is_some_and(|c| c.to_zoned(tz.clone()).date() == d) && keep(t));
+                    let done = all.done(|t| w.in_use(t) && w.mine(t) && t.completed.is_some_and(|c| c.to_zoned(tz.clone()).date() == d) && keep(t));
                     g.rows.extend(done.into_iter().map(|t| all.row(t, 0)));
                 }
                 out.push(g);
@@ -617,7 +617,7 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
             let mut out = Vec::new();
             for (heading, dates, holds) in lists {
                 let mut tasks: Vec<_> = w.tasks.values().filter(|t| w.listed(t) && holds(t) && keep(t)).cloned().collect();
-                let done = if look.show_completed { all.done(|t| holds(t) && keep(t)) } else { Vec::new() };
+                let done = if look.show_completed { all.done(|t| w.in_use(t) && holds(t) && keep(t)) } else { Vec::new() };
                 if let Some(by) = pile.filter(|_| one && !matches!(heading, Heading::Unread(..))) {
                     tasks.extend(done);
                     return piled(by, tasks, sort);

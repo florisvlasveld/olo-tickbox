@@ -62,10 +62,10 @@ pub fn dated(w: &World, place: &Place, look: &Look, from: Date, to: Date, now: &
     let here = |t: &Task| {
         (match place {
             Place::Inbox | Place::Project(_) => Some(&t.project) == project.as_ref(),
-            Place::Today | Place::Upcoming => w.listed(t) && w.mine(t),
-            Place::Label(l) => w.listed(t) && t.labels.contains(l),
-            Place::Mine => w.listed(t) && t.responsible.as_ref() == Some(&w.user.id),
-            Place::Filter(_) => w.listed(t) && parts.iter().any(|n| against.holds(n, t)),
+            Place::Today | Place::Upcoming => w.in_use(t) && w.mine(t),
+            Place::Label(l) => w.in_use(t) && t.labels.contains(l),
+            Place::Mine => w.in_use(t) && t.responsible.as_ref() == Some(&w.user.id),
+            Place::Filter(_) => w.in_use(t) && parts.iter().any(|n| against.holds(n, t)),
             _ => false,
         }) && only.iter().all(|n| against.holds(n, t))
     };

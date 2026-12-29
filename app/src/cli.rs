@@ -216,7 +216,7 @@ fn round() -> Result<tickbox_core::sync::Report, Failure> {
 /// `--add "TEXT"`.
 pub fn add(text: &str, wait: bool) -> ExitCode {
     let Some(b) = book() else { return ExitCode::FAILURE };
-    let q = quick::read(text, &b.shown, &crate::words::reads(now(), &b.shown.user), None, &[]);
+    let q = quick::read(text, &b.shown, &crate::words::reads(now(), &b.shown.user), None, &quick::Meant::default());
     if q.title.is_empty() {
         return fail("a task needs a title besides its date and signs");
     }

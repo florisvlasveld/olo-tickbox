@@ -1450,10 +1450,16 @@ impl World {
         found
     }
 
-    /// Whether a task can be seen in lists: its project is there and isn't
-    /// archived.
+    /// Whether a task can be seen in lists: it isn't completed, and its
+    /// project isn't archived.
     pub fn listed(&self, t: &Task) -> bool {
-        !t.checked && self.projects.get(&t.project).is_none_or(|p| !p.archived)
+        !t.checked && self.in_use(t)
+    }
+
+    /// Whether a task's project isn't archived. Lists that show completed
+    /// tasks ask this of those.
+    pub fn in_use(&self, t: &Task) -> bool {
+        self.projects.get(&t.project).is_none_or(|p| !p.archived)
     }
 
     /// Whether a task in a list of days is this person's to do: not given

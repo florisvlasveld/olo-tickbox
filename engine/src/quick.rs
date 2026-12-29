@@ -6,9 +6,10 @@
 use std::ops::Range;
 
 use jiff::{Zoned, civil::Date};
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    model::{At, Due, Id, Remind, World},
+    model::{At, Due, Id, Project, Remind, World, by_key},
     when::{self, Context, What},
 };
 
@@ -57,8 +58,37 @@ pub struct Quick {
     pub marks: Vec<Mark>,
 }
 
+/// What the person has said of a line's words, other than by typing them.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Meant {
+    /// Words that are ordinary text.
+    pub plain: Vec<String>,
+    /// The projects, sections and people that were taken from a list of
+    /// names, the last one at the end. Two can have one name.
+    pub picked: Vec<String>,
+}
+
+impl Meant {
+    /// Where one comes among others of its name: the last that was picked is
+    /// the first.
+    fn turn(&self, id: &str) -> usize {
+        self.picked.iter().rev().position(|p| p == id).unwrap_or(usize::MAX)
+    }
+}
+
+/// The projects a line can name. Of those with one name the first is the one
+/// that was picked, then the one the task is made in, then the one that comes
+/// first in the sidebar.
+fn projects<'a>(w: &'a World, into: Option<&str>, meant: &Meant) -> Vec<&'a Project> {
+    let mut all: Vec<&Project> = w.projects.values().map(|p| &**p).filter(|p| !p.archived).collect();
+    let turn = |p: &Project| (meant.turn(&p.id), into != Some(&*p.id), p.workspace.is_some(), p.parent.is_some() || p.folder.is_some());
+    all.sort_by(|a, b| turn(a).cmp(&turn(b)).then_with(|| by_key((&a.key, a.order), (&b.key, b.order))).then_with(|| a.id.cmp(&b.id)));
+    all
+}
+
 /// A name at the start of `rest`, in any case, up to the end of a word.
-/// Of several that fit, the longest.
+/// Of several that fit, the longest, and the first of those.
 fn named<'a, T>(rest: &str, all: impl Iterator<Item = (&'a str, T)>) -> Option<(T, usize)> {
     let mut best: Option<(T, usize)> = None;
     for (name, it) in all.filter(|(n, _)| !n.is_empty()) {
@@ -107,9 +137,9 @@ fn about(line: &str) -> Option<usize> {
 
 /// A line, read against the names there are. `into` is the project it goes
 /// to when the line names none: its sections are the ones `/` finds.
-/// `plain` are words the person said are ordinary text.
-pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[String]) -> Quick {
+pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, meant: &Meant) -> Quick {
     let mut q = Quick::default();
+    let plain = &meant.plain;
     let about = about(line).filter(|_| !plain.iter().any(|p| p == ABOUT)).map(|i| line.split_at(i));
     let line = about.map_or(line, |(before, _)| before);
     let is_plain = |span: &Range<usize>| plain.iter().any(|p| *p == line[span.clone()]);
@@ -134,7 +164,7 @@ pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[Str
         };
         match first {
             '#' | '＃' => {
-                if let Some((p, n)) = named(after, w.projects.values().filter(|p| !p.archived).map(|p| (p.name.as_str(), p.id.clone())))
+                if let Some((p, n)) = named(after, projects(w, into, meant).into_iter().map(|p| (p.name.as_str(), p.id.clone())))
                     && mark(&mut q, first.len_utf8() + n, Kind::Project)
                 {
                     q.project = Some(p);
@@ -180,7 +210,8 @@ pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[Str
     if let Some(p) = project {
         // (The people are those of the project it goes to.)
         if w.projects.get(&p).is_some_and(|p| p.assigns()) {
-            let all = people(w, &p);
+            let mut all = people(w, &p);
+            all.sort_by_key(|(_, id)| meant.turn(id));
             for i in person_at {
                 if let Some((who, n)) = named(&line[i + 1..], all.iter().map(|(n, id)| (n.as_str(), id.clone())))
                     && !is_plain(&(i..i + 1 + n))
@@ -191,7 +222,8 @@ pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[Str
                 }
             }
         }
-        let sections = w.sections_of(&p);
+        let mut sections = w.sections_of(&p);
+        sections.sort_by_key(|s| meant.turn(&s.id));
         for i in section_at {
             if let Some((s, n)) = named(&line[i + 1..], sections.iter().map(|s| (s.name.as_str(), s.id.clone())))
                 && !is_plain(&(i..i + 1 + n))
@@ -207,15 +239,17 @@ pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, plain: &[Str
     for p in plain {
         taken.extend(line.match_indices(p.as_str()).map(|(i, p)| i..i + p.len()));
     }
+    // (The "1h" of "for 1h" would be one o'clock by itself.)
+    let length = when::find_duration(line, c, &taken);
+    taken.extend(length.iter().map(|(span, _)| span.clone()));
     if let Some(f) = when::find(line, c, &taken) {
         q.due = f.due();
         q.undated = f.what == What::Never;
         q.minutes = f.minutes;
-        taken.push(f.span.clone());
         q.marks.push(Mark { span: f.span, kind: Kind::Date });
     }
     if q.minutes.is_none()
-        && let Some((span, m)) = when::find_duration(line, c, &taken)
+        && let Some((span, m)) = length
     {
         q.minutes = Some(m);
         q.marks.push(Mark { span, kind: Kind::Duration });

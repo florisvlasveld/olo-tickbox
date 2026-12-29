@@ -32,6 +32,19 @@ fn wide() -> f32 {
     WIDE + labels() - LABELS
 }
 
+/// The days people pick most: the nearest first, and each day once.
+fn near(today: Date, weekend: i8, next_week: i8) -> Vec<(SharedString, Date)> {
+    let mut days = vec![
+        (w("Today"), today),
+        (w("Tomorrow"), plus(today, 1)),
+        (w("This Weekend"), next_weekday(plus(today, -1), weekend)),
+        (w("Next Week"), next_weekday(today, next_week)),
+    ];
+    days.sort_by_key(|(_, d)| *d);
+    days.dedup_by_key(|(_, d)| *d);
+    days
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum What {
     Date,
@@ -309,10 +322,8 @@ impl Panel {
         };
         let r = Repeat { time: was.as_ref().and_then(|a| a.time(tz)), ..r };
         let Some((string, lang)) = r.words(&c.lang, c) else { return };
-        // (Its first day: the one that is set, when the repeat falls on
-        // it, else the next it falls on.)
         let from = was.as_ref().map(|a| a.day(tz)).unwrap_or(c.now.date());
-        let first = r.next(plus(from, -1)).unwrap_or(from);
+        let first = r.first(from).unwrap_or(from);
         let at = match r.time {
             Some(t) => At::Local(first.to_datetime(t)),
             None => At::Day(first),
@@ -460,12 +471,7 @@ impl Panel {
     fn quick(&self, cx: &mut Cx<Self>) -> Element {
         let c = &self.ask.context;
         let today = c.now.date();
-        let mut rows: Vec<(SharedString, Option<Date>)> = vec![(w("Today"), Some(today)), (w("Tomorrow"), Some(plus(today, 1)))];
-        let weekend = next_weekday(plus(today, -1), c.weekend);
-        if weekend > plus(today, 1) {
-            rows.push((w("This Weekend"), Some(weekend)));
-        }
-        rows.push((w("Next Week"), Some(next_weekday(today, c.next_week))));
+        let mut rows: Vec<(SharedString, Option<Date>)> = near(today, c.weekend, c.next_week).into_iter().map(|(name, day)| (name, Some(day))).collect();
         if self.ask.what != What::Reschedule {
             rows.push((if self.ask.what == What::Deadline { w("No Deadline") } else { w("No Date") }, None));
         }
@@ -734,5 +740,18 @@ mod tests {
         }
         assert_eq!(in_field(None, &c), "");
         assert_eq!(in_field(Some(&Due::repeat("every 2 weeks", "en")), &c), "every 2 weeks");
+    }
+
+    /// Whatever today is, and whatever the week settings are: the days to
+    /// pick go from near to far, and no day is there twice.
+    #[test]
+    fn the_days_to_pick_are_in_order_and_there_once() {
+        let first: Date = "2026-12-21".parse().unwrap();
+        for (n, weekend, next_week) in (0..7).flat_map(|n| (1..=7).flat_map(move |a| (1..=7).map(move |b| (n, a, b)))) {
+            let today = plus(first, n);
+            let days: Vec<Date> = near(today, weekend, next_week).iter().map(|d| d.1).collect();
+            assert!(days.windows(2).all(|d| d[0] < d[1]), "{today}, weekend {weekend}, next week {next_week}: {days:?}");
+            assert_eq!(days[..2], [today, plus(today, 1)]);
+        }
     }
 }

@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 use tickbox_core::{
     Book, Id, World,
     edit::{self, New, Step, To},
-    model::Remind,
+    model::{Person, Project, Remind},
     places::nearness,
-    quick::{self, Kind, Mark, Quick},
+    quick::{self, Kind, Mark, Meant, Quick},
     when::{Context, fold},
 };
 
@@ -119,12 +119,43 @@ pub fn facts(q: &Quick, world: &World, now: &Zoned) -> Vec<Fact> {
     out
 }
 
+/// One name on offer.
+#[derive(Debug, Clone, PartialEq)]
+struct Name {
+    /// Which one it is: two projects can have one name. None for a label,
+    /// which is its name.
+    id: Option<Id>,
+    name: String,
+    sign: Sign,
+    /// What tells it from another of the same name, dim at the right.
+    more: String,
+}
+
+impl Name {
+    fn new(id: Option<&Id>, name: &str, sign: Sign, more: &str) -> Name {
+        Name { id: id.cloned(), name: name.to_owned(), sign, more: more.to_owned() }
+    }
+
+    fn person(p: &Person) -> Name {
+        Name::new(Some(&p.id), &p.name, Sign::Person(p.name.clone()), &p.email)
+    }
+}
+
+/// Only names that are there twice need more than the name.
+fn told_apart(mut all: Vec<Name>) -> Vec<Name> {
+    let twice: Vec<bool> = all.iter().map(|n| all.iter().filter(|o| fold(&o.name) == fold(&n.name)).count() > 1).collect();
+    for (n, _) in all.iter_mut().zip(twice).filter(|(_, twice)| !twice) {
+        n.more.clear();
+    }
+    all
+}
+
 /// The names that go with a sign being typed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Suggest {
     span: Range<usize>,
     sign: char,
-    items: Vec<(String, Sign)>,
+    items: Vec<Name>,
     at: usize,
 }
 
@@ -135,41 +166,48 @@ pub fn suggest(line: &str, cursor: usize, world: &World, into: Option<&str>, q: 
     }
     let asked = quick::asking(line, cursor)?;
     let sought = fold(&asked.so_far);
-    let (sign, all): (char, Vec<(String, Sign)>) = match asked.kind {
-        Kind::Project => ('#', crate::pick::places(world, false, &|_| true).into_iter().filter_map(|i| Some((world.projects.get(i.key.strip_prefix("project:")?)?.name.clone(), i.sign))).collect()),
+    let (sign, all): (char, Vec<Name>) = match asked.kind {
+        Kind::Project => {
+            let over = |p: &Project| p.parent.as_ref().and_then(|q| world.projects.get(q)).map(|q| q.name.clone());
+            let all = crate::pick::places(world, false, &|_| true).into_iter().filter_map(|i| {
+                let p = world.projects.get(i.key.strip_prefix("project:")?)?;
+                Some(Name::new(Some(&p.id), &p.name, i.sign, &over(p).unwrap_or(i.more)))
+            });
+            ('#', all.collect())
+        }
         Kind::Section => {
             let p = q.project.as_deref().or(into).or(world.inbox().map(|i| &**i))?;
-            ('/', world.sections_of(p).iter().map(|s| (s.name.clone(), Sign::None)).collect())
+            ('/', world.sections_of(p).iter().map(|s| Name::new(Some(&s.id), &s.name, Sign::None, "")).collect())
         }
         Kind::Person => {
             let p = q.project.as_deref().or(into).filter(|p| world.projects.get(*p).is_some_and(|p| p.assigns()))?;
-            ('+', world.assignable(p).into_iter().map(|p| (p.name.clone(), Sign::Person(p.name))).collect())
+            ('+', world.assignable(p).iter().map(Name::person).collect())
         }
-        _ => ('@', world.labels_in_order().iter().map(|l| (l.name.clone(), Sign::Label(l.color.clone()))).collect()),
+        _ => ('@', world.labels_in_order().iter().map(|l| Name::new(None, &l.name, Sign::Label(l.color.clone()), "")).collect()),
     };
-    let mut items: Vec<_> =
-        all.iter().filter(|(n, _)| fold(n).starts_with(&sought)).chain(all.iter().filter(|(n, _)| !sought.is_empty() && !fold(n).starts_with(&sought) && fold(n).contains(&sought))).cloned().collect();
+    let begins = |n: &&Name| fold(&n.name).starts_with(&sought);
+    let mut items: Vec<_> = all.iter().filter(begins).chain(all.iter().filter(|n| !sought.is_empty() && !begins(n) && fold(&n.name).contains(&sought))).cloned().collect();
     items.truncate(MOST);
     // (A name typed in full needs no list, unless a longer one begins
     // with it.)
-    if items.is_empty() || items.len() == 1 && fold(&items[0].0) == sought {
+    if items.is_empty() || items.len() == 1 && fold(&items[0].name) == sought {
         return None;
     }
-    Some(Suggest { span: asked.span, sign, items, at: 0 })
+    Some(Suggest { span: asked.span, sign, items: told_apart(items), at: 0 })
 }
 
 /// The people an "@" in a comment can mean.
 pub fn mention(line: &str, cursor: usize, world: &World, project: &str) -> Option<Suggest> {
     let asked = quick::asking(line, cursor).filter(|a| a.kind == Kind::Label)?;
     let sought = fold(&asked.so_far);
-    let items: Vec<(String, Sign)> = world
+    let items: Vec<Name> = world
         .assignable(project)
         .into_iter()
         .filter(|p| p.id != world.user.id && fold(&p.name).split_whitespace().chain([fold(&p.name).as_str()]).any(|n| n.starts_with(&sought)))
-        .map(|p| (p.name.clone(), Sign::Person(p.name)))
+        .map(|p| Name::person(&p))
         .take(MOST)
         .collect();
-    if items.is_empty() || items.len() == 1 && fold(&items[0].0) == sought { None } else { Some(Suggest { span: asked.span, sign: '@', items, at: 0 }) }
+    if items.is_empty() || items.len() == 1 && fold(&items[0].name) == sought { None } else { Some(Suggest { span: asked.span, sign: '@', items: told_apart(items), at: 0 }) }
 }
 
 impl Suggest {
@@ -187,7 +225,7 @@ impl Suggest {
 
     /// The line with this name in it, and where the cursor goes.
     pub fn take(&self, line: &str, i: usize) -> Option<(String, usize)> {
-        let name = &self.items.get(i)?.0;
+        let name = &self.items.get(i)?.name;
         let (before, after) = (line.get(..self.span.start)?, line.get(self.span.end..)?);
         let word = format!("{}{name} ", self.sign);
         let at = before.len() + word.len();
@@ -210,9 +248,9 @@ impl Suggest {
     pub fn view(&self, wide: f32, on_pick: impl Fn(&usize, &mut WindowCx) + 'static) -> Element {
         let on_pick = Rc::new(on_pick);
         let mut col = div().w(px(wide)).flex().flex_col();
-        for (i, (name, sign)) in self.items.iter().enumerate() {
+        for (i, Name { name, sign, more, .. }) in self.items.iter().enumerate() {
             let on = i == self.at;
-            let (said, sign, pick) = (name.clone(), sign.clone(), on_pick.clone());
+            let (said, sign, beside, pick) = (name.clone(), sign.clone(), more.clone(), on_pick.clone());
             let row = control(SharedString::from(format!("name-{i}")), wide - 2.0, 24.0, move |g, b, s| {
                 let p = theme::palette();
                 let b = style::snap(g, b);
@@ -232,10 +270,17 @@ impl Suggest {
                         x += px(20.0);
                     }
                 }
-                style::label_fit(g, x, b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), ink, b.right() - x - px(8.0));
+                let mut end = b.right() - px(8.0);
+                if !beside.is_empty() {
+                    let quiet = if on { ink } else { style::secondary_text(&p) };
+                    let long = px(style::text_width_app(&beside, style::DETAIL_SIZE, &marks::plain()).min(f32::from(b.size.width) * 0.4));
+                    style::label_fit(g, end - long, b.center().y, style::Align::Left, beside.clone(), style::DETAIL_SIZE, marks::plain(), quiet, long);
+                    end -= long + px(8.0);
+                }
+                style::label_fit(g, x, b.center().y, style::Align::Left, said.clone(), style::PLAIN_SIZE, marks::plain(), ink, end - x);
             })
-            .look((name, on))
-            .agent("ListItem", name.clone(), None)
+            .look((name, more, on))
+            .agent_value("ListItem", name.clone(), more.clone())
             .on_click(move |_: &ClickEvent, cx| pick(&i, cx));
             col = col.child(row);
         }
@@ -250,15 +295,15 @@ impl Suggest {
     }
 }
 
-/// Puts a name into a field, the cursor after it.
-pub fn put<V: View>(f: &Child<TextField>, s: &Suggest, i: usize, cx: &mut Cx<V>) {
+/// Puts a name into a field, the cursor after it, and says which one it is.
+pub fn put<V: View>(f: &Child<TextField>, s: &Suggest, i: usize, cx: &mut Cx<V>) -> Option<String> {
     let line = f.read(cx).text().to_owned();
-    if let Some((line, at)) = s.take(&line, i) {
-        f.update(cx, |f, cx| {
-            f.replace_all(&line, cx);
-            f.set_selection(at..at, cx);
-        });
-    }
+    let (line, at) = s.take(&line, i)?;
+    f.update(cx, |f, cx| {
+        f.replace_all(&line, cx);
+        f.set_selection(at..at, cx);
+    });
+    s.items[i].id.as_ref().map(|id| id.to_string())
 }
 
 /// A click on a word that was read makes it ordinary text. Of a
@@ -292,8 +337,7 @@ pub struct Add {
     read: Quick,
     /// What was set in a field, or is the window's own project.
     into: New,
-    /// Words that are to stay words.
-    plain: Vec<String>,
+    meant: Meant,
     names: Option<Suggest>,
     picker: Option<Box<dyn Fn()>>,
     /// The field that was pressed for the command that runs now.
@@ -311,7 +355,8 @@ static OPEN: Mutex<Option<WindowHandle<Add>>> = Mutex::new(None);
 #[serde(default)]
 pub struct Saved {
     text: String,
-    plain: Vec<String>,
+    #[serde(flatten)]
+    meant: Meant,
     into: serde_json::Value,
 }
 
@@ -370,7 +415,7 @@ impl Add {
             about_scroll,
             read: Quick::default(),
             into,
-            plain: saved.plain,
+            meant: saved.meant,
             names: None,
             picker: None,
             pressed_at: None,
@@ -396,7 +441,7 @@ impl Add {
         let text = self.line.read(cx).text().to_owned();
         let cursor = self.line.read(cx).selection().end;
         let world = &self.book.shown;
-        self.read = quick::read(&text, world, &self.context(), self.into.project.as_deref(), &self.plain);
+        self.read = quick::read(&text, world, &self.context(), self.into.project.as_deref(), &self.meant);
         self.names = suggest(&text, cursor, world, self.into.project.as_deref(), &self.read);
         let said = self.task().description;
         if self.about.read(cx).text() != said {
@@ -805,7 +850,7 @@ impl View for Add {
                     match n.key(k) {
                         Some(Some(i)) => {
                             let n = v.names.take().expect("just used");
-                            put(&v.line, &n, i, cx);
+                            v.meant.picked.extend(put(&v.line, &n, i, cx));
                             v.reread(cx);
                         }
                         Some(None) => {}
@@ -824,7 +869,7 @@ impl View for Add {
                         cx.listener(|v: &mut Add, _: &MouseUpEvent, cx| {
                             let (text, caret) = (v.line.read(cx).text().to_owned(), v.line.read(cx).selection());
                             if let Some(word) = toggled(&text, caret, &v.read.marks) {
-                                v.plain.push(word);
+                                v.meant.plain.push(word);
                                 v.reread(cx);
                             }
                         }),
@@ -836,7 +881,7 @@ impl View for Add {
                 wide,
                 cx.listener(|v: &mut Add, i: &usize, cx| {
                     if let Some(n) = v.names.take() {
-                        put(&v.line, &n, *i, cx);
+                        v.meant.picked.extend(put(&v.line, &n, *i, cx));
                         v.line.focus(cx);
                         v.reread(cx);
                     }
@@ -868,7 +913,25 @@ impl View for Add {
     }
 
     fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {
-        let kept = Saved { text: self.line.read(cx).text().to_owned(), plain: self.plain.clone(), into: self.into.save() };
+        let kept = Saved { text: self.line.read(cx).text().to_owned(), meant: self.meant.clone(), into: self.into.save() };
         serde_json::to_string(&crate::win::Kept::QuickAdd(kept)).ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What was said of the words comes along to a newer Tickbox: which of two
+    /// projects with one name was taken, and the words that are to stay
+    /// words, also as a version before 2026.12.29-3 wrote them down.
+    #[test]
+    fn what_was_said_of_the_words_is_kept() {
+        let old: Saved = serde_json::from_str(r#"{"text":"Today #Kitchen","plain":["Today"],"into":null}"#).unwrap();
+        assert_eq!((old.text.as_str(), &old.meant.plain[..], old.meant.picked.len()), ("Today #Kitchen", &["Today".to_owned()][..], 0));
+        let meant = Meant { picked: vec!["k2".into()], ..old.meant };
+        let kept = serde_json::to_string(&crate::win::Kept::QuickAdd(Saved { meant: meant.clone(), ..old })).unwrap();
+        let crate::win::Kept::QuickAdd(new) = serde_json::from_str(&kept).unwrap() else { panic!("{kept}") };
+        assert_eq!(new.meant, meant);
     }
 }

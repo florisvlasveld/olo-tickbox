@@ -27,7 +27,7 @@ use tickbox_core::{
     look::{Layout, Only},
     model::{Due, Task, Tint},
     places::{self, By, Counts, Group, Heading, Look, Place, Sort},
-    quick::{self, Quick},
+    quick::{self, Meant, Quick},
     store::Trouble,
     when::{self, Context, plus},
 };
@@ -230,7 +230,7 @@ pub struct Adding {
 struct Entered {
     id: Id,
     line: String,
-    plain: Vec<String>,
+    meant: Meant,
     at: Adding,
     step: Step,
 }
@@ -322,8 +322,8 @@ pub struct Main {
     pub typed_in: Option<Id>,
     /// The lines on their way to the disk.
     entered: Vec<Entered>,
-    /// Words of the line that are to stay words.
-    pub plain: Vec<String>,
+    /// What was said of the line's words.
+    meant: Meant,
     pub search: Child<TextField>,
     pub renaming: Option<(Id, Child<TextField>)>,
 
@@ -372,6 +372,8 @@ pub struct Saved {
     on: Option<String>,
     chosen: Vec<String>,
     entry: String,
+    #[serde(flatten)]
+    meant: Meant,
     adding: Option<String>,
     card: Option<card::Saved>,
     alone: bool,
@@ -619,7 +621,7 @@ impl Main {
             typed: Quick::default(),
             typed_in: None,
             entered: Vec::new(),
-            plain: Vec::new(),
+            meant: saved.meant.clone(),
             search,
             renaming: None,
             card: None,
@@ -1463,7 +1465,7 @@ impl Main {
             }
         }
         self.adding = Some(a);
-        self.plain.clear();
+        self.meant = Meant::default();
         self.read_entry(cx);
         self.rework(cx);
         list::reveal_entry(self);
@@ -1482,7 +1484,7 @@ impl Main {
     fn read_entry(&mut self, cx: &mut Cx<Self>) {
         let line = self.entry.read(cx).text().to_owned();
         let into = self.adding.as_ref().and_then(|a| a.into.project.clone());
-        self.typed = quick::read(&line, &self.book.shown, &self.context(), into.as_deref(), &self.plain);
+        self.typed = quick::read(&line, &self.book.shown, &self.context(), into.as_deref(), &self.meant);
         let cursor = self.entry.read(cx).selection().end;
         self.names = self.adding.as_ref().and_then(|_| crate::quick::suggest(&line, cursor, &self.book.shown, into.as_deref(), &self.typed));
         let colors = self.over.colors(&self.typed.marks);
@@ -1497,7 +1499,7 @@ impl Main {
     /// Puts an offered name in the line.
     pub fn take_name(&mut self, i: usize, cx: &mut Cx<Self>) {
         if let Some(n) = self.names.take() {
-            crate::quick::put(&self.entry, &n, i, cx);
+            self.meant.picked.extend(crate::quick::put(&self.entry, &n, i, cx));
             self.entry.focus(cx);
             self.read_entry(cx);
             self.rework(cx);
@@ -1509,7 +1511,7 @@ impl Main {
     pub fn unread_word(&mut self, cx: &mut Cx<Self>) {
         let (line, caret) = (self.entry.read(cx).text().to_owned(), self.entry.read(cx).selection());
         if let Some(word) = crate::quick::toggled(&line, caret, &self.typed.marks) {
-            self.plain.push(word);
+            self.meant.plain.push(word);
             self.read_entry(cx);
             self.rework(cx);
         }
@@ -1551,7 +1553,7 @@ impl Main {
             a.at = Spot::After(id.clone());
         }
         // (The line is free at once: who types on doesn't wait for the disk.)
-        self.entered.push(Entered { id: id.clone(), line, plain: std::mem::take(&mut self.plain), at: a, step: step.clone() });
+        self.entered.push(Entered { id: id.clone(), line, meant: std::mem::take(&mut self.meant), at: a, step: step.clone() });
         self.entry.update(cx, |f, cx| f.set_text("", cx));
         self.read_entry(cx);
         self.change(step, After::Added(id), cx);
@@ -1564,7 +1566,8 @@ impl Main {
         if self.adding.as_ref().is_none_or(|a| a.at == Spot::After(id.clone())) {
             self.adding = Some(e.at);
         }
-        self.plain.extend(e.plain);
+        self.meant.plain.extend(e.meant.plain);
+        self.meant.picked.extend(e.meant.picked);
         let line = before(e.line, self.entry.read(cx).text());
         self.entry.update(cx, |f, cx| f.set_text(line, cx));
         self.read_entry(cx);
@@ -1575,7 +1578,7 @@ impl Main {
         let mut step = Step::new(edit::Did::Add);
         let mut last = a.into.after.clone();
         for line in &lines {
-            let q = quick::read(line, &self.book.shown, &self.context(), a.into.project.as_deref(), &[]);
+            let q = quick::read(line, &self.book.shown, &self.context(), a.into.project.as_deref(), &Meant::default());
             let mut new = self.new_task(&a, &q);
             new.after = last.clone();
             let (one, id) = edit::add(&self.book.shown, &new);
@@ -2967,6 +2970,7 @@ impl View for Main {
             on: self.on.as_ref().map(|i| i.to_string()),
             chosen: ids(&self.chosen),
             entry: self.entry.read(cx).text().to_owned(),
+            meant: self.meant.clone(),
             adding: self.adding.as_ref().map(Self::adding_word),
             card: card::saved(self, cx),
             alone: self.alone,

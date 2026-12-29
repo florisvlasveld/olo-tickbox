@@ -390,7 +390,13 @@ In Today, dragging a task to the foot of the list shows "Tomorrow" there and
 moves it to tomorrow.
 
 Reschedule moves everything overdue to one date. A repeating task keeps its
-repeat (Postpone).
+repeat (Postpone). Postpone moves it to its next day after today, also when it
+is overdue: every Monday goes to next Monday. "every! 3 days" counts from today.
+An overdue one whose next day Tickbox can't tell, such as every hour, goes to
+tomorrow.
+
+Show Completed adds the tasks completed on that day, under the rule for the
+others: none that were given to somebody else, and none of an archived project.
 
 ### Board
 
@@ -497,7 +503,9 @@ this view. It lasts until you close Tickbox."
 A field that reads "fri 9:00" and "every 2 weeks", with a line below it that
 says what it understood: "Friday 1 January, 09:00". Under it Today, Tomorrow,
 This Weekend, Next Week and No Date, each with its weekday, then a month with
-a dot on days that hold tasks. At the foot Time, Duration and Repeat.
+a dot on days that hold tasks. The nearest day is first, and each is there once:
+on a Sunday Tomorrow is Monday, and Next Week isn't there. At the foot Time,
+Duration and Repeat.
 
 - The field begins with the date the task has, selected, so what is typed takes
   its place. A date that repeats begins with its own words. When the field is
@@ -507,7 +515,8 @@ a dot on days that hold tasks. At the foot Time, Duration and Repeat.
 - Repeat offers Every Day, Every Weekday, Every Week on Friday, Every Month on
   the 1st, Every Year and Custom….
 - Custom… opens a form: every 2 weeks, on these days, from the date or from
-  the day it was completed, and an end.
+  the day it was completed, and an end. It begins on the date the task has, or
+  on the next day the repeat falls on when that date isn't one.
 - A time is floating. "In This Time Zone" makes it fixed.
 
 ### Reminders
@@ -546,9 +555,15 @@ text.
 `#`, `/`, `@`, `+` and `!` open a list of names under the line, also where a
 task is typed in a list, a board, a table or a calendar. A list and a board
 scroll until all of it shows. In a table and a calendar it stands above the line
-when there is no room below. Tab or Return takes a name. Return adds the task,
-from the description too. ⌘Return adds it and opens it. Escape closes, and asks
-only when more than the title was typed.
+when there is no room below. Tab or Return takes a name.
+
+When two on the list have one name, each says what it is under, and a person
+their address. The task goes to the one that was taken. A name that is typed in
+full is the project the task is made in when that has the name, and else the
+first in the sidebar.
+
+Return adds the task, from the description too. ⌘Return adds it and opens it.
+Escape closes, and asks only when more than the title was typed.
 
 After adding, the window closes. If the main window is open and shows the
 place the task went to, the list chooses it.

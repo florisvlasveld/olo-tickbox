@@ -183,6 +183,36 @@ fn a_week_of_a_place() {
     assert_eq!(all.on.iter().map(|i| &*i.task.id).collect::<String>(), "kab");
 }
 
+/// Completed tasks are there under the rule for the others: not a
+/// colleague's in Today and Upcoming, and none of an archived project. A
+/// list and a calendar have the same.
+#[test]
+fn completed_tasks_are_ones_own() {
+    let mut w = account();
+    w.projects.insert("old".into(), Arc::new(Project::read(&json!({ "id": "old", "name": "Old", "is_archived": true })).unwrap()));
+    w.filters.insert("q".into(), Arc::new(Filter::read(&json!({ "id": "q", "name": "Email", "query": "@email" })).unwrap()));
+    w.tasks.clear();
+    for (id, project, who) in [("mine", "site", json!("1")), ("nobody's", "site", json!(null)), ("a colleague's", "site", json!("2")), ("archived", "old", json!(null))] {
+        let v = json!({ "id": id, "project_id": project, "content": id, "priority": 1, "labels": ["email"], "responsible_uid": who, "checked": true, "completed_at": "2030-10-23T07:00:00Z" });
+        w.done.insert(id.into(), Arc::new(Task::read(&v).unwrap()));
+    }
+    let own = "mine, nobody's";
+    let shared = "a colleague's, mine, nobody's";
+    let look = Look { show_completed: true, ..Look::default() };
+    for (place, there) in [(Place::Today, own), (Place::Upcoming, own), (Place::Mine, "mine"), (Place::Label("email".into()), shared), (Place::Filter("q".into()), shared)] {
+        let said = |mut found: Vec<String>| {
+            found.sort();
+            found.join(", ")
+        };
+        let list = said(places::lay(&w, &place, &look, &now()).iter().flat_map(|g| &g.rows).map(|r| r.task.id.to_string()).collect());
+        let calendar = said(dates::dated(&w, &place, &look, date(2030, 10, 21), date(2030, 10, 28), &now()).on.iter().map(|i| i.task.id.to_string()).collect());
+        assert_eq!((list.as_str(), calendar.as_str()), (there, there), "{place:?}");
+    }
+    w.views.insert(Place::Today.view_key(&w).unwrap().as_str().into(), Arc::new(ViewOption { grouped_by: Some("priority".into()), ..ViewOption::default() }));
+    let piled: usize = places::lay(&w, &Place::Today, &look, &now()).iter().map(|g| g.rows.len()).sum();
+    assert_eq!(piled, 2, "grouped");
+}
+
 /// What a query finds: a list of letters for each of its lists.
 fn finds(w: &World, query: &str) -> String {
     let (now, c) = (now(), context("en"));

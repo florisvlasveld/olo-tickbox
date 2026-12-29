@@ -6,8 +6,8 @@ use std::sync::Arc;
 use jiff::{Zoned, civil::date, tz::TimeZone};
 use serde_json::json;
 use tickbox_core::{
-    model::{At, Due, Label, Project, Remind, Section, World},
-    quick::{self, Kind},
+    model::{At, Due, Label, Member, Person, Project, Remind, Section, World},
+    quick::{self, Kind, Meant},
     when::{self, Context, What},
 };
 
@@ -406,8 +406,38 @@ fn figures_follow_the_account() {
     assert_eq!((day("1/2"), day("27/1"), day("1/2/2027")), ("2026-01-02".into(), "2026-01-27".into(), "2027-01-02".into()));
 }
 
-/// Postpone: the next day of the repeat, tomorrow when it is overdue, and
-/// nothing when the words can't be read here.
+/// A repeat that is put on a date begins there when it can, and else on the
+/// next day it falls on.
+#[test]
+fn a_repeat_begins_on_the_date_that_is_set() {
+    let first = |words: &str, day: jiff::civil::Date| match when::read(words, &context("en")).unwrap().what {
+        What::Repeat(_, _, r) => r.first(day).map(|d| d.to_string()),
+        _ => panic!("{words}"),
+    };
+    let (tuesday, saturday) = (date(2026, 1, 6), date(2026, 1, 10));
+    for (words, day, begins) in [
+        ("every day", tuesday, "2026-01-06"),
+        ("every 3 days", tuesday, "2026-01-06"),
+        ("every! 3 days", tuesday, "2026-01-06"),
+        ("every 2 weeks", tuesday, "2026-01-06"),
+        ("every month", tuesday, "2026-01-06"),
+        ("every 2 years", tuesday, "2026-01-06"),
+        ("every 4 hours", tuesday, "2026-01-06"),
+        ("every weekday", saturday, "2026-01-12"),
+        ("every 3 workdays", tuesday, "2026-01-06"),
+        ("every 3 workdays", saturday, "2026-01-12"),
+        ("every tuesday", tuesday, "2026-01-06"),
+        ("every other friday", tuesday, "2026-01-09"),
+        ("every 15th", tuesday, "2026-01-15"),
+        ("every jan 1", tuesday, "2027-01-01"),
+    ] {
+        assert_eq!(first(words, day).as_deref(), Some(begins), "{words} from {day}");
+    }
+}
+
+/// Postpone: the next day of the repeat after today, also when it is
+/// overdue. When the words can't be read here an overdue one goes to
+/// tomorrow, and another stays.
 #[test]
 fn postponing_a_repeat() {
     let to = |words: &str, lang: &str, day: jiff::civil::Date| {
@@ -428,9 +458,27 @@ fn postponing_a_repeat() {
     ] {
         assert_eq!(to(words, lang, today).as_deref(), Some(next), "{words}");
     }
-    assert_eq!(to("every month", "en", date(2025, 10, 3)).as_deref(), Some("2025-10-21T09:00:00"), "an overdue one goes to tomorrow");
     assert_eq!(to("every hour", "en", today), None);
     assert_eq!(to("каждый день", "ru", today), None);
+    // (Today is a Monday.)
+    for (words, was, next) in [
+        ("every day", date(2025, 10, 1), "2025-10-21T09:00:00"),
+        ("every monday", date(2025, 10, 6), "2025-10-27T09:00:00"),
+        ("every friday", date(2025, 10, 17), "2025-10-24T09:00:00"),
+        ("every other monday", date(2025, 10, 6), "2025-11-03T09:00:00"),
+        ("every 3 days", date(2025, 10, 18), "2025-10-21T09:00:00"),
+        ("every 3 days", date(2025, 10, 17), "2025-10-23T09:00:00"),
+        // It counts from today, not from the day it had.
+        ("every! 3 days", date(2025, 10, 18), "2025-10-23T09:00:00"),
+        ("every month", date(2025, 10, 3), "2025-11-03T09:00:00"),
+        // February is on the way.
+        ("every month", date(2025, 1, 31), "2025-10-31T09:00:00"),
+        ("every hour", date(2025, 10, 19), "2025-10-21T09:00:00"),
+        ("every day until 19 oct 2025", date(2025, 10, 18), "2025-10-21T09:00:00"),
+    ] {
+        assert_eq!(to(words, "en", was).as_deref(), Some(next), "{words}, {was}");
+    }
+    assert_eq!(to("каждый день", "ru", date(2025, 10, 18)).as_deref(), Some("2025-10-21T09:00:00"));
 }
 
 fn world() -> World {
@@ -448,7 +496,7 @@ fn world() -> World {
 }
 
 fn read(line: &str, lang: &str) -> quick::Quick {
-    quick::read(line, &world(), &context(lang), None, &[])
+    quick::read(line, &world(), &context(lang), None, &Meant::default())
 }
 
 /// A line with every sign in it: each goes to its field, and what is left
@@ -464,6 +512,76 @@ fn a_line_becomes_a_task() {
     assert_eq!(q.reminders, [Remind::Before(30)]);
     let kinds: Vec<Kind> = q.marks.iter().map(|m| m.kind).collect();
     assert_eq!(kinds, [Kind::Date, Kind::Project, Kind::Section, Kind::Label, Kind::Label, Kind::Priority, Kind::Deadline, Kind::Reminder, Kind::Duration]);
+}
+
+/// A length is one with a date and without, also where its hours could be a
+/// time of the day.
+#[test]
+fn a_length_is_no_time() {
+    for (line, lang, title, day, minutes) in [
+        ("Write paper for 1h", "en", "Write paper", None, 60),
+        ("Write paper for 2 hours", "en", "Write paper", None, 120),
+        ("Write paper for 1h15m tomorrow", "en", "Write paper", Some("2025-10-21"), 75),
+        ("Write paper tomorrow 9:00 for 1h", "en", "Write paper", Some("2025-10-21T09:00:00"), 60),
+        ("Schrijven voor 1 uur", "nl", "Schrijven", None, 60),
+        ("Schrijven voor 30 minuten", "nl", "Schrijven", None, 30),
+        // (The help centre's.)
+        ("Schrijven vandaag 21:00 voor 2u", "nl", "Schrijven", Some("2025-10-20T21:00:00"), 120),
+        ("Schrijven voor 1u15min", "nl", "Schrijven", None, 75),
+        ("Schreiben für 1h", "de", "Schreiben", None, 60),
+        ("Escribir durante 1h", "es", "Escribir", None, 60),
+    ] {
+        let q = read(line, lang);
+        let on = q.due.and_then(|d| d.at).map(|a| a.date());
+        assert_eq!((q.title.as_str(), on.as_deref(), q.minutes), (title, day, Some(minutes)), "{line}");
+    }
+    // And a time is no length.
+    for (line, lang, day) in [("Dinner for 7pm", "en", "2025-10-20T19:00:00"), ("Eten voor 19:00", "nl", "2025-10-20T19:00:00")] {
+        let q = read(line, lang);
+        assert_eq!((q.due.and_then(|d| d.at).map(|a| a.date()).as_deref(), q.minutes), (Some(day), None), "{line}");
+    }
+}
+
+/// Two projects can have one name, and so can two sections and two people. It
+/// is the one that was picked, then the one the task is made in, then the
+/// first.
+#[test]
+fn of_two_with_one_name_it_is_the_one_that_was_meant() {
+    let mut w = world();
+    let add = |w: &mut World, id: &str, more: serde_json::Value| {
+        let mut p = json!({"id": id, "name": "Kitchen", "is_shared": true});
+        p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        w.projects.insert(id.into(), Arc::new(Project::read(&p).unwrap()));
+    };
+    // (The older one is further down.)
+    add(&mut w, "k", json!({"child_order": 7}));
+    add(&mut w, "z", json!({"child_order": 3}));
+    add(&mut w, "a", json!({"child_order": 1, "parent_id": "t"}));
+    w.sections.insert("c2".into(), Arc::new(Section::read(&json!({"id": "c2", "project_id": "k", "name": "Cabinets", "section_order": 9})).unwrap()));
+    let goes = |line: &str, into: Option<&str>, picked: &[&str]| {
+        let meant = Meant { picked: picked.iter().map(|p| p.to_string()).collect(), ..Meant::default() };
+        let q = quick::read(line, &w, &context("en"), into, &meant);
+        (q.project.map(|p| p.to_string()).unwrap_or_default(), q.section.map(|s| s.to_string()).unwrap_or_default())
+    };
+    let is = |p: &str, s: &str| (p.to_owned(), s.to_owned());
+    assert_eq!(goes("Paint #Kitchen", None, &[]), is("z", ""));
+    for id in ["k", "z", "a"] {
+        assert_eq!(goes("Paint #Kitchen", Some(id), &[]), is(id, ""));
+        assert_eq!(goes("Paint #kitchen", Some("z"), &[id]), is(id, ""));
+        assert_eq!(goes("Paint #Kitchen", None, &["k", "a", id]), is(id, ""));
+    }
+    assert_eq!(goes("Paint #Kitchen north", Some("k"), &["a"]), is("kn", ""));
+    assert_eq!(goes("Paint #Kitchen /Cabinets", Some("k"), &[]), is("k", "c"));
+    assert_eq!(goes("Paint #Kitchen /Cabinets", Some("k"), &["c2"]), is("k", "c2"));
+    // Two of one name in a project.
+    for id in ["1", "2"] {
+        w.members.insert(id.into(), Arc::new(Member { project: "k".into(), person: id.into(), ..Member::default() }));
+        w.people.insert(id.into(), Arc::new(Person { id: id.into(), name: "Ann Bell".into(), ..Person::default() }));
+    }
+    for id in ["1", "2"] {
+        let q = quick::read("Paint +Ann Bell", &w, &context("en"), Some("k"), &Meant { picked: vec![id.into()], ..Meant::default() });
+        assert_eq!((q.title.as_str(), q.who.as_deref()), ("Paint", Some(id)));
+    }
 }
 
 /// Words that only look like a sign or a date stay in the name.
@@ -497,7 +615,7 @@ fn ordinary_text_stays_a_name() {
     assert_eq!(read("x #Kitchens", "en").project, None);
     // A section needs its project.
     assert_eq!(read("x /Cabinets", "en").section, None);
-    assert_eq!(quick::read("x /Cabinets", &world(), &context("en"), Some("k"), &[]).section.as_deref(), Some("c"));
+    assert_eq!(quick::read("x /Cabinets", &world(), &context("en"), Some("k"), &Meant::default()).section.as_deref(), Some("c"));
 }
 
 /// What follows a "//" by itself is the description, as it was typed: a
@@ -521,7 +639,7 @@ fn a_description_follows_its_sign() {
         let q = read(line, "en");
         assert_eq!((q.title.as_str(), q.description.as_str(), q.marks.len()), (line, "", 0));
     }
-    let q = quick::read("Paint // the door p1", &world(), &context("en"), None, &["//".into()]);
+    let q = quick::read("Paint // the door p1", &world(), &context("en"), None, &Meant { plain: vec!["//".into()], ..Meant::default() });
     assert_eq!((q.title.as_str(), q.description.as_str(), q.priority), ("Paint // the door", "", Some(4)));
 }
 
@@ -529,7 +647,7 @@ fn a_description_follows_its_sign() {
 /// rest is still read.
 #[test]
 fn a_word_can_be_made_ordinary() {
-    let q = quick::read("Today is the day p1", &world(), &context("en"), None, &["Today".into()]);
+    let q = quick::read("Today is the day p1", &world(), &context("en"), None, &Meant { plain: vec!["Today".into()], ..Meant::default() });
     assert_eq!((q.title.as_str(), q.due.is_none(), q.priority), ("Today is the day", true, Some(4)));
 }
 

@@ -1756,6 +1756,80 @@ def a_date_is_changed_where_it_stands():
 
 
 @test
+def the_days_to_pick_are_in_order_and_there_once():
+    """On a Sunday tomorrow is next week, and comes before the weekend."""
+    t = yield T("sunday", now=clock(datetime(2026, 12, 27, 14, 20)))
+    t.app()
+    t.do("place:inbox")
+    t.press("ListItem", "Renew the passport")
+    t.do("date")
+    def days():
+        found = sorted((n for n in t.nodes("Date") if n["role"] == "Button" and n["name"] in ("Today", "Tomorrow", "This Weekend", "Next Week")), key=lambda n: n["y"])
+        return [(n["name"], n["value"]) for n in found]
+    t.wait("the days", days)
+    assert days() == [("Today", "Sun"), ("Tomorrow", "Mon"), ("This Weekend", "Sat")], days()
+
+
+@test
+def a_custom_repeat_keeps_the_date():
+    """To look at the form and press Return changes nothing. What is changed
+    there begins on the date that is set."""
+    t = yield T("custom", now=NOW)
+    for name, words in (("Feed the cat", "every 3 days"), ("Pay the rent", "every month")):
+        t.tell(elsewhere={"type": "item_add", "args": {"content": name, "due": {"date": day(11), "string": words, "lang": "en", "is_recurring": True}}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:inbox")
+    due = lambda name: [t.tasks(name)[0]["due"][k] for k in ("date", "string")]
+    menu = lambda: [n["name"] for w in t.d.ask(t.d.window()["pid"], {"tree": True}) for n in w["nodes"] if n["role"] == "MenuItem"]
+    def custom(name):
+        t.press("ListItem", name)
+        t.do("date")
+        t.wait("the panel", lambda: t.panel("Date"))
+        t.press("ComboBox", "Repeat", "Date")
+        # (The menu opens at the repeat it has, and Custom… is the next row.)
+        assert t.wait("the menu", menu)[-1] == "Custom…", menu()
+        t.key(DOWN)
+        t.key(ENTER)
+        t.wait("the form", lambda: t.node("TextInput", "Every", "Date"))
+    def done():
+        t.key(ENTER)
+        t.wait("the panel gone", lambda: not t.panel("Date"))
+        t.key(ESC)
+        t.wait("the task shut", lambda: not t.node("Dialog", ""))
+    for name, was in (("Feed the cat", [day(11), "every 3 days"]), ("Pay the rent", [day(11), "every month"])):
+        custom(name)
+        assert day(11) == "2027-01-05"
+        t.sees("5 January 2027", title="Date")
+        done()
+        # (What Tickbox sends comes in order: this one is behind it.)
+        t.add(f"After {name}")
+        t.wait("what was typed next", lambda: t.tasks(f"After {name}"))
+        assert due(name) == was, due(name)
+    custom("Feed the cat")
+    t.type("5")
+    t.sees("every 5 days", title="Date")
+    done()
+    t.wait("another repeat", lambda: due("Feed the cat")[1] == "every 5 days")
+    assert due("Feed the cat")[0] == day(11), due("Feed the cat")
+
+
+@test
+def an_overdue_repeat_is_postponed_to_its_next_day():
+    t = yield T("postponed", now=NOW)
+    # (Today is a Friday.)
+    t.tell(elsewhere={"type": "item_add", "args": {"content": "Water the ferns", "due": {"date": day(-11), "string": "every monday", "lang": "en", "is_recurring": True}}})
+    t.cli("--sync")
+    t.app()
+    t.do("place:today")
+    t.press("ListItem", "Water the ferns")
+    t.do("postpone")
+    due = lambda: t.tasks("Water the ferns")[0]["due"]
+    t.wait("another date", lambda: due()["date"] != day(-11))
+    assert (due()["date"], due()["string"], due()["is_recurring"]) == (day(3), "every monday", True), due()
+
+
+@test
 def a_reminder_that_is_deleted_again_is_not_set():
     """What stands in the field counts, also after Backspace. Return adds
     it, and doesn't close the panel over it."""
@@ -3365,6 +3439,58 @@ def names_are_offered_where_a_task_is_typed():
         t.key(ENTER)
         made = t.wait(f"the task of the {layout}", lambda: t.tasks(f"Oil the {layout}"))
         assert sorted(made[0]["labels"]) == ["shop", "waiting"], made
+        t.key(ESC)
+
+
+@test
+def of_two_projects_with_one_name_the_task_goes_to_the_one_meant():
+    """The list says under what each one is, and the one that is taken is
+    the one it goes to. Typed in full, the name is the project that is open."""
+    t = yield T("twonames", now=NOW)
+    project = lambda name: [p["id"] for p in t.tell(all="projects") if p["name"] == name and not p["is_deleted"]]
+    first = project("Kitchen")
+    t.tell(elsewhere={"type": "project_add", "temp_id": "second", "args": {"name": "Kitchen", "parent_id": project("Garden")[0]}})
+    second = next(p for p in project("Kitchen") if p not in first)
+    first = first[0]
+    t.cli("--sync")
+    t.app()
+    t.do("place:inbox")
+    # (The sidebar has them too, further to the left.)
+    offered = lambda title="": sorted((n for n in t.nodes(title) if n["role"] == "ListItem" and n["name"] == "Kitchen" and (title or n["x"] > 200)), key=lambda n: n["y"])
+    goes = lambda name: t.wait(name, lambda: t.tasks(name))[0]["project_id"]
+    def types(name, title=""):
+        t.type(f"{name} #kitch")
+        t.wait("both names", lambda: len(offered(title)) == 2)
+        said = [n.get("value") for n in offered(title)]
+        assert "Garden" in said and said.count("Garden") == 1, said
+        return said.index("Garden")
+    # In a list, with a click and with the keyboard.
+    for name, wanted, by_key in [("Oil one", second, True), ("Oil two", first, True), ("Oil three", second, False), ("Oil four", first, False)]:
+        t.do("new")
+        under = types(name)
+        at = under if wanted == second else 1 - under
+        if by_key:
+            t.key(*[DOWN] * at, TAB)
+        else:
+            t.click(t.still("the name", lambda: offered()[at] if len(offered()) == 2 else None))
+        t.wait("no names", lambda: not offered())
+        t.key(ENTER)
+        assert goes(name) == wanted, name
+        t.key(ESC)
+    # In Quick Add.
+    t.do("quick-add")
+    t.wait("Quick Add", lambda: t.d.window("Quick Add"))
+    t.key(*[DOWN] * types("Oil five", "Quick Add"), TAB)
+    t.wait("no names", lambda: not offered("Quick Add"))
+    t.key(ENTER)
+    assert goes("Oil five") == second
+    # Typed in full, in each of them.
+    for id, name in ((first, "Oil six"), (second, "Oil seven")):
+        t.do(f"show:{id}")
+        t.do("new")
+        t.type(f"{name} #Kitchen ")
+        t.key(ENTER)
+        assert goes(name) == id, name
         t.key(ESC)
 
 

@@ -510,7 +510,7 @@ fn tomorrow_is_fixed_when_it_is_typed() {
     let d = Desk::ready(&server);
     let monday = date(2030, 10, 21).at(23, 50, 0, 0).to_zoned(TimeZone::UTC).unwrap();
     let w = d.book().shown;
-    let q = tickbox_core::quick::read("Water the ferns tomorrow", &w, &tickbox_core::when::Context::new(monday, &w.user), None, &[]);
+    let q = tickbox_core::quick::read("Water the ferns tomorrow", &w, &tickbox_core::when::Context::new(monday, &w.user), None, &Default::default());
     d.go(&edit::add(&w, &New { due: q.due, ..plain(&q.title) }).0);
     d.sync();
     assert_eq!(server.task("Water the ferns").unwrap()["due"]["date"], json!("2030-10-22"));
