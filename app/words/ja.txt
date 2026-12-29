@@ -1926,14 +1926,14 @@ You have the newest Tickbox for your Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 Olo {}用のTickboxはまだありません。現在のTickboxはOlo {}用です。
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {}はOlo {}用です。お使いのOloはソースからビルドされています。
+Does your Olo include release {}?
+お使いのOloにはリリース{}が含まれていますか？
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {}はそのリリース用です。お使いのOloはソースからビルドされているため、Tickboxでは判別できません。そのリリースがないと、Tickboxが正しく動作しないことがあります。
 
 Tickbox couldn't look for a new version: {}.
-新しいバージョンを確認できませんでした: {}。
-
-Tickbox {} is available for Olo {}.
-Tickbox {}がOlo {}用に公開されています。
+Tickboxは新しいバージョンを確認できませんでした: {}。
 
 GitHub couldn't be reached
 GitHubに接続できませんでした

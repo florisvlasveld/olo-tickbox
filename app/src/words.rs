@@ -49,6 +49,12 @@ pub fn w(english: &'static str) -> SharedString {
     kit::of(english)
 }
 
+/// What words and times are written in: the language, and whether a clock has
+/// 24 hours.
+pub fn spoken() -> (&'static str, bool) {
+    (kit::current().code, clock::twenty_four_hour())
+}
+
 /// What dates are read against: in the account's language, the desktop's
 /// and English.
 pub fn reads(now: Zoned, user: &User) -> Context {
@@ -498,6 +504,9 @@ mod tests {
             let own = read(text);
             let olo = std::fs::read_to_string(format!("{}/../../data/words/{code}.txt", env!("CARGO_MANIFEST_DIR"))).expect("Olo's catalog");
             let olo = read(olo.leak());
+            // (The name is the same in every language, and Olo looks up the
+            // title of a window in its own catalog.)
+            assert!(!olo.contains_key("Tickbox"), "{code}: Olo has a word for the name");
             missing.extend(plain.iter().filter(|p| !own.contains_key(p.as_str()) && !olo.contains_key(p.as_str())).map(|p| format!("{code}: {p}")));
             // (`count` looks in our own only.)
             missing.extend(counted.iter().filter(|p| !own.contains_key(p.as_str())).map(|p| format!("{code}, counted: {p}")));
@@ -506,7 +515,7 @@ mod tests {
     }
 
     /// A sentence that loses the name in it, or has one form of a count
-    /// too few.
+    /// too few. Tickbox is called Tickbox in every language.
     #[test]
     fn a_translation_keeps_its_parts() {
         for (code, text) in CATALOGS {
@@ -516,6 +525,7 @@ mod tests {
                     let named = ["one: ", "few: ", "many: ", "other: "].iter().any(|n| f.starts_with(n));
                     assert_eq!(counted, named, "{code}: {english}");
                     assert_eq!(english.matches("{}").count(), f.matches("{}").count(), "{code}: {f}");
+                    assert!(!english.contains("Tickbox") || f.contains("Tickbox"), "{code}: {f}");
                     assert!(!f.contains(['"', '\u{2014}', '\u{2013}']), "{code}: {f}");
                 }
                 let want = match code {

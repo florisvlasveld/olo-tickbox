@@ -158,6 +158,7 @@ pub fn body(v: &mut Main, cx: &mut Cx<Main>) -> Element {
     if had != v.focused {
         v.hover = None;
     }
+    v.respeak(cx);
     v.go_on(cx);
     let low = high + olo_kit::menu::BAR_HEIGHT < LOW;
     let foot = state_line(v, (!low).then_some(wide));

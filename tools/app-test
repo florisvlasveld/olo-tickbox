@@ -1612,6 +1612,32 @@ def weekdays_are_written_alike():
 
 
 @test
+def an_open_window_takes_another_language_whole():
+    """The headings, the dates and the hints too, and the times when the clock
+    changes. What is typed stays, and Tickbox is called Tickbox."""
+    t = yield T("language", now=NOW)
+    t.app()
+    kept = json.loads(t.ts("ipc", '{"type":"get_settings"}'))["settings"]
+    def choose(language, hours):
+        t.ts("ipc", json.dumps({"type": "set_settings", "settings": kept | {"language": language, "clock": kept["clock"] | {"twenty_four_hour": hours}}}))
+    fields = lambda: {n["name"]: n.get("value") for n in t.nodes() if n["role"] == "TextInput"}
+    choose("en", False)
+    t.sees("Overdue", "Today · Friday, 25 December", "Yesterday", "7:00 PM")
+    choose("nl", True)
+    t.sees("Over tijd", "Vandaag · vrijdag 25 december", "Gisteren", "19:00")
+    left = [said for said in ("Overdue", "Today", "Yesterday", "PM") if said in t.text()]
+    assert not left, left
+    t.press("ListItem", "Order the tiles")
+    t.wait("the open task", lambda: "Opmerking" in fields())
+    t.press("TextInput", "Opmerking")
+    t.type("Grijs")
+    t.wait("the comment", lambda: fields()["Opmerking"] == "Grijs")
+    choose("de", True)
+    t.wait("its field in German", lambda: fields().get("Kommentar") == "Grijs")
+    assert t.d.window()["title"] == "Tickbox"
+
+
+@test
 def a_table_sorts_and_keeps_its_columns():
     t = yield T("table")
     t.app()
@@ -2905,6 +2931,62 @@ def what_others_change_does_not_move():
         assert abs(y() - open_) < 1, (open_, y())
 
 
+@test
+def with_reduce_motion_in_olo_nothing_moves():
+    """The setting in Olo's Preferences counts for every program, at once and
+    over the switch here, which keeps what was chosen. The light on a task
+    that was looked for stays: it stands where the task is."""
+    t = yield T("reduced", motion=300)
+    def reduce(on):
+        s = json.loads(t.ts("ipc", '{"type":"get_settings"}'))["settings"]
+        s["appearance"]["reduce_motion"] = on
+        t.ts("ipc", json.dumps({"type": "set_settings", "settings": s}))
+    def switch():
+        """Whether Animations can be chosen, and is."""
+        n = t.node("CheckBox", "Animations", title="Account")
+        return n.get("enabled", True), bool(n.get("checked"))
+    t.app()
+    t.do("show:#Kitchen")
+    y = lambda name="Pick the handles": t.wait(name, lambda: t.node("ListItem", name))["y"]
+    open_ = y()
+    t.press("Heading", "Water and power")
+    t.misses("Move the socket")
+    assert open_ - y() < 30, ("it is still on its way", open_, y())
+    reduce(True)
+    t.wait("it there at once", lambda: open_ - y() > 60)
+    t.press("Heading", "Water and power")
+    t.sees("Move the socket")
+    assert abs(y() - open_) < 1, ("it moved", open_, y())
+    t.do("account")
+    t.wait("the switch", lambda: switch() == (False, False))
+    reduce(False)
+    t.wait("the switch as it was", lambda: switch() == (True, True))
+    t.do("close", title="Account")
+    t.press("Heading", "Water and power")
+    t.misses("Move the socket")
+    assert open_ - y() < 30, ("it moves again", open_, y())
+    # The light, which takes its time here too, but not all day.
+    t.do("quit")
+    t.wait("its end", lambda: not t.d.windows())
+    t.motion = 20
+    t.app()
+    t.do("show:#Kitchen")
+    tiles = t.tasks("Order the tiles")[0]["id"]
+    def row():
+        n = t.still("the task", lambda: t.node("ListItem", "Order the tiles"))
+        x, y = int(n["x"]), int(n["y"])
+        return t.colours(x, y, x + 120, y + int(n["height"]))
+    reduce(True)
+    t.do("animations:off")
+    t.do(f"added:{tiles}")
+    dark = row()
+    time.sleep(1)
+    assert row() == dark, "it is lit with Animations off"
+    t.do("animations:on")
+    t.do(f"added:{tiles}")
+    t.wait("the light", lambda: row() != dark)
+
+
 def browser(t):
     """A browser for `t`'s desktop that only writes down what it is asked
     for. Answers with what reads that."""
@@ -3429,13 +3511,24 @@ class Updates:
         # (Olo's words and icons are looked for beside the program.)
         t.more |= {"TICKBOX_UPDATES_FROM": self.server.stdout.readline().strip(), "TICKBOX_AS": own, "OLO_DATA": str(desk.TREE / "data"), "PATH": f"{t.d.dir / 'olo/bin'}:{os.environ['PATH']}"}
 
-    def olo(self, tag):
-        """What Olo's own upgrade leaves behind. None: built from source."""
-        at = self.t.d.dir / "olo"
+    def olo(self, tag, source=None):
+        """What Olo's own upgrade leaves behind. None: built from source, in
+        a folder that is gone. `source`: in a clone that is there, with that
+        release in it."""
+        at, built = self.t.d.dir / "olo", self.t.d.dir / "source/target/release"
         (at / "bin").mkdir(parents=True, exist_ok=True)
         (at / "share/olo").mkdir(parents=True, exist_ok=True)
         (at / "bin/olo-session").touch()
-        said = {"tag": tag, "version": tag[1:] + "-1e237b51", "repo": "benmyles/olo"} if tag else {"folder": "/src/olo/target/release"}
+        said = {"tag": tag, "version": tag[1:] + "-1e237b51", "repo": "benmyles/olo"} if tag else {"folder": str(built)}
+        if source:
+            built.mkdir(parents=True)
+            git = lambda *a: subprocess.run(["git", "-C", self.t.d.dir / "source", "-c", "user.name=Sam", "-c", "user.email=sam@example.com", *a], check=True, capture_output=True, timeout=30)
+            git("init", "-q")
+            git("commit", "-q", "--allow-empty", "-m", "Olo")
+            git("tag", source)
+            for name in ("olo-session", "olo-app-server"):
+                (built / name).write_text(f"{name} of {source}")
+                shutil.copyfile(built / name, at / "bin" / name)
         (at / "share/olo/release.json").write_text(json.dumps(said | {"recorded": True}))
 
     def unpacked(self, name, program, built="v2026.12.25"):
@@ -3520,6 +3613,11 @@ def button(t, name, title="Tickbox"):
     return next((n for n in t.nodes(title) if n["role"] == "Button" and n.get("name") == name), None)
 
 
+def across(t, title="Tickbox", of=("Later", "What's New", "Install", "Cancel")):
+    """Those buttons from left to right."""
+    return [n["name"] for n in sorted((n for n in t.nodes(title) if n["role"] == "Button" and n.get("name") in of), key=lambda n: n["x"])]
+
+
 def asks(t, *says):
     """Check for Updates… and what its alert answers."""
     t.do("check-updates", title="Tickbox")
@@ -3541,8 +3639,7 @@ def a_new_version_is_told_of_and_installed():
     t.sees("Order the tiles", "Tickbox 2026.12.25-10 is available.")
     service = t.wait("the reminder service", lambda: next((q for q in t.running() if int(q.name) != p.pid), None))
     # (What goes on is at the right, as in an alert.)
-    across = [button(t, name)["x"] for name in ("Later", "What's New", "Install")]
-    assert across == sorted(across), across
+    assert across(t) == ["Later", "What's New", "Install"], across(t)
     t.press("Button", "Install")
     u.is_new(p)
     t.sees("Order the tiles")
@@ -3719,7 +3816,8 @@ def a_tickbox_for_another_olo_is_told_so():
     u.release("2026.12.30-1")
     asks(t, "Tickbox 2026.12.30-1 is available.")
     t.press("Button", "Later", title=ASKED)
-    # An Olo from source doesn't say what it is: that one is only named.
+    # Nothing tells which Olo this is: one for the Olo that this Tickbox was
+    # made for goes before one for a newer Olo.
     u.olo(None)
     asks(t, "Tickbox 2026.12.25-5 is available.")
     t.press("Button", "Later", title=ASKED)
@@ -3728,18 +3826,105 @@ def a_tickbox_for_another_olo_is_told_so():
     t.more["TICKBOX_AS"] = "2026.12.25-5"
     # And one that wasn't put in its place by install.sh can't replace itself.
     t.app()
-    t.sees("Tickbox 2026.12.30-1 is available for Olo 2026.12.30.")
-    assert button(t, "What's New") and not button(t, "Install")
-    asks(t, "Tickbox 2026.12.30-1 is for Olo 2026.12.30. Your Olo was built from source.")
-    assert button(t, "What's New", ASKED)
-    t.press("Button", "OK", title=ASKED)
-    t.misses("is available for", title="Tickbox")
-    u.release("2026.12.30-2")
-    asks(t, "Tickbox 2026.12.30-2 is for Olo 2026.12.30.")
+    # (The Later of a moment ago holds for that one too, until it is asked.)
+    asks(t, "Tickbox 2026.12.30-1 is available.")
+    assert across(t, ASKED) == ["Later", "What's New"], across(t, ASKED)
     t.shut(t.d.window(ASKED)["id"])
+    t.sees("Tickbox 2026.12.30-1 is available.", title="Tickbox")
+    assert across(t) == ["Later", "What's New"], across(t)
+    t.press("Button", "Later", title="Tickbox")
+    t.misses("is available", title="Tickbox")
     u.release("2026.12.25-6")
     asks(t, "Tickbox 2026.12.25-6 is available.")
-    assert button(t, "What's New", ASKED) and not button(t, "Install", ASKED)
+    assert across(t, ASKED) == ["Later", "What's New"], across(t, ASKED)
+
+
+@test
+def an_olo_that_doesnt_say_which_it_is_is_asked_about():
+    """The new version is for another Olo than this Tickbox was made for, and
+    nothing tells whether that is the one here. Only a click on Install says
+    so: every other way out of the question changes nothing."""
+    t = yield T("whicholo")
+    u = Updates(t, olo=None)
+    u.release("2026.12.30-1")
+    before = (u.program.stat().st_ino, u.program.stat().st_mtime_ns)
+    p = u.app()
+    offer, title = "Tickbox 2026.12.30-1 is available.", ASKED
+    t.sees(offer)
+    assert across(t) == ["Later", "What's New", "Install"], across(t)
+    gone = lambda: t.wait("the alert's end", lambda: not t.d.window(title))
+    def question():
+        t.press("Button", "Install", title="Tickbox")
+        t.sees("Does your Olo include release 2026.12.30?", "because your Olo was built from source", title=title)
+    question()
+    assert across(t, title) == ["Install", "Cancel"], across(t, title)
+    t.key(ENTER)
+    gone()
+    question()
+    t.key(ESC)
+    gone()
+    question()
+    t.shut(t.d.window(title)["id"])
+    gone()
+    # Escape is Cancel in every language. (Olo knows the button by the English.)
+    s = json.loads(t.ts("ipc", '{"type":"get_settings"}'))["settings"]
+    speak = lambda code: t.ts("ipc", json.dumps({"type": "set_settings", "settings": s | {"language": code}}))
+    speak("nl")
+    t.sees("Tickbox 2026.12.30-1 is beschikbaar.")
+    title = "Controleren op updates"
+    t.press("Button", "Installeren", title="Tickbox")
+    t.sees("Zit release 2026.12.30 in uw Olo?", "Annuleren", title=title)
+    t.key(ESC)
+    gone()
+    # (“Installer” is French for Install, and English for a program.)
+    speak("fr")
+    t.sees("Tickbox 2026.12.30-1 est disponible.")
+    title = "Rechercher des mises à jour"
+    t.do("check-updates", title="Tickbox")
+    t.wait("the answer in French", lambda: button(t, "Installer", title))
+    t.press("Button", "Installer", title=title)
+    t.sees("Votre Olo contient-il la version 2026.12.30 ?", title=title)
+    assert button(t, "Installer", title) and button(t, "Annuler", title)
+    t.key(ESC)
+    gone()
+    speak("en")
+    t.sees(offer)
+    u.untouched(before)
+    assert os.readlink(f"/proc/{p.pid}/exe") == str(u.program)
+    # An older Tickbox told of this version once, and it was OK. There is no
+    # line for it then, and who asks can still install it.
+    title, known = ASKED, Path(t.env()["XDG_STATE_HOME"]) / "tickbox/updates.json"
+    new = known.with_name("new.json")
+    new.write_text(json.dumps(json.loads(known.read_text()) | {"told": ["v2026.12.30-1"]}))
+    new.rename(known)
+    t.misses("is available", title="Tickbox")
+    asks(t, offer)
+    t.press("Button", "Install", title=title)
+    t.sees("Does your Olo include release 2026.12.30?", title=title)
+    t.press("Button", "Install", title=title)
+    u.is_new(p)
+    t.misses("2026.12.30-1", title="Tickbox")
+
+
+@test
+def an_olo_from_source_is_known_by_its_source():
+    """Olo says in which folder it was built, and git which release is in it.
+    The Tickbox for that one goes in without a question, and one for the Olo
+    after it isn't spoken of."""
+    t = yield T("bysource")
+    u = Updates(t)
+    u.olo(None, source="v2026.12.30")
+    for version in ("2026.12.25-5", "2026.12.30-1", "2026.12.31-1"):
+        u.release(version)
+    said = json.loads(subprocess.run([u.program, "--check-update"], env=t.env(), capture_output=True, text=True, timeout=60, check=True).stdout)
+    assert (said["olo"], said["offered"]["version"], said["for_a_newer_olo"]["version"]) == ("2026.12.30", "2026.12.30-1", "2026.12.31-1"), said
+    p = u.app()
+    t.sees("Tickbox 2026.12.30-1 is available.")
+    t.press("Button", "Install")
+    u.is_new(p)
+    assert not t.d.window(ASKED)
+    t.misses("is available", title="Tickbox")
+    asks(t, "You have the newest Tickbox for your Olo (2026.12.30-1).")
 
 
 @test

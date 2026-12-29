@@ -1978,14 +1978,14 @@ U hebt de nieuwste Tickbox voor uw Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 Er is nog geen Tickbox voor Olo {}. De versie die u hebt, is gemaakt voor Olo {}.
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {} is voor Olo {}. Uw Olo is gebouwd uit de broncode.
+Does your Olo include release {}?
+Zit release {} in uw Olo?
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {} is daarvoor gemaakt. Tickbox kan het niet zien, omdat uw Olo uit de broncode is gebouwd. Zonder die release werkt Tickbox misschien niet goed.
 
 Tickbox couldn't look for a new version: {}.
 Tickbox kon niet naar een nieuwe versie zoeken: {}.
-
-Tickbox {} is available for Olo {}.
-Tickbox {} is beschikbaar voor Olo {}.
 
 GitHub couldn't be reached
 GitHub was niet bereikbaar

@@ -249,6 +249,8 @@ pub struct Main {
     pub settings: Settings,
     /// Those this window was last laid out in.
     sizes: Sizes,
+    /// What the words in it are written in.
+    spoken: (&'static str, bool),
     pub pane: SidePane,
     pub side: side::State,
 
@@ -570,6 +572,7 @@ impl Main {
             counts: Counts::default(),
             settings,
             sizes: sized(),
+            spoken: words::spoken(),
             pane,
             side: side::State::default(),
             place: Place::Today,
@@ -721,6 +724,26 @@ impl Main {
             crate::cal::refit(self, was, cx);
         }
         cx.refresh();
+    }
+
+    /// Olo draws every window anew when its language or its clock changes. But
+    /// a list is laid out with its words in it, and a field keeps its name and
+    /// its hint.
+    pub fn respeak(&mut self, cx: &mut Cx<Self>) {
+        let now = words::spoken();
+        if std::mem::replace(&mut self.spoken, now) == now {
+            return;
+        }
+        self.search.update(cx, |f, cx| {
+            f.set_name(w("Search"), cx);
+            f.set_hint(w("Search tasks, projects, labels and comments"), cx);
+        });
+        self.entry.update(cx, |f, cx| f.set_name(w("New Task"), cx));
+        if let Some((_, f)) = &self.renaming {
+            f.update(cx, |f, cx| f.set_name(w("Title"), cx));
+        }
+        card::respeak(self, cx);
+        self.rework(cx);
     }
 
     pub fn shown(&self) -> &World {
@@ -2433,11 +2456,10 @@ impl View for Main {
                 let to = cx.messenger();
                 crate::update::ask(move |said| _ = to.send(Msg::Newer(said)));
             }
-            "install-update" => crate::update::install(),
+            "install-update" => crate::update::install(cx),
             "stop-update" => crate::update::stop(),
             "later-update" => crate::update::later(),
             "update-page" => crate::update::page(),
-            "update-heard" => crate::update::heard(),
             "undo" => {
                 if self.card.is_some() && card::undo_typing(self, false, cx) {
                     return true;

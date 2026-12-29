@@ -46,7 +46,7 @@ const MOST: usize = 6;
 
 static ON: AtomicBool = AtomicBool::new(true);
 
-/// Whether anything moves (Account ▸ Animations).
+/// Account ▸ Animations. Off, it takes the light away too.
 pub fn set(on: bool) {
     ON.store(on, Ordering::Relaxed);
 }
@@ -68,7 +68,15 @@ fn slower() -> f32 {
     slowed().0
 }
 
+/// Whether anything moves. Reduce motion, in Olo's Preferences, stops it in
+/// every program.
 pub fn moves() -> bool {
+    lights() && !olo_kit::reduce_motion()
+}
+
+/// Whether the light on a row shows. It says where something is and stays in
+/// its place, so Reduce motion leaves it, as Olo leaves its own.
+fn lights() -> bool {
     ON.load(Ordering::Relaxed) && slower() > 0.0
 }
 
@@ -430,19 +438,19 @@ fn lit_for(since: Instant) -> (f32, f32) {
 /// How strong it is, from 0 to 1.
 pub fn lit(since: Instant) -> f32 {
     let (t, total) = lit_for(since);
-    if moves() && t < total { (t / COMING).min((total - t) / GOING).min(1.0) } else { 0.0 }
+    if lights() && t < total { (t / COMING).min((total - t) / GOING).min(1.0) } else { 0.0 }
 }
 
 /// Whether it comes or goes at the moment.
 pub fn light_moves(since: Instant) -> bool {
     let (t, total) = lit_for(since);
-    moves() && t < total && (t < COMING || t > total - GOING)
+    lights() && t < total && (t < COMING || t > total - GOING)
 }
 
 /// When it begins to go.
 pub fn light_goes(since: Instant) -> Option<Instant> {
     // (A moment later, so that it goes when it is looked at then.)
-    moves().then(|| since + (olo_kit::spotlight::LIT - Duration::from_secs_f32(GOING)).mul_f32(slower()) + Duration::from_millis(5))
+    lights().then(|| since + (olo_kit::spotlight::LIT - Duration::from_secs_f32(GOING)).mul_f32(slower()) + Duration::from_millis(5))
 }
 
 pub fn light(g: &mut Painter, b: Bounds<Pixels>, strong: f32) {

@@ -368,10 +368,18 @@ Tickbox runs.
 | --- | --- |
 | The release Tickbox was built for | The highest number for that tag, when it is higher than this one's |
 | Another release | The highest number for that release's tag |
-| Built from source, or a fork's | The highest number for the tag Tickbox was built for. One for a newer Olo is told of once, with a link, and not offered |
+| Built from source, and its folder tells which release is in it | The same as for that release |
+| Nothing tells, or it is a fork's release | The highest number for the tag Tickbox was built for. When there is none, the newest for a newer Olo, and Install asks the person first |
 
 A release without an archive for this processor and its checksum isn't offered.
 A Tickbox built from source never asks, and its menu has nothing about updates.
+
+Olo writes down in which folder it was built. The crate asks `git` there which
+commit was checked out when the installed programs were built, and which of Olo's
+releases that commit contains. The newest is the one that counts, so it works for
+any clone, also one with commits of its own. That is the one program Tickbox runs
+to find out something, and it only reads. `tickbox --update` can't ask the person,
+so where nothing tells it installs nothing for a newer Olo.
 
 **Asking.** One request to `api.github.com` for the list of releases. It has no
 account, no version and no number that identifies anyone. There is no timer for
@@ -384,7 +392,8 @@ comes to the front. They ask:
 - an hour after a try that failed.
 
 `~/.local/state/tickbox/updates.json` has the times, the answer, until when the
-line was put off, and which versions for a newer Olo were told of. A look that fails by itself is not shown.
+line was put off, and when the Olo that is here was built. A look that fails by
+itself is not shown.
 
 **Installing**, off the window's thread:
 

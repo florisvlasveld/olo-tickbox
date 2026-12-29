@@ -1926,14 +1926,14 @@ You have the newest Tickbox for your Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 Olo {}용 Tickbox는 아직 없습니다. 지금 있는 것은 Olo {}용입니다.
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {}은(는) Olo {}용입니다. 사용 중인 Olo는 소스에서 빌드되었습니다.
+Does your Olo include release {}?
+사용 중인 Olo에 릴리스 {}이(가) 포함되어 있습니까?
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {}은(는) 그 릴리스용입니다. 사용 중인 Olo는 소스에서 빌드되어 Tickbox가 알 수 없습니다. 그 릴리스가 없으면 Tickbox가 제대로 작동하지 않을 수 있습니다.
 
 Tickbox couldn't look for a new version: {}.
-새 버전을 확인할 수 없습니다: {}.
-
-Tickbox {} is available for Olo {}.
-Tickbox {}을(를) Olo {}에서 사용할 수 있습니다.
+Tickbox가 새 버전을 확인할 수 없습니다: {}.
 
 GitHub couldn't be reached
 GitHub에 연결할 수 없었습니다

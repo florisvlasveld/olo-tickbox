@@ -161,6 +161,10 @@ The rules:
   everywhere.
 - Tasks ▸ Account… ▸ Animations turns all of it off, in every window. The
   setting stays on this computer.
+- Reduce motion, under Appearance in Olo's Preferences, does the same in every
+  program, at once. Animations is grey while that is on, and keeps what was
+  chosen. Only the light on a task that was looked for still shows, as Olo's own
+  does: it says where something is and doesn't move.
 
 ### Sidebar
 
@@ -607,7 +611,7 @@ tells of it and follows what happens:
 | --- | --- | --- |
 | There is a newer one | "Tickbox 2026.12.25-5 is available." | Later, What's New, Install |
 | The same, and Tickbox can't replace itself where it is | The same | Later, What's New |
-| Olo was built from source, and there is one for a newer Olo | "Tickbox 2026.12.30-1 is available for Olo 2026.12.30.", once for each version | OK, What's New |
+| There is one for a newer Olo, and nothing tells whether that is the Olo here | "Tickbox 2026.12.30-1 is available." | Later, What's New, Install, which asks first |
 | Check for Updates… was chosen | "Asking GitHub…" | Stop |
 | Downloading | "Getting Tickbox 2026.12.25-5… 40%" | Stop |
 | Installing | "Installing Tickbox 2026.12.25-5…" | None |
@@ -625,9 +629,15 @@ answers in an alert:
 - "You have the newest Tickbox for your Olo (2026.12.25-4)."
 - "There is no Tickbox for Olo 2026.12.30 yet. The one you have was made for Olo
   2026.12.25."
-- "Tickbox 2026.12.30-1 is for Olo 2026.12.30. Your Olo was built from source."
-  with What's New.
 - "Tickbox couldn't look for a new version: GitHub couldn't be reached."
+
+An Olo that was built from source is known by its source ("New versions" in
+`DESIGN.md`). Where that doesn't tell which release is in it, Install asks, in the
+line and in the alert: "Does your Olo include release 2026.12.30?" and under it
+"Tickbox 2026.12.30-1 is made for it. Tickbox can't tell, because your Olo was
+built from source. Without that release, Tickbox may not work properly." The
+buttons are Install and Cancel. Return, Escape and closing the alert are all
+Cancel, and the line stays as it was.
 
 There is no notification, and nothing is installed without a click.
 

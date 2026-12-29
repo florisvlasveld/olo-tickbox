@@ -1926,14 +1926,14 @@ You have the newest Tickbox for your Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 還沒有適用於 Olo {} 的 Tickbox。您現有的版本是為 Olo {} 製作的。
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {} 適用於 Olo {}。您的 Olo 是從原始碼建置的。
+Does your Olo include release {}?
+您的 Olo 包含 {} 版本嗎？
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {} 適用於該版本。您的 Olo 是從原始碼建置的，因此 Tickbox 無法判斷。如果不包含該版本，Tickbox 可能無法正常運作。
 
 Tickbox couldn't look for a new version: {}.
 Tickbox 無法尋找新版本：{}。
-
-Tickbox {} is available for Olo {}.
-Tickbox {} 可用於 Olo {}。
 
 GitHub couldn't be reached
 無法連線至 GitHub

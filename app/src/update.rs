@@ -138,14 +138,13 @@ pub fn line() -> Option<(String, Buttons, bool)> {
             let news = hub().news();
             let page = (w("What's New"), "update-page");
             match news.offer.filter(|_| news.unasked)? {
-                Offer::New(v) => {
+                Offer::New(v) | Offer::NewerOlo(v) => {
                     let mut buttons = vec![(w("Later"), "later-update"), page];
                     if news.replaces {
                         buttons.push((w("Install"), "install-update"));
                     }
                     (say!("Tickbox {} is available.", v), buttons, true)
                 }
-                Offer::NewerOlo(v) => (say!("Tickbox {} is available for Olo {}.", v, v.olo), vec![(w("OK"), "update-heard"), page], true),
             }
         }
     })
@@ -182,30 +181,30 @@ pub fn ask(then: impl FnOnce(Result<Answer, Fault>) + Send + 'static) {
 }
 
 /// Says in an alert what GitHub answered. `to` does a command of the window.
+///
+/// Olo looks up what a button of an alert says as if it were English. Most of
+/// ours pass through that as they are. French for Install is “Installer”,
+/// which is also Olo's English for a program that installs, so Olo gets the
+/// English and translates it.
 pub fn answer(said: Result<Answer, Fault>, to: impl Fn(&'static str) + 'static, cx: &mut WindowCx) {
     let Some(u) = updates() else { return };
     let title = w("Check for Updates");
     let ok = w("OK");
     match said {
-        Ok(Answer::New(r)) => {
-            let mut buttons = vec![w("Later"), w("What's New")];
+        // (By the answer, and not by the offer: that has nothing for a version
+        // that an older Tickbox told of once and for all.)
+        Ok(which @ (Answer::New(r) | Answer::Beyond(r))) => {
+            let (later, page) = (w("Later"), w("What's New"));
+            let mut buttons: Vec<&str> = vec![&later, &page];
             if hub().news().replaces {
-                buttons.push(w("Install"));
+                buttons.push("Install");
             }
-            let buttons: Vec<&str> = buttons.iter().map(|b| b.as_ref()).collect();
-            open_alert(cx, &title, "info", &say!("Tickbox {} is available.", r), &buttons, move |c, _| match c {
+            open_alert(cx, &title, "info", &say!("Tickbox {} is available.", r), &buttons, move |c, cx| match c {
                 Some(0) => to("later-update"),
                 Some(1) => open(r),
-                Some(2) => to("install-update"),
+                Some(2) if matches!(which, Answer::Beyond(_)) => sure(r, cx),
+                Some(2) => get(r),
                 _ => {}
-            });
-        }
-        Ok(Answer::Beyond(r)) => {
-            open_alert(cx, &title, "info", &say!("Tickbox {} is for Olo {}. Your Olo was built from source.", r, r.olo), &[&w("What's New"), &ok], move |c, _| {
-                to("update-heard");
-                if *c == Some(0) {
-                    open(r);
-                }
             });
         }
         Ok(Answer::Newest) => _ = open_alert(cx, &title, "info", &say!("You have the newest Tickbox for your Olo ({}).", u.own()), &[&ok], |_, _| {}),
@@ -216,9 +215,34 @@ pub fn answer(said: Result<Answer, Fault>, to: impl Fn(&'static str) + 'static, 
     }
 }
 
-/// Gets the newer version and puts it in place, away from the windows.
-pub fn install() {
-    let (Some(u), Some(Offer::New(r))) = (updates(), hub().news().offer) else { return };
+/// Install and Try Again, at the foot of a window.
+pub fn install(cx: &mut WindowCx) {
+    let failed = if let Doing::Failed(r, _) = &STATE.lock().unwrap().doing { Some(*r) } else { None };
+    match (hub().news().offer, failed) {
+        // (Who tries again has answered already.)
+        (Some(Offer::New(r)), _) | (_, Some(r)) => get(r),
+        (Some(Offer::NewerOlo(r)), None) => sure(r, cx),
+        (None, None) => {}
+    }
+}
+
+/// Nothing tells whether the Olo here is the one that `r` was made for: only
+/// the person knows. With another one it may not work, so everything but
+/// Install is Cancel, also closing the alert from its tab. (Olo finds the
+/// button for Escape by the English.)
+fn sure(r: Release, cx: &mut WindowCx) {
+    let asks = say!("Does your Olo include release {}?", r.olo);
+    let why = say!("Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.", r);
+    open_alert(cx, &w("Check for Updates"), "warning", &format!("{asks}\n\n{why}"), &["Install", "Cancel"], move |c, _| {
+        if *c == Some(0) {
+            get(r);
+        }
+    });
+}
+
+/// Gets that version and puts it in place, away from the windows.
+fn get(r: Release) {
+    let Some(u) = updates() else { return };
     let Some((run, stop)) = begin(Doing::Installing(r, Step::Getting(0))) else { return };
     std::thread::spawn(move || {
         let done = u.prepare(r, &stop, &mut |s| _ = went(run, Doing::Installing(r, s))).and_then(|new| new.place());
@@ -249,7 +273,6 @@ fn open(r: Release) {
 pub fn page() {
     if let Some(Offer::New(r) | Offer::NewerOlo(r)) = hub().news().offer {
         open(r);
-        heard();
     }
 }
 
@@ -270,13 +293,6 @@ fn note(say: impl FnOnce(&Updates) + Send + 'static) {
 pub fn later() {
     begin(Doing::Rest);
     note(|u| u.later());
-}
-
-/// The person knows of the one for a newer Olo.
-pub fn heard() {
-    if let Some(Offer::NewerOlo(r)) = hub().news().offer {
-        note(move |u| u.tell(r));
-    }
 }
 
 /// Waits for that before the program ends.

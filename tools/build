@@ -35,7 +35,7 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-APP_UPDATE=08baceddfb82fa99e394038ab69d0843a60f2d4f
+APP_UPDATE=dc66942ba58223d17e02254923b265fb7ec1226e
 TAG="" TREE="" PROFILE=() TEST=0 CLIPPY=0 PACKAGES=(-p tickbox-core -p tickbox)
 while (($#)); do
     case "$1" in

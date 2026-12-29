@@ -240,6 +240,23 @@ pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
     }
 }
 
+/// Another language: the fields say in it what they are for.
+pub fn respeak(v: &mut Main, cx: &mut Cx<Main>) {
+    let Some(c) = &v.card else { return };
+    if let Some(f) = &c.title {
+        f.update(cx, |f, cx| f.set_name(w("Title"), cx));
+    }
+    let hinted = [(Some(&c.comment), w("Comment")), (c.description.as_ref(), w("Description")), (c.subtask.as_ref(), w("New Subtask")), (c.changing.as_ref().map(|(_, f)| f), w("Comment"))];
+    for (f, said) in hinted {
+        if let Some(f) = f {
+            f.update(cx, |f, cx| {
+                f.set_name(said.clone(), cx);
+                f.set_hint(said, cx);
+            });
+        }
+    }
+}
+
 /// Completed subtasks come when the task is opened: a sync's answer only
 /// says how many there are.
 fn fetch_done(v: &Main, id: &Id) {

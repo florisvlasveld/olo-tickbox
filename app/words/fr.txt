@@ -1956,14 +1956,14 @@ Vous avez le Tickbox le plus récent pour votre Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 Il n'y a pas encore de Tickbox pour Olo {}. Le vôtre a été conçu pour Olo {}.
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {} est pour Olo {}. Votre Olo a été compilé depuis les sources.
+Does your Olo include release {}?
+Votre Olo contient-il la version {} ?
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {} a été conçu pour elle. Tickbox ne peut pas le savoir, car votre Olo a été compilé depuis les sources. Sans cette version, Tickbox risque de ne pas fonctionner correctement.
 
 Tickbox couldn't look for a new version: {}.
 Tickbox n'a pas pu chercher de nouvelle version : {}.
-
-Tickbox {} is available for Olo {}.
-Tickbox {} est disponible pour Olo {}.
 
 GitHub couldn't be reached
 GitHub était injoignable

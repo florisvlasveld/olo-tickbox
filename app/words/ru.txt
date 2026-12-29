@@ -1989,14 +1989,14 @@ You have the newest Tickbox for your Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 Для Olo {} пока нет Tickbox. Ваш сделан для Olo {}.
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {} предназначен для Olo {}. Ваш Olo собран из исходного кода.
+Does your Olo include release {}?
+Ваш Olo включает выпуск {}?
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {} сделан для него. Tickbox не может это определить, потому что ваш Olo собран из исходного кода. Без этого выпуска Tickbox может работать неправильно.
 
 Tickbox couldn't look for a new version: {}.
 Tickbox не смог проверить наличие новой версии: {}.
-
-Tickbox {} is available for Olo {}.
-Tickbox {} доступен для Olo {}.
 
 GitHub couldn't be reached
 GitHub был недоступен

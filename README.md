@@ -57,9 +57,9 @@ told nothing about you or your tasks. It sees your internet address, as with any
 download.
 
 If Tickbox doesn't open after an upgrade of Olo, run `tickbox --update` in
-Terminal. An Olo that was built from source doesn't say which release it is, so
-there Tickbox offers newer versions for the Olo release it was built for. When
-there is one for a newer Olo, it says so once.
+Terminal. When you built Olo from source, Tickbox asks `git` which release is in
+the folder you built it in. If that doesn't tell, because the folder is gone for
+example, Install first asks you whether your Olo includes the release.
 
 If you want to look around first, choose Read-Only when you sign in. Tickbox
 then reads your tasks and refuses to send any change. You can still look at a
@@ -98,7 +98,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
   again.
 - Rows slide when you add, complete or move a task, and an open task comes up
   over the list. If you would rather have them stand still, turn off Animations
-  in Tasks ▸ Account….
+  in Tasks ▸ Account…, or turn on Reduce motion in Olo's Preferences for every
+  program.
 - When you reach your goal for the day or the week, Tickbox says so, with a few
   sparks. It follows the setting for goal celebrations in Todoist.
 - In the calendar, drag a task to another time, or its lower edge to make it

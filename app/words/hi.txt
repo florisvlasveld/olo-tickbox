@@ -1956,14 +1956,14 @@ You have the newest Tickbox for your Olo ({}).
 There is no Tickbox for Olo {} yet. The one you have was made for Olo {}.
 Olo {} के लिए अभी कोई Tickbox नहीं है। आपके पास जो है, वह Olo {} के लिए बना है।
 
-Tickbox {} is for Olo {}. Your Olo was built from source.
-Tickbox {}, Olo {} के लिए है। आपका Olo सोर्स से बनाया गया है।
+Does your Olo include release {}?
+क्या आपके Olo में रिलीज़ {} शामिल है?
+
+Tickbox {} is made for it. Tickbox can't tell, because your Olo was built from source. Without that release, Tickbox may not work properly.
+Tickbox {} उसी के लिए बना है। Tickbox यह पता नहीं लगा सकता, क्योंकि आपका Olo सोर्स से बनाया गया है। उस रिलीज़ के बिना Tickbox शायद ठीक से काम न करे।
 
 Tickbox couldn't look for a new version: {}.
 Tickbox नया संस्करण नहीं खोज सका: {}।
-
-Tickbox {} is available for Olo {}.
-Tickbox {}, Olo {} के लिए उपलब्ध है।
 
 GitHub couldn't be reached
 GitHub से संपर्क नहीं हो सका

@@ -252,6 +252,9 @@ impl View for Account {
         } else {
             Button::new(w("Sync Now")).id("sync").small().on_click(|_: &ClickEvent, _| hub().sync_now())
         });
+        // (Olo's Reduce motion goes before the switch here, which keeps what
+        // was chosen.)
+        let still = olo_kit::reduce_motion();
         let mut here = div()
             .flex()
             .flex_col()
@@ -267,7 +270,7 @@ impl View for Account {
                     .enabled(self.settings.background)
                     .on_change(cx.msg_with(|i: &usize| Msg::Notify(*i))),
             )
-            .child(CheckBox::new(w("Animations"), self.settings.animations).on_toggle(cx.msg_with(|on: &bool| Msg::Animations(*on))));
+            .child(CheckBox::new(w("Animations"), self.settings.animations && !still).enabled(!still).on_toggle(cx.msg_with(|on: &bool| Msg::Animations(*on))));
         if crate::update::updates().is_some() {
             here = here
                 .child(CheckBox::new(w("Check for Updates Automatically"), self.settings.updates).wrap().on_toggle(cx.msg_with(|on: &bool| Msg::Updates(*on))))

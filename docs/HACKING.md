@@ -74,7 +74,8 @@ in `target/release` copies of `olo-app-server`, `olo-session`, `olo-bus`,
 `examples/standin` and `examples/github` from a checkout of `tools/build`. Then run
 `tools/app-test` with `OLO_TREE` naming the folder and `TSESSION_PROFILE=release`.
 Two runs at once need a `TSESSION_DIR` each: a test's desk is a folder with the
-test's name in there.
+test's name in there. Make that folder with mode 0700, or no test starts, and keep its
+path short, because the sockets are in it.
 
 Don't ask `olo-session` for its version. It takes no `--version` and starts a
 session instead, on the next free display. `git describe` in its checkout tells
@@ -349,8 +350,16 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   (`target/debug/examples/github FOLDER`). In a test without it Tickbox has no
   updates at all, so that a finished release can be tested without asking GitHub.
 - The Olo it finds is the one whose `olo-session` is first on PATH. The class
-  `Updates` in `tools/app-test` makes one that says any release, and the releases
-  that GitHub has.
+  `Updates` in `tools/app-test` makes one that says any release, one that was
+  built in a clone with a release in it (`source`), and one that tells nothing. It
+  makes the releases that GitHub has, too.
+- Olo looks up the title, the words and the buttons of an alert as if they were
+  English (`of_text` in the kit's `alert.rs`), also what `w` has translated. A
+  translation that is another English word there comes out wrong: French
+  “Installer” became “Programme d'installation”. So Install goes there in English.
+- Olo finds the button for Escape by the English "Cancel", and takes the first
+  button where there is none. An alert whose first button does something needs
+  "Cancel" in English. One that is closed from its tab answers `None`.
 - After a release, the one before it can be tried for real: install its download
   with `install.sh` in a folder under `/var/tmp`, and run `tickbox --check-update`
   and `tickbox --update` there with `env -i`, a home of its own and that `olo-session`
@@ -428,6 +437,11 @@ choice back.
 - `partly` fades a row by covering it with the ground. Fading its pieces shows
   the ring through the pale middle of a circle.
 
+Olo's Reduce motion is read at each frame (`motion::moves`), and Olo draws every
+window anew when it changes. So what is on its way ends there at once.
+`olo_kit::reduce_motion` came with Olo 2026.12.29, which is the oldest that
+Tickbox builds for now.
+
 `TICKBOX_MOTION=300` makes everything 300 times slower, the wait of a completed
 row too, so that a test or a picture finds a movement under way. With
 0 nothing moves, and with `300,1` the wait stays what it is. In `tools/app-test`
@@ -481,6 +495,15 @@ own. The way a person is addressed stays Olo's (“u”).
 Olo's catalogs write Monday, Saturday and Sunday with a capital in languages that
 have none for a weekday (“Zaterdag” beside “dinsdag”). `words::weekday_in_line`
 writes all seven alike, and `words::begun` gives the capital that starts a line.
+
+Tickbox is called Tickbox in every language and every script. A test keeps the
+name in each sentence that has it. It also fails when Olo's own catalogs get a
+word "Tickbox", because Olo looks up the title of a window there.
+
+An open window takes another language at once. Olo draws it anew, and
+`Main::respeak` lays its lists out again, because their headings and dates are
+laid out as text. A field that is made once has to get its name and hint there.
+A small window, such as Quick Add, keeps its title and hints until it is closed.
 
 A word that Olo's catalog has with another meaning needs a line of its own.
 Olo's "Complete" is an adjective in most languages, for example, and ours is
