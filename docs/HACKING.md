@@ -22,7 +22,7 @@ window does.
 
 ## Building
 
-`tools/build v2026.12.25` checks Olo out at that tag in `work/olo-v2026.12.25`,
+`tools/build v2026.12.29` checks Olo out at that tag in `work/olo-v2026.12.29`,
 copies `engine/` and `app/` into it and builds them with Olo's toolchain. It
 patches nothing in Olo. `--test` and `--clippy` run the tests and clippy for
 these two crates, `--release` makes the program to install.
@@ -119,6 +119,11 @@ says so for every window. It leaves out:
 those sizes. After a change to a row, run the lint for the two ends, 11 with
 Compact and 16 with Roomy, and compare a picture of the usual sizes with the
 release before.
+
+On a busy computer the lint can look at a panel before it has grown to its
+height. It then says that the lowest field "runs past the window", at the first
+look alone (`light 2×`, and nothing at `dark 2×`). Run that entry a few times on
+its own before looking for a fault in the panel.
 
 An entry in `THEN` gets commands after its window opened, such as
 `layout:calendar`. With `--language de --check-words` the lint runs in German
@@ -346,6 +351,11 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
 - The Olo it finds is the one whose `olo-session` is first on PATH. The class
   `Updates` in `tools/app-test` makes one that says any release, and the releases
   that GitHub has.
+- After a release, the one before it can be tried for real: install its download
+  with `install.sh` in a folder under `/var/tmp`, and run `tickbox --check-update`
+  and `tickbox --update` there with `env -i`, a home of its own and that `olo-session`
+  first on PATH. It needs no window and no account. `--update` restarts only what
+  runs from the file that it replaces.
 - `BUILT-FOR` in the archive is read by every Tickbox that updates itself, and
   its `bin` and `share` are placed as they are. What `install.sh` does beyond that
   an update doesn't do. A test compares the two.
