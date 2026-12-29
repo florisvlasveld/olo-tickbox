@@ -387,7 +387,8 @@ fn paint(v: &Main, g: &mut Painter, b: Bounds<Pixels>) {
 
 fn key(v: &Main) -> u64 {
     let names: Vec<_> = v.side.rows.iter().map(|r| (place(r, &v.book.shown).map(|p| place_name(v, &p)), figure(v, r), format!("{r:?}"))).collect();
-    let colours: Vec<_> = v.side.rows.iter().filter_map(|r| if let Row::Project { id, .. } = r { v.book.shown.projects.get(id).map(|p| (&p.color, &p.icon, p.frozen, p.shared)) } else { None }).collect();
+    let colours: Vec<_> =
+        v.side.rows.iter().filter_map(|r| if let Row::Project { id, .. } = r { v.book.shown.projects.get(id).map(|p| (&p.color, &p.icon, p.frozen, p.shared)) } else { None }).collect();
     let target = v.drag.as_ref().and_then(|d| d.to.as_ref()).map(|d| format!("{d:?}"));
     let own = v.side.drag.as_ref().and_then(|d| d.to.clone());
     style::key((names, colours, chosen(v), v.side.hover, v.side.focused, target, own))
@@ -701,6 +702,7 @@ pub fn project_menu(v: &mut Main, id: &Id, at: Point<Pixels>, cx: &mut Cx<Main>)
     let mut m = add(Menu::new(w("Project")), "New Task Here", "add").enabled(may);
     m = add(m, "New Section…", "section").enabled(may).separator();
     m = add(m, "Edit…", "edit").enabled(write);
+    m = add(m, "Comments", "comments").enabled(!v.alone);
     m = add(m, if p.favorite { "Remove from Favourites" } else { "Add to Favourites" }, "favorite").enabled(write);
     m = add(m, "New Project Under It…", "under").enabled(write).separator();
     let all = beside(v, p);
@@ -835,6 +837,9 @@ fn project_command(v: &mut Main, what: &str, id: &str, cx: &mut Cx<Main>) -> boo
         crate::files::export(v, id, "", cx);
         return true;
     }
+    if what == "comments" {
+        return crate::card::comments(v, &id, cx);
+    }
     if v.read_only() {
         return false;
     }
@@ -845,11 +850,11 @@ fn project_command(v: &mut Main, what: &str, id: &str, cx: &mut Cx<Main>) -> boo
             return true;
         }
         "section" => {
-            crate::forms::section(v, &id, None, cx);
+            crate::forms::section(v, &id, None, false, cx);
             return true;
         }
-        "edit" => {
-            crate::forms::project(v, Some(id), In::default(), cx);
+        "edit" | "describe" => {
+            crate::forms::project(v, Some(id), In { describe: what == "describe", ..In::default() }, cx);
             return true;
         }
         "under" => {

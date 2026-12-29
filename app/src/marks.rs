@@ -355,8 +355,17 @@ pub fn person(g: &mut Painter, middle: Point<Pixels>, across: f32, name: &str, s
 #[derive(Debug, Clone, PartialEq, Hash)]
 pub enum Fact {
     Refused,
-    Date { said: String, repeats: bool, at: Option<Nearness> },
-    Deadline { said: String, late: bool },
+    Date {
+        said: String,
+        repeats: bool,
+        at: Option<Nearness>,
+    },
+    Deadline {
+        said: String,
+        late: bool,
+    },
+    /// How long it takes, when no date says it.
+    Long(String),
     /// Those done, all of them, and on a card with open ones whether these
     /// are folded: a row has its arrow before the circle.
     Subtasks(usize, usize, Option<bool>),
@@ -376,7 +385,7 @@ impl Fact {
         match self {
             Fact::Refused => 16.0 + text(&w("Todoist refused the last change")),
             Fact::Date { said, .. } if said.is_empty() => MARK - 4.0,
-            Fact::Date { said, .. } | Fact::Deadline { said, .. } => MARK + text(said),
+            Fact::Date { said, .. } | Fact::Deadline { said, .. } | Fact::Long(said) => MARK + text(said),
             Fact::Subtasks(done, all, arrow) => MARK + text(&format!("{done}/{all}")) + if arrow.is_some() { ARROW } else { 0.0 },
             Fact::Comments(n) => MARK + text(&n.to_string()),
             Fact::Reminder | Fact::Link => MARK - 4.0,
@@ -393,6 +402,8 @@ impl Fact {
 pub enum Part {
     Date,
     Subtasks,
+    /// The description under a section's name.
+    About,
 }
 
 impl Part {
@@ -400,6 +411,7 @@ impl Part {
         match self {
             Part::Date => matches!(f, Fact::Date { .. }),
             Part::Subtasks => matches!(f, Fact::Subtasks(..)),
+            Part::About => false,
         }
     }
 }
@@ -520,6 +532,7 @@ pub fn facts(world: &World, t: &Task, now: &Zoned, kids: (usize, usize), refused
     if t.checked {
         return out;
     }
+    let mut long = t.duration.map(words::duration);
     if t.closing {
         out.push(Fact::Date { said: w("Next date comes with the next sync").to_string(), repeats: true, at: Some(Nearness::Later) });
     } else if let Some(d) = &t.due {
@@ -531,15 +544,12 @@ pub fn facts(world: &World, t: &Task, now: &Zoned, kids: (usize, usize), refused
             _ if under => None,
             _ => Some(words::due(d, now)),
         };
-        let long = t.duration.map(words::duration);
-        let said = match (said, long) {
-            (Some(s), Some(l)) => Some(format!("{s} ({l})")),
-            (s, _) => s,
-        };
+        let said = said.map(|s| long.take().map_or(s.clone(), |l| format!("{s} ({l})")));
         if said.is_some() || d.recurring {
             out.push(Fact::Date { said: said.unwrap_or_default(), repeats: d.recurring, at: d.at.as_ref().map(|a| nearness(a, now)) });
         }
     }
+    out.extend(long.map(Fact::Long));
     if let Some(d) = t.deadline {
         out.push(Fact::Deadline { said: words::day(d, now.date()), late: d < now.date() });
     }
@@ -562,6 +572,46 @@ pub fn facts(world: &World, t: &Task, now: &Zoned, kids: (usize, usize), refused
         out.push(Fact::Note(crate::markdown::plain(first)));
     }
     out
+}
+
+/// As much of a description as a tip shows, without its marks. The first
+/// line is what stands under the name of what it describes.
+pub fn gist(description: &str) -> String {
+    const MOST: usize = 600;
+    let lines: Vec<String> = description.lines().map(|l| crate::markdown::plain(l.trim())).filter(|l| !l.is_empty()).collect();
+    let all = lines.join("\n");
+    match all.char_indices().nth(MOST) {
+        Some((at, _)) => format!("{}…", all[..at].trim_end()),
+        None => all,
+    }
+}
+
+/// The room that line takes.
+pub fn about_high() -> f32 {
+    sized().grown(16.0, 1.5)
+}
+
+/// The first line of a [`gist`] from `x` on, its middle at `cy`. All of it
+/// is in a tip when that is more than what shows.
+pub fn about(g: &mut Painter, gist: &str, x: Pixels, right: Pixels, cy: Pixels, ink: Hsla) -> Bounds<Pixels> {
+    let first = gist.lines().next().unwrap_or_default();
+    let room = (right - x).max(px(0.0));
+    let at = style::label_fit(g, x, cy, style::Align::Left, first.to_owned(), sized().detail(), plain(), ink, room);
+    if gist.len() > first.len() || px(about_wide(gist)) > room {
+        // (Over the kit's own, which has only the line.)
+        olo_kit::cut::note(g, gist.to_owned().into(), at);
+    }
+    at
+}
+
+/// What agents are told of it: all of it, and whether a click changes it.
+pub fn about_node(gist: &str, at: Bounds<Pixels>, opens: bool) -> olo_kit::agent::Node {
+    olo_kit::agent::Node { role: if opens { "Button" } else { "Text" }, name: Some(gist.to_owned().into()), bounds: at, enabled: true, clickable: opens, ..Default::default() }
+}
+
+/// How wide the line is, all of it.
+pub fn about_wide(gist: &str) -> f32 {
+    style::text_width_app(gist.lines().next().unwrap_or_default(), sized().detail(), &plain()).ceil()
 }
 
 /// The tasks that have a reminder besides the one Todoist gives every
@@ -607,6 +657,13 @@ pub fn second_line(g: &mut Painter, facts: &[Fact], x: Pixels, right: Pixels, cy
                 let ink = if *late { selected.unwrap_or_else(|| style::c(p.hue_text(Hue::Red))) } else { quiet };
                 mark(g, Mark::Deadline, x, cy, ink);
                 if fits(x + px(MARK), said) { say(g, x + px(MARK), said.clone().into(), ink) } else { x + px(10.0) }
+            }
+            Fact::Long(said) => {
+                if !fits(x + px(MARK), said) {
+                    continue;
+                }
+                mark(g, Mark::Clock, x, cy, quiet);
+                say(g, x + px(MARK), said.clone().into(), quiet)
             }
             Fact::Subtasks(..) | Fact::Comments(_) => {
                 let (which, said, arrow) = match f {
@@ -704,6 +761,7 @@ pub fn said(facts: &[Fact]) -> String {
                 }
             }
             Fact::Deadline { said, .. } => crate::say!("Deadline {}", said),
+            Fact::Long(l) => l.clone(),
             Fact::Subtasks(d, n, _) => crate::say!("{} of {} subtasks done", d, n),
             Fact::Comments(n) => words::count(*n, "1 comment", "{n} comments"),
             Fact::Reminder => w("Reminder").to_string(),
@@ -730,7 +788,11 @@ pub fn wrapped(text: &str, size: f32, font: &olo_kit::Font, room: f32, most: usi
         let n = lines.len();
         let last = &mut lines[n - 1];
         let tried = if last.is_empty() { word.to_owned() } else { format!("{last} {word}") };
-        if last.is_empty() || n == most || wide(&tried) <= room { *last = tried } else { lines.push(word.to_owned()) }
+        if last.is_empty() || n == most || wide(&tried) <= room {
+            *last = tried
+        } else {
+            lines.push(word.to_owned())
+        }
         while word.chars().count() > LONGEST && lines.len() < most {
             let last = lines.last_mut().expect("there is one");
             if wide(last) <= room {

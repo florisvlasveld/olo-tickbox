@@ -1952,3 +1952,9 @@ the disk is full
 
 it couldn't write to {}
 {}에 쓸 수 없었습니다
+
+No comments yet. Write the first one below.
+아직 댓글이 없습니다. 아래에 첫 댓글을 작성하세요.
+
+No comments yet.
+아직 댓글이 없습니다.

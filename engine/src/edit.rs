@@ -624,13 +624,32 @@ pub fn react(n: &Note, sign: &str, me: &Id) -> Step {
     if n.reactions.get(sign).is_some_and(|who| who.contains(me)) { Step::both(Did::Reaction, take, add) } else { Step::both(Did::Reaction, add, take) }
 }
 
-/// Whom Todoist's apps would tell of a comment by themselves: who made
-/// the task, who is to do it and who gave it, and those that are named in
-/// it with "@"; without the writer.
+/// Whom Todoist's apps would tell of a comment by themselves: whoever was
+/// told of the last one and who wrote that, and those that are named in it
+/// with "@"; without the writer. The first one goes to who made the task,
+/// who is to do it and who gave it. (Doist's own command line has the rule.)
 pub fn told(w: &World, t: &Task, text: &str) -> Vec<Id> {
-    let mut who: Vec<Id> = [&t.added_by, &t.responsible, &t.assigned_by].into_iter().flatten().cloned().collect();
+    let first = || [&t.added_by, &t.responsible, &t.assigned_by].into_iter().flatten().cloned().collect();
+    let mut who = w.notes_of(&t.id).last().map_or_else(first, of_the_last);
     who.extend(mentioned(w, &t.project, text));
-    let there: Vec<Id> = w.assignable(&t.project).into_iter().map(|p| p.id).collect();
+    others(w, &t.project, who)
+}
+
+/// The same for a comment on a project. That is nobody's, so the first one
+/// tells only those that are named in it.
+pub fn told_of_project(w: &World, project: &str, text: &str) -> Vec<Id> {
+    let mut who = w.notes_on(project).last().map(of_the_last).unwrap_or_default();
+    who.extend(mentioned(w, project, text));
+    others(w, project, who)
+}
+
+fn of_the_last(n: &std::sync::Arc<Note>) -> Vec<Id> {
+    n.told.iter().chain(&n.by).cloned().collect()
+}
+
+/// Those of them that are in the project, each once, without the writer.
+fn others(w: &World, project: &str, mut who: Vec<Id>) -> Vec<Id> {
+    let there: Vec<Id> = w.assignable(project).into_iter().map(|p| p.id).collect();
     let mut seen = Vec::new();
     who.retain(|p| {
         *p != w.user.id && there.contains(p) && !seen.contains(p) && {

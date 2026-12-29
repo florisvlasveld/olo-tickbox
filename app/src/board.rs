@@ -80,6 +80,8 @@ fn under(v: &Main, id: &Id, depth: usize, out: &mut Vec<Under>) {
 pub struct Column {
     pub heading: Heading,
     name: String,
+    /// What its section is about.
+    about: String,
     pub cards: Vec<Card>,
     scroll: ScrollHandle,
     bar: Option<Child<Bar>>,
@@ -98,6 +100,9 @@ pub struct State {
     /// Where the columns are in the window, as last drawn.
     area: Rc<Cell<Bounds<Pixels>>>,
     wide: f32,
+    /// What the columns' heads have besides their names: a line, when a
+    /// section says what it is about.
+    about: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -122,6 +127,11 @@ pub struct Drag {
     stays: bool,
 }
 
+/// The heads of the columns, all of them as high.
+fn head(v: &Main) -> f32 {
+    HEAD + v.board.about
+}
+
 fn column_width(room: f32, z: Sizes) -> f32 {
     // (One column in a narrow window leaves a part of the next in sight.)
     z.column().min((room - 2.0 * m::WINDOW_INSET - 28.0).max(180.0))
@@ -131,7 +141,8 @@ fn column_width(room: f32, z: Sizes) -> f32 {
 /// an edit made here make room for each other.
 pub fn lay(v: &mut Main, moves: bool) {
     let mut old = std::mem::take(&mut v.board.columns);
-    let seen = f32::from(v.board.area.get().size.height) - HEAD;
+    v.board.about = if v.groups.iter().all(|g| list::about_words(v, &g.heading).is_empty()) { 0.0 } else { marks::about_high() };
+    let seen = f32::from(v.board.area.get().size.height) - head(v);
     let world = v.world.clone();
     let wide = if v.board.wide > 0.0 { column_width(v.board.wide, sized()) } else { sized().column() };
     let (refused, stuck, bells) = (v.refused(), v.stuck(), marks::with_reminders(&world));
@@ -179,7 +190,7 @@ pub fn lay(v: &mut Main, moves: bool) {
             Slide::on(c.slide, stood, now, seen, v.scale)
         });
         let name = if g.heading == Heading::Plain { w("No Section").to_string() } else { list::heading_words(v, &g.heading) };
-        out.push(Column { heading: g.heading.clone(), name, open: cards.iter().filter(|c| !c.row.task.checked).count(), cards, scroll: kept, bar, slide });
+        out.push(Column { heading: g.heading.clone(), name, about: list::about_words(v, &g.heading), open: cards.iter().filter(|c| !c.row.task.checked).count(), cards, scroll: kept, bar, slide });
     }
     v.board.columns = out;
 }
@@ -208,13 +219,16 @@ fn tops(c: &Column) -> Vec<f32> {
 /// stays where it is.
 pub fn refit(v: &mut Main, was: Sizes, cx: &mut Cx<Main>) {
     let stood: Vec<(Heading, Vec<f32>)> = v.board.columns.iter().map(|c| (c.heading.clone(), tops(c))).collect();
+    let above = head(v);
     lay(v, false);
+    let lower = crate::view::lower(v, was) + head(v) - above;
     let on = v.on.as_ref().and_then(|id| find(v, id));
-    let high = f32::from(v.board.area.get().size.height) - HEAD;
+    let high = f32::from(v.board.area.get().size.height) - head(v);
     for (k, c) in v.board.columns.iter().enumerate() {
         let Some((_, old)) = stood.iter().find(|s| s.0 == c.heading) else { continue };
         let at = on.filter(|o| o.0 == k).map(|o| o.1);
-        let y = crate::sizes::stays(old, &tops(c), f32::from(c.scroll.offset().y), high, at);
+        let now: Vec<f32> = tops(c).iter().map(|y| y + lower).collect();
+        let y = crate::sizes::stays(old, &now, f32::from(c.scroll.offset().y), high, at);
         c.scroll.set_offset_once_laid_out(cx, point(px(0.0), px(y)));
     }
     let x = f32::from(v.board.scroll.offset().x) * (column_width(v.board.wide, sized()) + GAP) / (column_width(v.board.wide, was) + GAP);
@@ -323,7 +337,7 @@ fn at(v: &Main, p: Point<Pixels>) -> Option<(usize, f32, f32)> {
     let x = f32::from(p.x - area.left() - v.board.scroll.offset().x) - m::WINDOW_INSET;
     let k = (x / (wide + GAP)).floor();
     let k = usize::try_from(k as i32).ok().filter(|k| *k < v.board.columns.len())?;
-    let y = f32::from(p.y - area.top()) - HEAD - f32::from(v.board.columns[k].scroll.offset().y);
+    let y = f32::from(p.y - area.top()) - head(v) - f32::from(v.board.columns[k].scroll.offset().y);
     let x = x - k as f32 * (wide + GAP);
     (x < wide).then_some((k, y, x))
 }
@@ -331,7 +345,7 @@ fn at(v: &Main, p: Point<Pixels>) -> Option<(usize, f32, f32)> {
 fn card_at(v: &Main, p: Point<Pixels>) -> Option<(usize, usize, f32, f32)> {
     let (k, y, x) = at(v, p)?;
     // (Not one scrolled under the column's name.)
-    if f32::from(p.y - v.board.area.get().top()) < HEAD {
+    if f32::from(p.y - v.board.area.get().top()) < head(v) {
         return None;
     }
     let c = &v.board.columns[k];
@@ -389,8 +403,8 @@ pub fn part_of(v: &Main, id: &Id, date: bool) -> Option<Bounds<Pixels>> {
         None => c.facts.iter().find_map(|l| marks::part_in(l, Part::Date, f32::MAX)).filter(|_| date).unwrap_or((0.0, 1.0)),
     };
     let left = area.left() + v.board.scroll.offset().x + px(m::WINDOW_INSET + (column_width(v.board.wide, sized()) + GAP) * k as f32 + TEXT + from);
-    let r = Bounds { origin: point(left, area.top() + px(HEAD + top) + v.board.columns[k].scroll.offset().y), size: size(px(to - from), px(high)) };
-    let cards = Bounds { origin: point(area.left(), area.top() + px(HEAD)), size: size(area.size.width, area.size.height - px(HEAD)) };
+    let r = Bounds { origin: point(left, area.top() + px(head(v) + top) + v.board.columns[k].scroll.offset().y), size: size(px(to - from), px(high)) };
+    let cards = Bounds { origin: point(area.left(), area.top() + px(head(v))), size: size(area.size.width, area.size.height - px(head(v))) };
     Some(r.intersect(&cards)).filter(|r| r.size.height > px(0.0) && r.size.width > px(0.0))
 }
 
@@ -674,7 +688,17 @@ fn tell(v: &Main, g: &mut Painter, r: Bounds<Pixels>, c: &Card) {
         let (name, on) = (crate::markdown::plain(u.task.name()), selected(v, &u.task.id));
         let circle = Bounds { origin: point(r.left() + px(under_x(u) - UNDER + TEXT), row.center().y - px(SMALL / 2.0)), size: size(px(SMALL), px(SMALL)) };
         let value = marks::told(u.task.p(), &[], None, None, false);
-        g.agent(agent::Node { role: "ListItem", name: Some(name.clone().into()), value, bounds: row, enabled: true, clickable: true, selected: Some(on), focused: on && v.focused, ..Default::default() });
+        g.agent(agent::Node {
+            role: "ListItem",
+            name: Some(name.clone().into()),
+            value,
+            bounds: row,
+            enabled: true,
+            clickable: true,
+            selected: Some(on),
+            focused: on && v.focused,
+            ..Default::default()
+        });
         if !u.task.uncompletable() {
             g.agent(agent::Node { role: "CheckBox", name: Some(name.into()), bounds: circle, enabled: may, clickable: true, checked: Some(u.done), ..Default::default() });
         }
@@ -687,7 +711,7 @@ pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
         lay(v, false);
     }
     let wide = column_width(room, sized());
-    let high = high.max(HEAD + 80.0);
+    let high = high.max(head(v) + 80.0);
     let n = v.board.columns.len();
     let may = v.project().is_some_and(|p| v.may_change(&p));
     let sections = matches!(v.place, Place::Inbox | Place::Project(_));
@@ -763,6 +787,7 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
     .flex_1()
     .min_w_0()
     .h_full();
+    let about = c.about.clone();
     let mut head = div().w_full().h(px(HEAD)).flex_shrink_0().flex().flex_row().items_center().child(title);
     if let Heading::Section(s) = &heading {
         let s = s.clone();
@@ -777,6 +802,12 @@ fn column(v: &mut Main, k: usize, wide: f32, cx: &mut Cx<Main>) -> Element {
         );
         head = head.child(more);
     }
+    let about = (!about.is_empty()).then(|| {
+        let opens = v.project().is_some_and(|p| v.may_change(&p));
+        let line = crate::view::about(&about, wide, opens, if let Heading::Section(s) = &heading { format!("section-describe:{s}") } else { String::new() }, cx);
+        div().absolute().left(px(0.0)).top(px(FIRST + 2.0 + (v.board.about / 2.0).round())).child(line)
+    });
+    let head = div().relative().w_full().h(px(self::head(v))).flex_shrink_0().child(head).children(about);
     let (rest, foot) = c.foot();
     let adding = matches!(&v.adding, Some(a) if a.at == Spot::End(heading.clone()));
     let may = !v.read_only() && list::takes_tasks(&v.place) && v.project().is_none_or(|p| v.may_change(&p)) && !matches!(heading, Heading::Overdue | Heading::Unread(..));
@@ -896,7 +927,7 @@ pub fn place_of(v: &Main, id: &Id) -> Option<Point<Pixels>> {
     let (k, i) = find(v, id)?;
     let (area, c) = (v.board.area.get(), &v.board.columns[k]);
     let x = area.left() + v.board.scroll.offset().x + px(m::WINDOW_INSET + (column_width(v.board.wide, sized()) + GAP) * k as f32);
-    let y = area.top() + px(HEAD + c.cards[i].top) + c.scroll.offset().y;
+    let y = area.top() + px(head(v) + c.cards[i].top) + c.scroll.offset().y;
     (area.top() < y && y < area.bottom() && area.left() <= x && x < area.right()).then_some(point(x, y))
 }
 

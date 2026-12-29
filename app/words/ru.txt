@@ -2015,3 +2015,9 @@ the disk is full
 
 it couldn't write to {}
 не удалось записать в {}
+
+No comments yet. Write the first one below.
+Комментариев пока нет. Напишите первый ниже.
+
+No comments yet.
+Комментариев пока нет.

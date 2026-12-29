@@ -8,7 +8,9 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
-use crate::model::{Attachment, Due, Duration, Filter, Folder, Id, Label, Member, Note, Person, Project, Remind, Reminder, Section, Spot, Status, Task, ViewOption, World, id_of, number, text, yes};
+use crate::model::{
+    Attachment, Due, Duration, Filter, Folder, Id, Label, Member, Note, Person, Project, Remind, Reminder, Section, Spot, Status, Task, ViewOption, World, id_of, ids, number, text, yes,
+};
 
 /// Commands the write guard lets out. One that isn't here is refused
 /// before it reaches the network.
@@ -602,6 +604,7 @@ pub fn apply(w: &mut World, c: &Command, at: i64) {
                 by: Some(w.user.id.clone()),
                 at: Some(when),
                 file: args.get("file_attachment").and_then(Attachment::read),
+                told: ids(args, "uids_to_notify"),
                 reactions: Default::default(),
             };
             w.notes.insert(n.id.clone(), Arc::new(n));

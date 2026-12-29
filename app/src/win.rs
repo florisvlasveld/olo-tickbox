@@ -178,7 +178,7 @@ pub enum After {
     /// Several lines were pasted there.
     Lines,
     /// The comment field empties, but for what was typed since.
-    Said(Id, String),
+    Said(card::Of, String),
     /// It was typed in the subtask line of this task.
     Subtask(Id, String),
     Place(Place),
@@ -717,7 +717,7 @@ impl Main {
             }
             card::refit(self, cx);
         }
-        list::refit(self, cx);
+        list::refit(self, was, cx);
         side::refit(self, cx);
         if self.is_board() {
             board::refit(self, was, cx);
@@ -1238,7 +1238,7 @@ impl Main {
     /// chosen, else the one with the focus.
     pub fn about(&self) -> Vec<Id> {
         if let Some(c) = &self.card {
-            return vec![c.task.clone()];
+            return c.task().cloned().into_iter().collect();
         }
         if !self.chosen.is_empty() {
             return self.chosen.clone();
@@ -2008,6 +2008,7 @@ impl Main {
         m = add(m, "Show Completed", "show-completed").checked(self.show_completed()).enabled((looks && signed) || matches!(self.place, Place::Search(_)));
         m = add(m, "Fold All", "fold-all").enabled(if self.folds_here() { self.row_ids().iter().any(|id| self.opened.contains(id)) } else { self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds)) });
         m = add(m, "Edit Project…", "edit-project").enabled(in_project && here);
+        m = add(m, "Comments", "project-comments:").enabled(signed && !self.alone && self.project().is_some());
         m = add(m, "Share…", "share").enabled(matches!(self.place, Place::Project(_)) && self.place.project(&self.book.shown) != self.book.shown.inbox()).separator();
         // (The commands and keys that Olo's apps have for it.)
         let (z, small) = (sized(), Menu::new(w("Row Spacing")));
@@ -2330,7 +2331,7 @@ impl View for Main {
                         self.rework(cx);
                         list::reveal_entry(self);
                     }
-                    After::Said(id, text) => card::said(self, &id, &text, cx),
+                    After::Said(of, text) => card::said(self, &of, &text, cx),
                     After::Place(p) => self.go(p, cx),
                     After::Step | After::Quiet | After::Subtask(..) => {}
                 }
@@ -2351,7 +2352,7 @@ impl View for Main {
             Msg::Change(step, after) => self.change(step, after, cx),
             // (From the open task, to where it is.)
             Msg::Go(p) => {
-                let task = self.card.as_ref().map(|c| c.task.clone());
+                let task = self.card.as_ref().and_then(|c| c.task().cloned());
                 self.go(p, cx);
                 if let Some(id) = task {
                     self.point_out(&id, cx);
@@ -2440,7 +2441,7 @@ impl View for Main {
             "new-project" => crate::forms::project(self, None, crate::forms::In::default(), cx),
             "new-section" => {
                 let Some(p) = self.project().filter(|p| self.may_change(p)) else { return false };
-                crate::forms::section(self, &p, None, cx);
+                crate::forms::section(self, &p, None, false, cx);
             }
             "new-label" => crate::forms::label(self, None, cx),
             "new-filter" => crate::forms::filter(self, None, (!rest.is_empty()).then(|| rest.as_str().into()), cx),
@@ -2661,9 +2662,14 @@ impl View for Main {
                 olo_kit::links::open_with_policy(&acts::address("task", &first), olo_kit::links::Policy::WebOnly);
             }
             "rename" => self.rename(cx),
+            // On the task that has the keyboard, else on the project.
             "comment" => {
-                let Some(first) = first else { return false };
-                card::open(self, &first, cx);
+                match (first, self.project()) {
+                    (Some(id), _) => card::open(self, &id, cx),
+                    (None, _) if self.card.is_some() => {}
+                    (None, Some(p)) if card::comments(self, &p, cx) => {}
+                    _ => return false,
+                }
                 card::comment(self, &rest, cx);
             }
             "send-comment" => card::send(self, cx),
@@ -2801,16 +2807,19 @@ impl View for Main {
             }
             // From Quick Add.
             "added" => self.point_out(&rest.as_str().into(), cx),
-            // From another program: a task's ID, or a place.
+            // From another program: a task's ID, a place, or the comments on
+            // a project.
             "show" => {
                 let id = self.book.now(&rest);
                 if self.starting.is_some() {
                     cx.after(Duration::from_millis(50), Msg::Command(command.to_owned()));
                 } else if self.task(&id).is_some() {
                     card::open(self, &id, cx);
-                    if let Some(c) = self.card.as_mut().filter(|c| c.task == id) {
+                    if let Some(c) = self.card.as_mut().filter(|c| c.task() == Some(&id)) {
                         c.from_outside = true;
                     }
+                } else if let Some(p) = rest.strip_prefix("comments:") {
+                    return card::comments(self, &p.into(), cx);
                 } else if let Some(p) = place_of(&rest, &self.book.shown) {
                     self.go(p, cx);
                 } else {
@@ -2964,7 +2973,7 @@ impl View for Main {
 
     fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {
         let ids = |l: &[Id]| l.iter().map(|i| i.to_string()).collect();
-        let task = self.card.as_ref().filter(|_| self.alone).and_then(|c| self.task(&c.task));
+        let task = self.card.as_ref().filter(|_| self.alone).and_then(|c| self.task(c.task()?));
         serde_json::to_string(&Kept::Main(Box::new(Saved {
             place: place_word(&self.place),
             on: self.on.as_ref().map(|i| i.to_string()),

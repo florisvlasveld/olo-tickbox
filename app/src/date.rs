@@ -34,12 +34,7 @@ fn wide() -> f32 {
 
 /// The days people pick most: the nearest first, and each day once.
 fn near(today: Date, weekend: i8, next_week: i8) -> Vec<(SharedString, Date)> {
-    let mut days = vec![
-        (w("Today"), today),
-        (w("Tomorrow"), plus(today, 1)),
-        (w("This Weekend"), next_weekday(plus(today, -1), weekend)),
-        (w("Next Week"), next_weekday(today, next_week)),
-    ];
+    let mut days = vec![(w("Today"), today), (w("Tomorrow"), plus(today, 1)), (w("This Weekend"), next_weekday(plus(today, -1), weekend)), (w("Next Week"), next_weekday(today, next_week))];
     days.sort_by_key(|(_, d)| *d);
     days.dedup_by_key(|(_, d)| *d);
     days
@@ -516,14 +511,7 @@ impl Panel {
         let names: Vec<SharedString> = lengths.iter().map(|m| if *m == 0 { w("None") } else { words::minutes(*m).into() }).collect();
         let at = lengths.iter().position(|m| *m == self.minutes.unwrap_or(0)).unwrap_or(0);
         let room = wide() - 2.0 * m::WINDOW_INSET;
-        col = col.child(
-            MenuField::new("duration", names, at)
-                .label(w("Duration:"))
-                .divider(labels())
-                .width(room)
-                .enabled(self.ask.durations && time.is_some())
-                .on_change(cx.msg_with(|i: &usize| Msg::Minutes(*i))),
-        );
+        col = col.child(MenuField::new("duration", names, at).label(w("Duration:")).divider(labels()).width(room).enabled(self.ask.durations).on_change(cx.msg_with(|i: &usize| Msg::Minutes(*i))));
         // (The repeat it has is in the menu too, when it is another one.)
         let mut names: Vec<SharedString> = self.choices().into_iter().map(|c| c.0).collect();
         let now = self.repeat();

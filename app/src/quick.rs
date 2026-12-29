@@ -94,6 +94,9 @@ pub fn facts(q: &Quick, world: &World, now: &Zoned) -> Vec<Fact> {
     } else if q.undated {
         out.push(Fact::Date { said: w("No date").to_string(), repeats: false, at: None });
     }
+    if q.due.is_none() {
+        out.extend(q.minutes.map(|m| Fact::Long(words::minutes(m))));
+    }
     if let Some(d) = q.deadline {
         out.push(Fact::Deadline { said: words::day(d, now.date()), late: d < now.date() });
     }
@@ -631,7 +634,6 @@ impl Add {
         }
         // (What else a task can have, one click away: nobody has to know the
         // words for it.)
-        let timed = n.due.as_ref().is_some_and(|d| d.time(z.time_zone()).is_some());
         let shared = n.project.as_ref().and_then(|p| world.projects.get(p)).is_some_and(|p| p.assigns());
         let mut more = Vec::new();
         if n.deadline.is_none() && world.limits.deadlines {
@@ -640,14 +642,14 @@ impl Add {
         if n.reminders.is_empty() && (world.limits.reminders || world.limits.reminders_at_due) {
             more.push(adds(w("Reminder"), does!("reminders", cx)));
         }
-        if n.minutes.is_none() && timed && world.limits.durations {
+        if n.minutes.is_none() && world.limits.durations {
             more.push(adds(w("Duration"), does!("durations", cx)));
         }
         if n.who.is_none() && shared {
             more.push(adds(w("Assignee"), does!("assign", cx)));
         }
         if !more.is_empty() {
-            out.push(div().w(px(wide)).pl(px(crate::card::names(USUAL))).flex().flex_row().flex_wrap().gap_x(px(m::WINDOW_INSET)).children(more).into_element());
+            out.push(div().w(px(wide)).pl(px(crate::card::names(USUAL))).flex().flex_row().flex_wrap().gap_x(px(14.0)).children(more).into_element());
         }
         out
     }

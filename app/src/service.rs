@@ -454,13 +454,18 @@ fn had(notes: &Notifier, showing: &Showing, keys: &[String], ids: Vec<NoteId>) -
     false
 }
 
-/// What the window opens on for a notice: its task, its project, or the
-/// list of notifications.
+/// What the window opens on for a notice: its task, its project or the
+/// comments on that, or the list of notifications.
 fn goes_to(world: &World, id: &Id) -> String {
     let Some(n) = world.notices.get(id) else { return "notifications".into() };
     let task = n.task.as_ref().filter(|t| world.tasks.contains_key(*t));
     let project = n.project.as_ref().filter(|p| world.projects.contains_key(*p));
-    task.or(project).map_or_else(|| "notifications".into(), |i| i.to_string())
+    match (task, project) {
+        (Some(id), _) => id.to_string(),
+        (None, Some(id)) if n.kind == "note_added" => format!("comments:{id}"),
+        (None, Some(id)) => id.to_string(),
+        _ => "notifications".into(),
+    }
 }
 
 /// Tells what others did, and says when to look again.

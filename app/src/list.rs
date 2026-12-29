@@ -35,7 +35,7 @@ use crate::{
     motion::{self, Slide, Tick},
     panel::Sign,
     say,
-    sizes::sized,
+    sizes::{Sizes, sized},
     win::{After, Main, Msg, Spot, with_command},
     words::{self, count, w},
 };
@@ -65,6 +65,8 @@ pub enum Line {
         n: usize,
         first: bool,
         folded: bool,
+        /// What a section is about, on a line of its own.
+        about: String,
     },
     Task(Box<Item>),
     /// Click it and a task can be typed there.
@@ -355,7 +357,7 @@ pub fn lay(v: &mut Main, moves: bool) {
         if named {
             let all = matches!(v.place, Place::Completed | Place::Search(_));
             let n = g.own().filter(|r| all || !r.task.checked).count();
-            lines.push(Line::Heading { of: g.heading.clone(), said: heading_words(v, &g.heading), n, first: lines.is_empty(), folded: g.folded });
+            lines.push(Line::Heading { of: g.heading.clone(), said: heading_words(v, &g.heading), n, first: lines.is_empty(), folded: g.folded, about: about_words(v, &g.heading) });
         }
         if g.folded {
             continue;
@@ -423,7 +425,7 @@ pub fn lay(v: &mut Main, moves: bool) {
                 };
                 if last.as_ref() != Some(&h) {
                     let n = found.iter().filter(|f| std::mem::discriminant(*f) == std::mem::discriminant(n)).count();
-                    lines.push(Line::Heading { of: h.clone(), said: heading_words(v, &h), n, first: lines.is_empty(), folded: false });
+                    lines.push(Line::Heading { of: h.clone(), said: heading_words(v, &h), n, first: lines.is_empty(), folded: false, about: String::new() });
                     last = Some(h);
                 }
                 lines.push(Line::Found(n.clone(), more));
@@ -439,7 +441,7 @@ pub fn lay(v: &mut Main, moves: bool) {
                 if all.is_empty() && !mine && !adds {
                     continue;
                 }
-                lines.push(Line::Heading { of: h.clone(), said: heading_words(v, &h), n: all.len(), first: lines.is_empty(), folded: false });
+                lines.push(Line::Heading { of: h.clone(), said: heading_words(v, &h), n: all.len(), first: lines.is_empty(), folded: false, about: String::new() });
                 if mine {
                     lines.push(Line::Mine(v.counts.mine));
                 }
@@ -453,7 +455,7 @@ pub fn lay(v: &mut Main, moves: bool) {
             }
             let all = world.labels_in_order();
             if !all.is_empty() || !v.read_only() {
-                lines.push(Line::Heading { of: Heading::Labels, said: w("Labels").into(), n: all.len(), first: lines.is_empty(), folded: false });
+                lines.push(Line::Heading { of: Heading::Labels, said: w("Labels").into(), n: all.len(), first: lines.is_empty(), folded: false, about: String::new() });
             }
             for l in &all {
                 lines.push(Line::Label { id: l.id.clone(), name: l.name.clone(), color: l.color.clone(), n: v.counts.labels.get(&l.name).copied().unwrap_or(0), favorite: l.favorite });
@@ -463,7 +465,7 @@ pub fn lay(v: &mut Main, moves: bool) {
             }
             let shared = world.shared_labels();
             if !shared.is_empty() {
-                lines.push(Line::Heading { of: Heading::SharedLabels, said: w("Shared Labels").into(), n: shared.len(), first: lines.is_empty(), folded: false });
+                lines.push(Line::Heading { of: Heading::SharedLabels, said: w("Shared Labels").into(), n: shared.len(), first: lines.is_empty(), folded: false, about: String::new() });
             }
             for name in shared {
                 let n = v.counts.labels.get(&name).copied().unwrap_or(0);
@@ -503,7 +505,7 @@ pub fn lay(v: &mut Main, moves: bool) {
     let tops = olo_kit::row_tops(lines.iter().map(|l| {
         whole(match l {
             _ if table => z.table_row(),
-            Line::Heading { first, .. } => z.head(*first),
+            Line::Heading { first, about, .. } => z.head(*first) + if about.is_empty() { 0.0 } else { marks::about_high() },
             Line::Task(i) if !i.facts.is_empty() => z.row_two(),
             Line::Entry(_) => entry,
             Line::Change { .. } | Line::Event(_) | Line::Notice(_) => z.row_two(),
@@ -638,12 +640,14 @@ fn scroller(v: &Main) -> olo_kit::ScrollHandle {
 
 /// Lays the rows out in other sizes than they were in: what is looked at
 /// stays where it is.
-pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
+pub fn refit(v: &mut Main, sizes: Sizes, cx: &mut Cx<Main>) {
     let was = v.tops.clone();
     lay(v, false);
+    let lower = crate::view::lower(v, sizes);
+    let now: Vec<f32> = v.tops.iter().map(|y| y + lower).collect();
     let s = scroller(v);
     let at = v.on.as_ref().and_then(|id| v.lines.iter().position(|l| l.id() == Some(id)));
-    let y = crate::sizes::stays(&was, &v.tops, f32::from(s.offset().y), f32::from(s.bounds().size.height), at);
+    let y = crate::sizes::stays(&was, &now, f32::from(s.offset().y), f32::from(s.bounds().size.height), at);
     s.set_offset_once_laid_out(cx, point(s.offset().x, px(y)));
 }
 
@@ -823,7 +827,7 @@ fn line_shows(v: &Main, i: usize) -> u64 {
                 v.now.date(),
             ))
         }
-        Some(l) => style::key((format!("{l:?}"), hover, l.counts().map(|_| v.lines_count_to))),
+        Some(l) => style::key((format!("{l:?}"), hover, v.on_part.filter(|_| hover), l.counts().map(|_| v.lines_count_to))),
     }
 }
 
@@ -901,9 +905,9 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
     let plain = style::c(p.document_text);
     let link = style::c(p.hue_text(Hue::Blue));
     match line {
-        Line::Heading { of, said, n, folded, .. } => {
+        Line::Heading { of, said, n, folded, about, .. } => {
             olo_kit::review::own_grid(g, b);
-            let base = b.bottom() - px(9.0);
+            let base = b.bottom() - px(9.0 + if about.is_empty() { 0.0 } else { marks::about_high() });
             let ink = if *of == Heading::Overdue { style::c(p.hue_text(Hue::Red)) } else { plain };
             // (What stands at the right, first: the name has the rest.)
             let mut end = right;
@@ -929,6 +933,10 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
                 style::label_on_baseline(g, at.right() + px(8.0), base, style::Align::Left, n.to_string(), sized().plain(), marks::plain(), quiet);
             }
             style::hline_above(g, left, right, b.bottom(), marks::rule(&p));
+            let under = (!about.is_empty()).then(|| {
+                let ink = if hover && v.on_part == Some(Part::About) { plain } else { quiet };
+                marks::about(g, about, left, right, about_level(b.bottom()), ink)
+            });
             tell(
                 g,
                 gone,
@@ -942,6 +950,9 @@ fn paint_line(v: &Main, g: &mut Painter, b: Bounds<Pixels>, line: &Line, hover: 
                     ..Default::default()
                 },
             );
+            if let Some(at) = under {
+                tell(g, gone, marks::about_node(about, at, about_opens(v)));
+            }
         }
         Line::Task(it) => task(v, g, b, it, hover, gone, &p),
         Line::New(h) => {
@@ -1260,7 +1271,8 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
         None if v.is_table() => crate::table::view(v, wide, cx),
         None => rows(v, cx),
     };
-    let bar = (v.place == Place::Activity && v.account.is_some() && v.shown().limits.activity).then(|| [div().w_full().flex_shrink_0().px(beside).child(crate::log::bar(v, cx)).into_element(), crate::log::rule()]);
+    let bar = (v.place == Place::Activity && v.account.is_some() && v.shown().limits.activity)
+        .then(|| [div().w_full().flex_shrink_0().px(beside).child(crate::log::bar(v, cx)).into_element(), crate::log::rule()]);
     div().size_full().flex().flex_col().children(week).children(bar.into_iter().flatten()).child(div().flex_1().min_h_0().child(body)).into_element()
 }
 
@@ -1311,7 +1323,11 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             let at = line_under(v, e.position);
             let over = at.map(|l| l.0);
             let circle = at.is_some_and(|(i, x, _)| matches!(v.lines.get(i), Some(Line::Task(it)) if on_circle(it, x)));
-            let part = at.and_then(|(i, x, y)| if let Some(Line::Task(it)) = v.lines.get(i) { on_part(v, it, x, y) } else { None });
+            let part = at.and_then(|(i, x, y)| match v.lines.get(i) {
+                Some(Line::Task(it)) => on_part(v, it, x, y),
+                Some(l) => on_about(v, l, i, x, y).then_some(Part::About),
+                None => None,
+            });
             if (v.hover, v.on_circle, v.on_part) != (over, circle, part) && e.pressed_button.is_none() {
                 (v.hover, v.on_circle, v.on_part) = (over, circle, part);
                 cx.invalidate();
@@ -1322,8 +1338,7 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
                 cx.invalidate();
             }
         }));
-    let mut inner =
-        div().absolute().top(px(0.0)).bottom(px(0.0)).left(px(v.margin)).right(px(v.margin)).child(canvas(olo_kit::review::own_grid).absolute().inset_0()).children(gone).child(rows);
+    let mut inner = div().absolute().top(px(0.0)).bottom(px(0.0)).left(px(v.margin)).right(px(v.margin)).child(canvas(olo_kit::review::own_grid).absolute().inset_0()).children(gone).child(rows);
     if let Some((i, depth)) = entry_at {
         let (top, foot) = span(v, i);
         // (While it opens, as much of it shows as there is room for.)
@@ -1573,6 +1588,12 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
         cx.invalidate();
         return;
     };
+    if let (Some((i, ..)), Line::Heading { of: Heading::Section(id), .. }) = (hit, &line)
+        && on_about(v, &line, i, x, y)
+    {
+        _ = v.command(&format!("section-describe:{id}"), cx);
+        return;
+    }
     let part = if let Line::Task(it) = &line { on_part(v, it, x, y) } else { None };
     if let (Some(Part::Subtasks), Line::Task(it)) = (part, &line)
         && !with_command(&e.modifiers)
@@ -1585,6 +1606,29 @@ fn press(v: &mut Main, e: &MouseDownEvent, cx: &mut Cx<Main>) {
     if let Some(d) = &mut v.drag {
         d.date = part == Some(Part::Date);
     }
+}
+
+/// What the section of a heading is about.
+pub fn about_words(v: &Main, h: &Heading) -> String {
+    let Heading::Section(id) = h else { return String::new() };
+    v.world.sections.get(id).map(|s| marks::gist(&s.description)).unwrap_or_default()
+}
+
+/// The middle of that line, over the foot of the heading.
+fn about_level(foot: Pixels) -> Pixels {
+    foot - px((marks::about_high() / 2.0).round() + 5.0)
+}
+
+/// Whether a click on what a section is about changes it.
+fn about_opens(v: &Main) -> bool {
+    v.project().is_some_and(|p| v.may_change(&p))
+}
+
+/// Whether a point in line `i` is on what its section is about.
+fn on_about(v: &Main, line: &Line, i: usize, x: f32, y: f32) -> bool {
+    let Line::Heading { about, .. } = line else { return false };
+    let (top, foot) = rest(v, i);
+    !about.is_empty() && about_opens(v) && y >= foot - top - marks::about_high() - 5.0 && (CHECK_X..=(CHECK_X + marks::about_wide(about)).min(sheet(v).1 - CHECK_X)).contains(&x)
 }
 
 /// Whether `x` from a row's left is on the circle that completes it.
@@ -1655,7 +1699,7 @@ pub fn press_line(v: &mut Main, line: Line, x: f32, at: Point<Pixels>, cx: &mut 
             Named::Label(name) => v.go(Place::Label(name), cx),
             Named::Filter(id, _) => v.go(Place::Filter(id), cx),
             Named::Comment(_, Some(t), _, _) => card::open(v, &t, cx),
-            Named::Comment(_, None, Some(p), _) => v.go(Place::Project(p), cx),
+            Named::Comment(_, None, Some(p), _) => _ = card::comments(v, &p, cx),
             Named::Comment(..) => {}
         },
         Line::Label { name, .. } => v.go(Place::Label(name), cx),
@@ -1785,8 +1829,8 @@ pub fn section_command(v: &mut Main, name: &str, id: &str, cx: &mut Cx<Main>) ->
             v.add_at(&format!("end:{id}"), cx);
             return true;
         }
-        "edit" => {
-            crate::forms::section(v, &s.project, Some(id), cx);
+        "edit" | "describe" => {
+            crate::forms::section(v, &s.project, Some(id), name == "describe", cx);
             return true;
         }
         "up" if at > 0 => edit::place_section(v.shown(), &s, at - 1),

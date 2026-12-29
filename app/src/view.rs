@@ -16,7 +16,7 @@ use crate::{
     marks::{self, Mark},
     panel::Sign,
     say, side,
-    sizes::sized,
+    sizes::{Sizes, sized},
     win::{HEADER, Main, Msg, place_name},
     words::{self, count, w},
 };
@@ -50,8 +50,16 @@ pub fn copy(text: String) {
 
 /// A square button with a mark: quiet until the pointer is over it.
 pub fn tool_for(id: impl Into<SharedString>, name: impl Into<SharedString>, k: Mark, on_click: impl Fn(&ClickEvent, &mut WindowCx) + 'static) -> Control {
+    counting(id, name, k, 0, on_click)
+}
+
+/// The same with how many there are, when there are any.
+pub fn counting(id: impl Into<SharedString>, name: impl Into<SharedString>, k: Mark, n: usize, on_click: impl Fn(&ClickEvent, &mut WindowCx) + 'static) -> Control {
     let name: SharedString = name.into();
-    control(id.into(), 24.0, 24.0, move |g, b, s: ControlState| {
+    let figure = if n > 0 { n.to_string() } else { String::new() };
+    let more = if n > 0 { style::text_width_app(&figure, style::DETAIL_SIZE, &marks::plain()).ceil() + 4.0 } else { 0.0 };
+    let value = figure.clone();
+    let tool = control(id.into(), 24.0 + more, 24.0, move |g, b, s: ControlState| {
         let p = theme::palette();
         let b = style::snap(g, b);
         if s.pressed {
@@ -63,13 +71,22 @@ pub fn tool_for(id: impl Into<SharedString>, name: impl Into<SharedString>, k: M
         if s.focused {
             style::frame_rect(g, b, style::c(p.control_highlight));
         }
-        marks::mark(g, k, b.center().x - px(5.5), b.center().y, if s.hovered { style::c(p.panel_text) } else { style::secondary_text(&p) });
+        let ink = if s.hovered { style::c(p.panel_text) } else { style::secondary_text(&p) };
+        marks::mark(g, k, b.center().x - px(5.5 + more / 2.0), b.center().y, ink);
+        if !figure.is_empty() {
+            // (Level with the words of the small button beside it, which
+            // Olo's kit draws a little higher than their middle.)
+            let (s, caps) = (g.scale_factor(), b.center().y + px(style::DETAIL_SIZE * style::CAP_HEIGHT / 2.0));
+            let off = f32::from(style::snap_coord(g, caps) - caps) * s;
+            let y = b.center().y - px((s + off).floor().max(0.0) / s);
+            style::label(g, b.right() - px(6.0), y, style::Align::Right, figure.clone(), style::DETAIL_SIZE, marks::plain(), ink);
+        }
     })
-    .look(k)
+    .look((k, n))
     .focusable()
-    .agent("Button", name.clone(), None)
-    .tip(name)
-    .on_click(on_click)
+    .tip(name.clone())
+    .on_click(on_click);
+    if n > 0 { tool.agent_value("Button", name, value) } else { tool.agent("Button", name, None) }
 }
 
 pub use tool_for as tool;
@@ -134,7 +151,8 @@ pub fn state_line(v: &Main, room: Option<f32>) -> Option<Foot> {
     // be told of. It waits for a window with room for what can be done
     // about it.)
     if let Some((said, buttons, waits)) = crate::update::line() {
-        let need = || buttons.iter().map(|(word, _)| button_width_of(word.clone(), true) + m::SPACING).sum::<f32>() + style::text_width_app(&said, style::PLAIN_SIZE, &marks::plain()) + 2.0 * m::WINDOW_INSET;
+        let need =
+            || buttons.iter().map(|(word, _)| button_width_of(word.clone(), true) + m::SPACING).sum::<f32>() + style::text_width_app(&said, style::PLAIN_SIZE, &marks::plain()) + 2.0 * m::WINDOW_INSET;
         if !waits || room.is_some_and(|r| need().ceil() <= r) {
             return Some((said, buttons, false));
         }
@@ -285,13 +303,11 @@ fn quiet_words(v: &Main) -> String {
         return v.cal.said(v.now.date());
     }
     match &v.place {
-        Place::Today => {
-            match (n, v.overdue().len()) {
-                (0, _) => String::new(),
-                (n, 0) => to_do(n),
-                (n, late) => say!("{}, {} overdue", to_do(n), late),
-            }
-        }
+        Place::Today => match (n, v.overdue().len()) {
+            (0, _) => String::new(),
+            (n, 0) => to_do(n),
+            (n, late) => say!("{}, {} overdue", to_do(n), late),
+        },
         Place::Inbox | Place::Project(_) => {
             let n = v.project().and_then(|p| v.counts.projects.get(&p).copied()).unwrap_or(0);
             if n == 0 { String::new() } else { to_do(n) }
@@ -336,8 +352,9 @@ fn column(v: &mut Main, wide: f32, high: f32, low: bool, foot: &Option<Foot>, cx
     let p = theme::palette();
     let bar = !v.chosen.is_empty();
     v.margin = list::margin(v, wide, cx.scale_factor());
+    let top = header_high(v);
     if v.is_calendar() {
-        cal::fit(v, wide, high - HEADER - if bar { BAR } else { 0.0 });
+        cal::fit(v, wide, high - top - if bar { BAR } else { 0.0 });
     }
     let head = header(v, wide, if low { foot.as_ref().map(|f| f.0.clone()) } else { None }, cx);
     let getting = v.book.synced().is_none() && v.world.projects.is_empty();
@@ -354,7 +371,7 @@ fn column(v: &mut Main, wide: f32, high: f32, low: bool, foot: &Option<Foot>, cx
     } else if v.is_calendar() {
         cal::view(v, cx)
     } else if v.is_board() {
-        board::view(v, wide, high - HEADER - if bar { BAR } else { 0.0 }, cx)
+        board::view(v, wide, high - top - if bar { BAR } else { 0.0 }, cx)
     } else {
         list::view(v, wide, cx)
     };
@@ -363,6 +380,46 @@ fn column(v: &mut Main, wide: f32, high: f32, low: bool, foot: &Option<Foot>, cx
         col = col.child(chosen_bar(v, wide, cx));
     }
     col.into_element()
+}
+
+/// What a project or a section is about: the first line of its description,
+/// all of it in a tip, and a click changes it.
+pub fn about(gist: &str, room: f32, opens: bool, command: String, cx: &Cx<Main>) -> Element {
+    let said = gist.to_owned();
+    let line = control("about", marks::about_wide(gist).min(room), marks::about_high(), move |g, b, s| {
+        let p = theme::palette();
+        let ink = if s.hovered && opens || s.focused { style::c(p.panel_text) } else { style::secondary_text(&p) };
+        let at = marks::about(g, &said, b.left(), b.right(), b.center().y, ink);
+        if s.focused {
+            style::hline(g, at.left(), at.right(), at.bottom(), style::c(p.control_highlight));
+        }
+    })
+    .look(style::key((gist, opens)))
+    // (Beside the header's buttons there may be less.)
+    .shrinks()
+    .agent(if opens { "Button" } else { "Text" }, gist.to_owned(), None);
+    if opens { line.focusable().on_click(cx.msg_with(move |_: &ClickEvent| Msg::Command(command.clone()))).into_element() } else { line.into_element() }
+}
+
+/// The project that shows and what it is about, when it says so.
+fn about_here(v: &Main) -> Option<(tickbox_core::Id, String)> {
+    let p = v.shown().projects.get(&v.project()?)?;
+    Some((p.id.clone(), marks::gist(&p.description))).filter(|a| !a.1.is_empty())
+}
+
+/// In the usual text size two lines have the room that a name alone has.
+fn header_high(v: &Main) -> f32 {
+    header_in(v, sized())
+}
+
+fn header_in(v: &Main, z: Sizes) -> f32 {
+    if about_here(v).is_some() { z.grown(HEADER, 2.5) } else { HEADER }
+}
+
+/// How much further down everything under the header is than it was in
+/// other sizes.
+pub fn lower(v: &Main, was: Sizes) -> f32 {
+    header_high(v) - header_in(v, was)
 }
 
 fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> Element {
@@ -378,6 +435,7 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         p => place_sign(p),
     };
     let beside = v.margin;
+    let about_ = about_here(v);
     let key = style::key((&name, &quiet, glad, format!("{sign:?}"), beside.to_bits()));
     let title = canvas(move |g, b| {
         let p = theme::palette();
@@ -413,7 +471,7 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         }
     })
     .paint_key(key);
-    let mut row = div().relative().w_full().h(px(HEADER)).flex_shrink_0().px(px(m::WINDOW_INSET)).flex().flex_row().items_center().gap(px(m::TIGHT));
+    let mut row = div().relative().w_full().h(px(header_high(v))).flex_shrink_0().px(px(m::WINDOW_INSET)).flex().flex_row().items_center().gap(px(m::TIGHT));
     if v.pane.alone() && !v.pane.showing() {
         row = row.child(ArrowButton::back(w("Show the Sidebar")).on_click(cx.listener(|v: &mut Main, _: &ClickEvent, cx| {
             v.pane.show_pane();
@@ -426,7 +484,16 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
         let field = if beside > 0.0 { field.max_w(px(list::most() - marks::TEXT_X - marks::CHECK_X)) } else { field };
         row = row.child(mark).child(field).children(cheer.map(StringView::new));
     } else {
-        row = row.child(title.flex_1().min_w_0().h_full());
+        row = row.child(match about_ {
+            None => title.flex_1().min_w_0().h_full().into_element(),
+            Some((id, gist)) => {
+                let from = beside + marks::TEXT_X - m::WINDOW_INSET;
+                let opens = v.may_change(&id);
+                let line = about(&gist, (wide - 2.0 * m::WINDOW_INSET - from).max(0.0), opens, format!("project-describe:{id}"), cx);
+                let line = div().w_full().h(px(marks::about_high())).pl(px(from)).overflow_hidden().child(line);
+                div().flex_1().min_w_0().h_full().flex().flex_col().justify_center().child(title.w_full().h(px(header_high(v) - 4.0 - marks::about_high()))).child(line).into_element()
+            }
+        });
     }
     if v.is_calendar() {
         if wide >= cal::ROOM_FOR_PLAN {
@@ -444,6 +511,13 @@ fn header(v: &mut Main, wide: f32, said: Option<String>, cx: &mut Cx<Main>) -> E
             .child(tool("week-next", w("The Week After"), Mark::On, does(cx, "week:next")));
     }
     if v.place.view_key(v.shown()).is_some() && wide >= 380.0 && !v.shown().projects.is_empty() {
+        // (In the menu too, for where there is no room.)
+        if let Some(p) = v.project().filter(|_| wide >= if v.is_calendar() { 600.0 } else { 420.0 }) {
+            let n = v.shown().notes_on(&p).len();
+            if n > 0 || crate::card::may_comment(v, &p) {
+                row = row.child(counting("project-comments", w("Comments"), Mark::Comments, n, does(cx, "project-comments:")));
+            }
+        }
         if v.project().and_then(|p| v.shown().projects.get(&p).map(|p| p.assigns())) == Some(true) && wide >= 460.0 {
             row = row.child(Button::new(w("Share…")).id("share").small().on_click(does(cx, "share")));
         }

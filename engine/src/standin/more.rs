@@ -637,6 +637,15 @@ pub fn share(s: &mut State, trip: &str, worktop: &str, ferry: &str, tent: &str) 
         s.change("items", t, |t| (t["added_by_uid"], t["assigned_by_uid"]) = (json!("4712"), json!("4712"))).unwrap();
     }
     run(s, "workspace_filter_add", json!({ "name": "Without an owner", "query": "!assigned & workspace: Harbour Studio", "color": "blue", "workspace_id": "90001" }));
+    // What was said about the website as a whole.
+    for (who, told, ago, said) in [
+        ("4712", json!(["4711", "4714"]), 26, "The harbour wants it live before the season starts.\nSee [their old site](https://example.org/harbour) for the tone."),
+        ("4714", json!(["4711", "4712"]), 3, "I have the photos of last summer. Shall I bring them on Thursday?"),
+    ] {
+        let note = run(s, "note_add", json!({ "project_id": site, "content": said, "uids_to_notify": told }));
+        let at = (s.now().timestamp() - jiff::SignedDuration::from_hours(ago)).strftime("%Y-%m-%dT%H:%M:%S.000000Z").to_string();
+        s.change("project_notes", &note, |n| (n["posted_uid"], n["posted_at"]) = (json!(who), json!(at))).unwrap();
+    }
     // What Mona wrote.
     let note = run(s, "note_add", json!({ "item_id": ferry, "content": "The one of 10:30 is full. @Sam Example, is 12:00 all right?" }));
     s.change("notes", &note, |n| (n["posted_uid"], n["reactions"]) = (json!("4712"), json!({ "👍": ["4711"], "🎉": ["4712", "4711"] }))).unwrap();

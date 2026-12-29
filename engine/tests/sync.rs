@@ -6,10 +6,10 @@ use std::{collections::BTreeSet, path::Path};
 use jiff::{Zoned, civil::date, tz::TimeZone};
 use serde_json::{Value, json};
 use tickbox_core::{
-    Book, Command, Id, State, Store,
+    Book, Command, Id, State, Store, World,
     command::KNOWN,
     edit::{self, FilterForm, History, New, ProjectForm, Step, To},
-    model::{At, Due, Remind, text, yes},
+    model::{At, Due, Note, Remind, text, yes},
     net::{Api, Fault as Net, Guard, Token},
     places::{self, Heading, Look, Place},
     remind,
@@ -929,11 +929,7 @@ fn a_project_goes_when_i_leave_it_and_stays_when_others_do() {
 /// only of the kinds that are on, and none while the status holds them.
 #[test]
 fn what_others_did_is_told_when_it_may_be() {
-    use tickbox_core::{
-        World,
-        model::{About, Status},
-        remind,
-    };
+    use tickbox_core::model::{About, Status};
     let server = Standin::start("shared");
     let d = Desk::ready(&server);
     let mut w = d.book().shown;
@@ -1054,6 +1050,58 @@ fn a_comment_goes_after_its_file() {
 
     d.go(&edit::comment("item_id", &t.id, "Gone", about(&file), None));
     assert_eq!(d.sync().refused, 1);
+}
+
+/// A comment on a project tells whoever the last one told, and who wrote
+/// that. The first tells only those that are named in it.
+#[test]
+fn a_comment_on_a_project_tells_those_of_the_last_one() {
+    let server = Standin::start("shared");
+    let d = Desk::ready(&server);
+    let id = |name: &str| d.book().shown.projects.values().find(|p| p.name == name).unwrap().id.clone();
+    let (trip, site) = (id("Trip to Texel"), id("New website"));
+    let told = |on: &str, text: &str| {
+        let mut who: Vec<String> = edit::told_of_project(&d.book().shown, on, text).iter().map(|p| p.to_string()).collect();
+        who.sort();
+        who
+    };
+    assert_eq!(told(&trip, "Who has the tickets?"), [""; 0]);
+    assert_eq!(told(&trip, "Who has the tickets, @Mona Example?"), ["4712"]);
+    // Ada wrote the last one on the website, and told Mona.
+    assert_eq!(told(&site, "Fine"), ["4712", "4714"]);
+    // A comment that is told to one goes on with that one, sent or not.
+    d.go(&edit::comment("project_id", &site, "For Mona alone", None, Some(&["4712".into()])));
+    assert_eq!(told(&site, "And this"), ["4712"]);
+    d.sync();
+    assert_eq!(told(&site, "And this"), ["4712"]);
+}
+
+/// The same on a task, whose first comment goes to who made it, who is to
+/// do it and who gave it. Whoever only commented hears of the answer.
+#[test]
+fn an_answer_on_a_task_tells_those_of_the_last_comment() {
+    let server = Standin::start("shared");
+    let d = Desk::ready(&server);
+    let line = d.task("Write the first line").unwrap();
+    let told = |w: &World, text: &str| {
+        let mut who: Vec<String> = edit::told(w, &line, text).iter().map(|p| p.to_string()).collect();
+        who.sort();
+        who
+    };
+    // Mona gave it.
+    let mut w = d.book().shown;
+    assert!(w.notes_of(&line.id).is_empty());
+    assert_eq!(told(&w, "Is it done?"), ["4712"]);
+    // Ada has nothing to do with it, and asks Sam something.
+    let asked = Note::read(&json!({ "id": "n1", "item_id": &*line.id, "content": "In English too?", "posted_uid": "4714", "posted_at": "2026-12-20T10:00:00Z", "uids_to_notify": ["4711"] })).unwrap();
+    w.notes.insert(asked.id.clone(), asked.into());
+    assert_eq!(told(&w, "Yes"), ["4714"]);
+    assert_eq!(told(&w, "Yes, says @Mona Example"), ["4712", "4714"]);
+    // After a comment that nobody was told of, nobody is, sent or not.
+    d.go(&edit::comment("item_id", &line.id, "A note to myself", None, Some(&[])));
+    assert_eq!(told(&d.book().shown, "And this"), [""; 0]);
+    d.sync();
+    assert_eq!(told(&d.book().shown, "And this"), [""; 0]);
 }
 
 /// Several programs of ours share the store: a second one that syncs

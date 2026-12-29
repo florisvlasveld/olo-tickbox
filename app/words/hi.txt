@@ -1982,3 +1982,9 @@ the disk is full
 
 it couldn't write to {}
 {} में लिखा नहीं जा सका
+
+No comments yet. Write the first one below.
+अभी कोई टिप्पणी नहीं है। पहली टिप्पणी नीचे लिखें।
+
+No comments yet.
+अभी कोई टिप्पणी नहीं है।

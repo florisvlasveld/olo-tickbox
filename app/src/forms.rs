@@ -152,6 +152,8 @@ struct Start {
     icon: Option<String>,
     favourite: bool,
     taken: Vec<String>,
+    /// The description is what it was opened for.
+    describe: bool,
 }
 
 impl Start {
@@ -172,6 +174,7 @@ impl Start {
             icon: None,
             favourite: false,
             taken: Vec::new(),
+            describe: false,
         }
     }
 }
@@ -203,7 +206,12 @@ fn show(v: &mut Main, s: Start, cx: &mut Cx<Main>) {
             _ => {}
         });
         name.update(cx, |f, cx| f.select_all_text(cx));
-        name.focus(cx);
+        if s.describe {
+            description.update(cx, |f, cx| f.caret_to_end(cx));
+            description.focus(cx);
+        } else {
+            name.focus(cx);
+        }
         let team = s.teams.iter().position(|t| t.0 == s.team).unwrap_or(0);
         let mut v = Form {
             about: s.about,
@@ -239,6 +247,8 @@ pub struct In {
     pub under: Option<Id>,
     pub team: Option<Id>,
     pub folder: Option<Id>,
+    /// Its description has the keyboard.
+    pub describe: bool,
 }
 
 pub fn project(v: &mut Main, edit: Option<Id>, into: In, cx: &mut Cx<Main>) {
@@ -259,9 +269,10 @@ pub fn project(v: &mut Main, edit: Option<Id>, into: In, cx: &mut Cx<Main>) {
     let own = was.as_ref().and_then(|p| p.workspace.clone());
     let mut teams = vec![(None, w("None").to_string())];
     teams.extend(world.workspaces_in_order().into_iter().filter(|s| !s.guest() && own.as_ref().is_none_or(|o| *o == s.id)).map(|s| (Some(s.id.clone()), s.name.clone())));
-    let into = was.as_ref().map_or(into, |p| In { under: p.parent.clone(), team: p.workspace.clone(), folder: p.folder.clone() });
+    let describe = into.describe;
+    let into = was.as_ref().map_or(into, |p| In { under: p.parent.clone(), team: p.workspace.clone(), folder: p.folder.clone(), describe });
     let parent = parents.iter().position(|p| p.0 == into.under).unwrap_or(0);
-    let start = Start { parents, parent, teams, team: into.team, folder: into.folder, ..Start::new(w("New Project"), About::Project(None)) };
+    let start = Start { parents, parent, teams, team: into.team, folder: into.folder, describe, ..Start::new(w("New Project"), About::Project(None)) };
     let start = match was {
         Some(p) => Start {
             title: w("Edit Project"),
@@ -279,7 +290,7 @@ pub fn project(v: &mut Main, edit: Option<Id>, into: In, cx: &mut Cx<Main>) {
     show(v, start, cx);
 }
 
-pub fn section(v: &mut Main, project: &Id, id: Option<Id>, cx: &mut Cx<Main>) {
+pub fn section(v: &mut Main, project: &Id, id: Option<Id>, describe: bool, cx: &mut Cx<Main>) {
     if !v.may_change(project) {
         return;
     }
@@ -294,6 +305,7 @@ pub fn section(v: &mut Main, project: &Id, id: Option<Id>, cx: &mut Cx<Main>) {
     let start = Start {
         name: was.as_ref().map(|s| s.name.clone()).unwrap_or_default(),
         description: was.as_ref().map(|s| s.description.clone()).unwrap_or_default(),
+        describe,
         ..Start::new(if was.is_some() { w("Edit Section") } else { w("New Section") }, About::Section(was, project.clone()))
     };
     show(v, start, cx);

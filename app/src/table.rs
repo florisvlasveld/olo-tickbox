@@ -362,14 +362,19 @@ fn cell(v: &Main, c: &mut Cell, g: &mut Painter) {
     let it = match line {
         Line::Task(it) => it,
         _ if c.column > 0 => return,
-        Line::Heading { of, said, n, folded, .. } => {
+        Line::Heading { of, said, n, folded, about, .. } => {
             if matches!(of, Heading::Section(_)) {
                 marks::mark(g, if *folded { Mark::Fold } else { Mark::Unfold }, b.left() + px(5.0), b.center().y, quiet);
             }
             let ink = if *of == Heading::Overdue { style::c(p.hue_text(Hue::Red)) } else { style::c(p.document_text) };
             let end = style::label_fit(g, b.left() + px(LEFT), b.center().y, style::Align::Left, said.clone(), sized().plain(), marks::bold(), ink, b.size.width - px(LEFT + 24.0)).right();
-            if *n > 0 {
-                style::label(g, end + px(6.0), b.center().y, style::Align::Left, n.to_string(), sized().plain(), marks::plain(), quiet);
+            let end = if *n > 0 { style::label(g, end + px(6.0), b.center().y, style::Align::Left, n.to_string(), sized().plain(), marks::plain(), quiet).right() } else { end };
+            // (Every row is as high as the others here, so it stands beside
+            // the name.)
+            let from = end + px(m::SPACING);
+            if !about.is_empty() && b.right() - from > px(60.0) {
+                let at = marks::about(g, about, from, b.right() - px(m::CELL_INSET), b.center().y, quiet);
+                g.agent(marks::about_node(about, at, false));
             }
             c.say(said.clone());
             if *n > 0 {

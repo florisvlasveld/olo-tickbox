@@ -111,6 +111,8 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
   network.
 - Share… invites people to a project. You can give them tasks and write to
   them in the comments with @.
+- The speech bubble at the top of a project opens the comments on the project
+  itself. C opens them too, as long as no task has the keyboard.
 - Go ▸ Productivity shows your goals, streaks and karma, and Go ▸ Activity who
   did what.
 - Edit ▸ Undo takes back your last change, also after it reached Todoist.
@@ -150,8 +152,6 @@ tickbox --update                    installs a newer Tickbox, if there is one
   tested against a stand-in server. Nobody has used them with a real team yet.
 - Productivity, Activity, Templates and Backups need a network, because Tickbox
   asks Todoist for them each time and keeps no copy.
-- You can read and write comments on a task. Those on a project can only be
-  found with Search.
 - Todoist decides which parts your plan includes. Tickbox greys out the rest.
 - Tickbox doesn't import the lists of Olo's own To-Do.
 

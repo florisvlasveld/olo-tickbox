@@ -997,7 +997,7 @@ impl State {
                 if self.get(if on == "item_id" { "items" } else { "projects" }, &of).is_none() {
                     return Err(refusal("ITEM_NOT_FOUND", 22, 404, "Task not found"));
                 }
-                let mut v = json!({ "id": new, "posted_uid": me, "content": text(args, "content"), "file_attachment": given("file_attachment"), "uids_to_notify": null, "is_deleted": false, "posted_at": at, "reactions": null, "attribution": null });
+                let mut v = json!({ "id": new, "posted_uid": me, "content": text(args, "content"), "file_attachment": given("file_attachment"), "uids_to_notify": given("uids_to_notify"), "is_deleted": false, "posted_at": at, "reactions": null, "attribution": null });
                 v[on] = json!(of);
                 self.put(if on == "item_id" { "notes" } else { "project_notes" }, &new, v);
                 if on == "item_id" {

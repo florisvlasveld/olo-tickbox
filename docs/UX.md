@@ -44,11 +44,11 @@ over both. The size the window opens at is 900 × 560 points.
 | Part | Points |
 | --- | --- |
 | Sidebar | 192 wide, from 140 to 320 by dragging its edge |
-| Header | 46 high |
+| Header | 46 high, also with a description. In large text that makes it higher |
 | List | 800 wide at most, in the middle of what is beside the sidebar |
 | Row with one line | 32 high |
 | Row with two lines | 44 high, the lines 17 apart |
-| Section heading | 30 high at the top, 40 further down |
+| Section heading | 30 high at the top, 40 further down, and 16 more with a description |
 | Completion circle | 18 across, at 16 from the edge |
 | Title | at 44 from the edge, 24 more for each level of subtasks |
 | Task card | 696 × 440 at most, 24 from the window's edges at least |
@@ -208,7 +208,16 @@ never changes, and a heading with nothing under it is left out.
 The place's mark, its name and a quiet line: "9 to do", and in Today "5 to
 do, 2 overdue", whatever Today is grouped by. At the right is Display…. It
 reads "Display… (2)" when two settings differ from the default. A shared
-project also has Share….
+project also has Share…. A project has a speech bubble that opens its comments,
+unless the window is too narrow for it.
+
+What a project is about stands in one quiet line under its name, and what a
+section is about under the section's name: in a list, on a board above the
+cards, and in a table beside the name, because its rows have one height. It is
+the first line of the description. A tip has all of it. A click opens the form
+with the cursor in the description, and does nothing for a person who may only
+read. Without a description there is no line. On a board the names keep room for
+one as soon as one of its sections has a description, so the cards stay level.
 
 ### Rows
 
@@ -225,7 +234,9 @@ The second line, in this order, leaving out what the task lacks:
 1. Refused, in red with the look's error mark: "Todoist refused the last
    change".
 2. Date, in its colour, with a calendar before it, or two arrows in a circle
-   when it repeats. On the row with the focus it has the selection's ink.
+   when it repeats. On the row with the focus it has the selection's ink. A
+   length stands behind the time in brackets. Where there is no date to put it
+   behind, it has a clock of its own, "1 h 30 min".
 3. Deadline, with a target. Red when it has passed.
 4. Subtasks done, "1/3", with a branch. A click shows or hides them.
 5. Comments, a figure with a speech bubble.
@@ -329,7 +340,7 @@ the words of all values begin in one column. An empty field shows a plus, and
 | --- | --- |
 | Date | The date panel (section 4) |
 | Deadline | The same panel with days only |
-| Duration | A menu: 15, 30 and 45 minutes, 1 and 2 hours, Other… (shown with a date and time) |
+| Duration | A menu: 15, 30 and 45 minutes, 1 and 2 hours, Other… (also without a date) |
 | Priority | A menu of four, the first three with their colours |
 | Project | A list of projects and sections, with a search field |
 | Labels | A list with check marks and a search field. A name that doesn't exist offers "New Label “garden”" |
@@ -352,7 +363,18 @@ rows with an icon, name and size. A click opens the file in Olo's viewer or
 the app for its type, after a download that shows its progress. The field at
 the foot takes a file from a paper clip, by dropping it or by pasting it.
 Return begins a new line and ⌘Return sends. A comment can get a reaction, and "Notify…"
-chooses who hears of it.
+chooses who hears of it. Until something is chosen there, that is whoever the last
+comment told, and who wrote that one. The first comment on a task tells who made
+the task, who is to do it and who gave it. A name with "@" adds that person. This
+is how Doist's own programs do it.
+
+A project has comments of its own. They open as the same card in one column, with
+the project's name at the top and the field at the foot. The way there is the speech
+bubble in the project's header, Comments in its menu and in View, `C` while no task
+has the keyboard, a comment that Search found, and a notification. The speech bubble
+has the number of comments beside it. Where a person may only read, it shows only
+when there are comments. The first comment on a project tells only those that are
+named in it. After that it is as on a task.
 
 Add Comment is filled with blue. That says ⌘Return presses it and Return
 doesn't, where a ring says that Return does. One button at a time is filled:
@@ -536,7 +558,7 @@ Words it understood have a yellow ground with round corners, as in Todoist, in
 Olo's yellow. Under the line stand the fields they set: Date, Project, Priority
 and Labels from the start, so the window stays as it is while a line is typed.
 Under them one row offers what else a task can have, each with a plus: Deadline,
-Reminder, Duration when the task has a time, and Assignee in a shared project.
+Reminder, Duration, and Assignee in a shared project.
 What isn't in the plan isn't offered. One that is set, there or by a word in the
 line, leaves that row and becomes a field. A click on a field changes it, and a
 click on a marked word makes it ordinary text again.
@@ -759,7 +781,7 @@ no key show none.
   Labels ⌘4, Completed ⌘5, Go To… ⌘O, Archived Projects, Productivity,
   Activity, Notifications
 - **View**: As List ⌘L, As Board ⌘B, As Calendar, As Table, Display…,
-  Show Completed, Fold All, Edit Project…, Share…, Bigger Text ⌘+, Smaller
+  Show Completed, Fold All, Edit Project…, Comments, Share…, Bigger Text ⌘+, Smaller
   Text ⌘−, Default Text Size ⌘0, Row Spacing ▸ (Compact, Standard, Roomy),
   Show Sidebar ⌥⌘S, Counts in the Sidebar
 
@@ -769,7 +791,8 @@ Go To… is a field that finds a project, section, label or filter by its name.
 
 Todoist's single letters: `Q` Quick Add, `A` new task, `/` search, `E`
 complete, `X` choose, `T` date, `⇧T` no date, `D` deadline, `Y` or `1` to `4`
-priority, `L` labels, `V` move, `C` comment, `S` new section, `M` sidebar,
+priority, `L` labels, `V` move, `C` comment (on the project while no task has the
+keyboard), `S` new section, `M` sidebar,
 `⇧R` assign, `⇧V` next layout, `⇧→` and `⇧←` the week after and before (in
 Upcoming and in any calendar), `?` the list of these keys, and `G` followed by `I`,
 `T`, `U`, `V`, `A` (activity), `N` (notifications) or `P` (Go To). Todoist gives

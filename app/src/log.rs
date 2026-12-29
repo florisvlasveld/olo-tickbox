@@ -110,7 +110,7 @@ pub fn lay_events(v: &Main, lines: &mut Vec<Line>) {
         let day = e.at.to_zoned(v.now.time_zone().clone()).date();
         if last != Some(day) {
             last = Some(day);
-            lines.push(Line::Heading { of: Heading::Day(day), said: words::day_heading(day, v.now.date()), n: 0, first: lines.is_empty(), folded: false });
+            lines.push(Line::Heading { of: Heading::Day(day), said: words::day_heading(day, v.now.date()), n: 0, first: lines.is_empty(), folded: false, about: String::new() });
         }
         lines.push(Line::Event(e.clone()));
     }
@@ -161,7 +161,10 @@ pub fn bar(v: &Main, cx: &mut Cx<Main>) -> Element {
     let at = all.iter().position(|k| k.1 == which.thing && k.2.map(str::to_owned) == which.what).unwrap_or(0);
     let commands: Vec<String> = (0..all.len()).map(|i| format!("activity-kind:{i}")).collect();
     row.child(
-        MenuField::new("activity-kind", all.into_iter().map(|k| k.0).collect(), at).name(w("Kind")).width(160.0).on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))),
+        MenuField::new("activity-kind", all.into_iter().map(|k| k.0).collect(), at)
+            .name(w("Kind"))
+            .width(160.0)
+            .on_change(cx.msg_with(move |i: &usize| Msg::Command(commands.get(*i).cloned().unwrap_or_default()))),
     )
     .into_element()
 }
@@ -305,9 +308,9 @@ pub fn lay_notices(v: &Main, lines: &mut Vec<Line>) {
     let new = all.iter().filter(|n| n.unread).count();
     for (i, n) in all.into_iter().enumerate() {
         if i == 0 && new > 0 {
-            lines.push(Line::Heading { of: Heading::News, said: w("New").into(), n: new, first: true, folded: false });
+            lines.push(Line::Heading { of: Heading::News, said: w("New").into(), n: new, first: true, folded: false, about: String::new() });
         } else if i == new {
-            lines.push(Line::Heading { of: Heading::Earlier, said: w("Earlier").into(), n: 0, first: lines.is_empty(), folded: false });
+            lines.push(Line::Heading { of: Heading::Earlier, said: w("Earlier").into(), n: 0, first: lines.is_empty(), folded: false, about: String::new() });
         }
         lines.push(Line::Notice(n));
     }
@@ -317,13 +320,17 @@ pub fn lay_notices(v: &Main, lines: &mut Vec<Line>) {
 pub fn press_event(v: &mut Main, e: &Event, cx: &mut Cx<Main>) {
     let task = if e.thing == Thing::Task { Some(e.id.clone()) } else { e.task.clone() };
     let project = if e.thing == Thing::Project { Some(e.id.clone()) } else { e.project.clone() };
-    show(v, task, project, cx);
+    show(v, task, project, e.thing == Thing::Comment, cx);
 }
 
-fn show(v: &mut Main, task: Option<Id>, project: Option<Id>, cx: &mut Cx<Main>) {
+/// Shows a task, or else a project, or the comments on that.
+fn show(v: &mut Main, task: Option<Id>, project: Option<Id>, comment: bool, cx: &mut Cx<Main>) {
     if let Some(t) = task.map(|t| v.book.now(&t)).filter(|t| v.task(t).is_some()) {
         crate::card::open(v, &t, cx);
     } else if let Some(p) = project.map(|p| v.book.now(&p)).filter(|p| v.shown().projects.contains_key(p)) {
+        if comment && crate::card::comments(v, &p, cx) {
+            return;
+        }
         let to = if v.shown().inbox() == Some(&p) { Place::Inbox } else { Place::Project(p) };
         v.go(to, cx);
     }
@@ -370,7 +377,7 @@ pub fn notice_command(v: &mut Main, what: &str, id: &str, cx: &mut Cx<Main>) -> 
             if n.unread && !v.read_only() {
                 v.change(edit::read_notices(std::slice::from_ref(&n.id), false), After::Quiet, cx);
             }
-            show(v, n.task.clone(), n.project.clone(), cx);
+            show(v, n.task.clone(), n.project.clone(), n.kind == "note_added", cx);
             return true;
         }
         _ if v.read_only() => return false,

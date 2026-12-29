@@ -1982,3 +1982,9 @@ el disco está lleno
 
 it couldn't write to {}
 no se pudo escribir en {}
+
+No comments yet. Write the first one below.
+Aún no hay comentarios. Escribe el primero abajo.
+
+No comments yet.
+Aún no hay comentarios.

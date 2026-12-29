@@ -406,7 +406,9 @@ text's size and a row's height, and never writes `PLAIN_SIZE` or a number.
   so it stays the same field. A new one in its place has no keyboard until its
   first picture, and on a busy computer a letter typed after ⌘+ was lost.
 - A list that is drawn again in another size goes through `sizes::stays`, which
-  keeps the row that is looked at in its place.
+  keeps the row that is looked at in its place. The header grows with the text
+  when it has a description, and the list goes down with it. `view::lower` says
+  how far, and `list::refit` and `board::refit` count it in.
 
 All windows share one copy of the settings (`Settings::shared`), and
 `Told::Settings` tells them of a change. Each window had its own, and saving
@@ -647,6 +649,13 @@ Learned by writing, on 2026-12-25, in a project made for it
   "om de 3 dagen", "cada lunes por la mañana"). `when::taken` sends others
   that say the same. A single date always goes as a date, so there Tickbox may
   read more than Todoist does.
+
+From the source of Doist's own command line (`comment-recipients.ts`), read on
+2026-12-29: Todoist tells of a comment only whom the command names in
+`uids_to_notify`, and works out nobody itself. Its apps name whoever the last
+comment named, and who wrote that one. The first comment on a task goes to who
+made the task, who is to do it and who gave it, and the first on a project to
+nobody. `edit::told` and `edit::told_of_project` do the same.
 
 Still not known:
 

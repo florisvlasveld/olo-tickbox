@@ -615,7 +615,7 @@ def the_command_key_is_heard():
     t = yield T("command")
     t.app()
     t.do("show:#Kitchen")
-    two = ("Order the tiles", "Pick the handles")
+    two = ("Order the tiles", "Call the plumber about the tap")
     title = lambda: next((n["name"] for n in t.nodes() if n["role"] == "Heading"), "")
     task = lambda name: next((n for n in t.nodes() if n["role"] in ("Row", "ListItem") and (n.get("name") or "").startswith(name)), None)
     for layout in ("list", "board", "table"):
@@ -1308,6 +1308,11 @@ def an_upgrade_in_place_keeps_what_was_typed():
     t.click({**n, "y": n["y"] + n["height"] / 2 + 4}, "Tickbox")
     t.type("Half a comment")
     t.sees("Half a comment", title="Tickbox")
+    # (Kept with the task, while one on the project is typed.)
+    t.do("project-comments:", title="Tickbox")
+    t.wait("the project's comments", lambda: t.node("Dialog", "Comments", "Tickbox"))
+    t.type("Half a remark")
+    t.sees("Half a remark", title="Tickbox")
     t.do("quick-add", title="Tickbox")
     t.wait("Quick Add", lambda: t.d.window("Quick Add"))
     t.type("Half a task tomorrow")
@@ -1321,6 +1326,9 @@ def an_upgrade_in_place_keeps_what_was_typed():
     # (Olo says so with a signal to its own programs. Tickbox sees it.)
     t.wait("the new program", lambda: exe.stat().st_ino == own.stat().st_ino)
     t.sees("Half a task tomorrow", "Half a description", title="Quick Add")
+    t.sees("Half a remark", title="Tickbox")
+    assert t.node("Dialog", "Comments", "Tickbox")
+    t.do(f"show:{task['id']}", title="Tickbox")
     t.sees("Half a comment", title="Tickbox")
     t.sees("Ask two suppliers", title="Choose the worktop")
     # What was unfolded is still.
@@ -2126,8 +2134,7 @@ def quick_add_offers_what_else_a_task_has():
     t = yield T("offers", now=NOW)
     t.app()
     t.do("quick-add")
-    t.sees("Deadline Add…", "Reminder Add…", title="Quick Add")
-    assert not t.node("Button", "Duration", "Quick Add"), "a duration without a time"
+    t.sees("Deadline Add…", "Reminder Add…", "Duration Add…", title="Quick Add")
     t.type("Call the bank tomorrow 9:00 !1h before")
     t.sees("Duration Add…", "Reminders 1 hour before", title="Quick Add")
     assert not t.node("Button", "Assignee", "Quick Add"), "an assignee in a project of one"
@@ -2188,6 +2195,149 @@ def what_is_typed_behind_a_letter_is_for_what_it_opens():
     # Then a letter is a letter again.
     t.type("e")
     t.wait("it done", lambda: task()["checked"])
+
+
+@test
+def a_length_shows_and_is_set_without_a_date():
+    t = yield T("lengths", now=NOW)
+    t.app()
+    t.do("place:inbox")
+    t.add("Write paper for 1h")
+    row = lambda name: t.node("ListItem", name) or {}
+    t.wait("its length in the row", lambda: "1 h" in (row("Write paper").get("value") or ""))
+    paper = lambda: t.tasks("Write paper")[0]
+    t.wait("it with Todoist", lambda: t.tasks("Write paper"))
+    assert (paper()["due"], paper()["duration"]) == (None, {"amount": 60, "unit": "minute"}), paper()
+    # A task without a date gets one in its card.
+    t.press("ListItem", "Idea: a shelf")
+    t.press("Button", "Duration")
+    menu = lambda: [n["name"] for w in t.d.ask(t.d.window()["pid"], {"tree": True}) for n in w["nodes"] if n["role"] == "MenuItem"]
+    for _ in range(1 + t.wait("the menu", menu).index("45 min")):
+        t.key(DOWN)
+    t.key(ENTER)
+    idea = lambda: t.tasks("Idea: a shelf above the stairs")[0]
+    t.wait("a length", lambda: idea()["duration"] == {"amount": 45, "unit": "minute"})
+    assert idea()["due"] is None, idea()
+    # And in the panel for a date, which leaves the task without one.
+    t.do("date")
+    t.wait("the panel", lambda: t.panel("Date"))
+    t.press("ComboBox", "Duration", "Date")
+    t.wait("the menu", menu)
+    t.key(DOWN)
+    t.key(ENTER)
+    t.press("Button", "Set Date", "Date")
+    t.wait("another length", lambda: idea()["duration"] not in (None, {"amount": 45, "unit": "minute"}))
+    assert idea()["due"] is None, idea()
+    t.key(ESC)
+    # A task that loses its date keeps its length.
+    t.do("show:#Kitchen")
+    plumber = t.tasks("Call the plumber about the tap")[0]["id"]
+    t.do(f"show:{plumber}")
+    t.do("day:none")
+    t.key(ESC)
+    t.wait("the length alone", lambda: (row("Call the plumber").get("value") or "").replace("Priority 1, ", "").startswith("30 min"))
+    task = t.tasks("Call the plumber about the tap")[0]
+    assert task["duration"] == {"amount": 30, "unit": "minute"}, task
+
+
+@test
+def what_a_project_and_a_section_are_about_stands_under_their_names():
+    t = yield T("about")
+    t.app()
+    t.do("show:#Kitchen")
+    kitchen, fitter = "New cabinets, water and light. Ready before the summer.", "The fitter comes in week 3"
+    of = lambda kind, name: next(x for x in t.tell(all=kind) if x["name"] == name)["description"]
+    for layout in ("list", "board"):
+        t.do(f"layout:{layout}")
+        # A click on it changes it, and doesn't fold the section.
+        for name, said, kind, title in (("Kitchen", kitchen, "projects", "Edit Project"), ("Cabinets", fitter, "sections", "Edit Section")):
+            now = of(kind, name)
+            t.press("Button", now)
+            t.wait("the form", lambda: t.d.window(title))
+            t.type(" ")
+            t.type(layout)
+            t.sees(f"{now} {layout}", title=title)
+            t.press("Button", "Save", title)
+            t.wait("the new words with Todoist", lambda: of(kind, name) == f"{now} {layout}")
+            t.wait("the new words in the window", lambda: t.node("Button", f"{now} {layout}"))
+        t.sees("Pick the handles")
+    # In a table it stands beside the name.
+    t.do("layout:table")
+    t.wait("it in the table", lambda: t.node("Text", fitter))
+    # Without words there is no line.
+    t.do("layout:list")
+    high = lambda: t.still("the first task", lambda: t.node("ListItem", "Pick the handles"))["y"] - t.node("Heading", "Cabinets")["y"]
+    was = high()
+    cabinets = next(s["id"] for s in t.tell(all="sections") if s["name"] == "Cabinets")
+    t.tell(elsewhere={"type": "section_update", "args": {"id": cabinets, "description": ""}})
+    t.do("sync")
+    t.wait("no line", lambda: not t.node("Button", fitter))
+    assert high() < was - 10, (high(), was)
+
+
+@test
+def a_project_has_comments():
+    t = yield T("projectcomments", "--account", "shared")
+    t.app()
+    t.do("show:#New website")
+    said = lambda: [n for n in t.tell(all="project_notes") if not n["is_deleted"]]
+    site = next(p["id"] for p in t.tell(all="projects") if p["name"] == "New website")
+    open_ = lambda: t.node("Dialog", "Comments")
+    t.wait("how many there are", lambda: (t.node("Button", "Comments") or {}).get("value") == "2")
+    t.press("Button", "Comments")
+    t.wait("the comments", open_)
+    t.sees("The harbour wants it live", "Shall I bring them on Thursday?")
+    # What is typed and not sent is there again.
+    t.type("Thursday is fine")
+    t.sees("Thursday is fine")
+    t.key(ESC)
+    t.wait("the list alone", lambda: not open_())
+    # C is for the project as long as no task has the keyboard.
+    t.type("c")
+    t.wait("the comments again", open_)
+    t.sees("Thursday is fine")
+    t.key(SUPER, ENTER)
+    t.wait("it with Todoist", lambda: len(said()) == 3)
+    new = next(n for n in said() if n["content"] == "Thursday is fine")
+    assert new["project_id"] == site and "item_id" not in new, new
+    # Who commented on it before hears of it.
+    sent = [c["args"] for c in t.commands() if c["type"] == "note_add"]
+    assert sorted(sent[-1]["uids_to_notify"]) == ["4712", "4714"], sent
+    t.wait("an empty field", lambda: not (t.node("TextInput", "Comment") or {}).get("value"))
+    # One's own can be changed.
+    t.do(f"edit-comment:{new['id']}")
+    t.type(" by me")
+    t.key(SUPER, ENTER)
+    t.wait("the change", lambda: any("by me" in n["content"] for n in said()))
+    # The name leads to the project.
+    t.do("place:today")
+    t.do("search")
+    t.type("harbour wants")
+    t.wait("what is found", lambda: t.node("ListItem", "The harbour wants"))
+    t.press("ListItem", "The harbour wants")
+    t.wait("the comments from there", open_)
+    t.press("Link", "New website")
+    t.wait("the project", lambda: not open_() and t.node("Heading", "New website"))
+    # A notification that somebody commented on it leads to them.
+    t.tell(notice={"type": "note_added", "from": "4712", "with": {"project_id": site, "note_content": "One more thing"}})
+    t.do("sync")
+    t.do("place:notifications")
+    t.press("ListItem", "Mona Example commented on New website")
+    t.wait("the comments for the notification", open_)
+    # A task has its own.
+    t.key(ESC)
+    t.do("show:#New website")
+    t.press("ListItem", "Write the first line")
+    t.do("comment:Done by Friday")
+    t.wait("a comment on the task", lambda: any(n["content"] == "Done by Friday" for n in t.tell(all="notes")))
+    assert len(said()) == 3, said()
+    # The project goes, and they with it.
+    t.key(ESC)
+    t.do("project-comments:")
+    t.wait("the comments once more", open_)
+    t.tell(elsewhere={"type": "project_delete", "args": {"id": site}})
+    t.do("sync")
+    t.wait("no comments", lambda: not open_())
 
 
 @test
@@ -3166,8 +3316,8 @@ def an_open_task_can_be_used_while_it_rises():
     t.press("CheckBox", "Complete")
     t.wait("it done", lambda: t.tasks("Pick the handles")[0]["checked"])
     t.wait("its end", lambda: not t.node("Dialog", ""))
-    t.press("ListItem", "Order the tiles")
-    t.wait("another open task", lambda: card("Order the tiles"))
+    t.press("ListItem", "Choose the worktop")
+    t.wait("another open task", lambda: card("Choose the worktop"))
 
 
 @test

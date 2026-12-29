@@ -1952,3 +1952,9 @@ the disk is full
 
 it couldn't write to {}
 {}に書き込めませんでした
+
+No comments yet. Write the first one below.
+コメントはまだありません。最初のコメントを下に入力してください。
+
+No comments yet.
+コメントはまだありません。

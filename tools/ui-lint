@@ -34,6 +34,9 @@ ENTRIES = {
     "Subtasks on a Card": ("ordinary", []),
     "A Task": ("ordinary", ["--show", "Choose the worktop"]),
     "Many Projects": ("full", []),
+    "Comments on a Project": ("shared", ["--show", "#New website"]),
+    "No Comments on a Project": ("ordinary", ["--show", "#Kitchen"]),
+    "A Length without a Date": ("ordinary", ["--show", "Idea: a shelf above the stairs"]),
     "A Locked Project": ("over", ["--show", "#Band"]),
     "Nothing Yet": ("empty", []),
     "Signed Out": (None, []),
@@ -69,6 +72,9 @@ ENTRIES = {
 # that task.
 THEN = {
     "A Long Task": ["type:Ask the carpenter whether the old worktop can go to the neighbours tomorrow p1 #Kitchen @phone // Not before ten"],
+    "Comments on a Project": ["project-comments:"],
+    "No Comments on a Project": ["project-comments:"],
+    "A Length without a Date": ["duration:90", "place:inbox"],
     "Upcoming": ["place:upcoming"],
     "Subtasks in a List": ["place:today", "show-subtasks:{Choose the worktop}"],
     "Subtasks on a Card": ["place:today", "layout:board", "show-subtasks:{Choose the worktop}"],
@@ -167,7 +173,7 @@ def begin(lint, pid):
         window = (lint.ask_app(pid, {"tree": True}) or [])[0]
         # (It is refused until the window has the account.)
         desk.until(f"{c} to be possible", lambda: (lint.ask_app(pid, {"invoke_in": {"surface": window["surface"], "command": c}}) or {}).get("ok"))
-    if todo and todo[0] not in ("layout:table", "layout:calendar") and not todo[0].startswith(("place:", "type:")):
+    if todo and todo[0] not in ("layout:table", "layout:calendar") and not todo[0].startswith(("place:", "type:", "project-comments:", "duration:")):
         desk.until(f"the window of {todo[-1]}", lambda: len(lint.ask_app(pid, {"tree": True}) or []) > 1)
 
 

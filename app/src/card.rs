@@ -90,8 +90,33 @@ pub struct Coming {
     trouble: Option<String>,
 }
 
+/// What a card is for: a task, or the comments on a project.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Of {
+    Task(Id),
+    Project(Id),
+}
+
+impl Of {
+    /// What a comment on it hangs on, in Todoist's words.
+    fn on(&self) -> (&'static str, &Id) {
+        match self {
+            Of::Task(id) => ("item_id", id),
+            Of::Project(id) => ("project_id", id),
+        }
+    }
+
+    /// Where a comment is kept that wasn't sent.
+    fn draft(&self) -> String {
+        match self {
+            Of::Task(id) => format!("draft:{id}"),
+            Of::Project(id) => format!("draft:project:{id}"),
+        }
+    }
+}
+
 pub struct Card {
-    pub task: Id,
+    pub of: Of,
     title: Option<Child<TextField>>,
     description: Option<Child<TextField>>,
     subtask: Option<Child<TextField>>,
@@ -116,10 +141,37 @@ pub struct Card {
     pub from_outside: bool,
 }
 
+impl Card {
+    /// The task it is for.
+    pub fn task(&self) -> Option<&Id> {
+        if let Of::Task(id) = &self.of { Some(id) } else { None }
+    }
+}
+
+/// The task that is open.
+fn open_task(v: &Main) -> Option<Id> {
+    v.card.as_ref().and_then(|c| c.task().cloned())
+}
+
+/// The project that the open card is in, and its task when it is for one.
+fn talk(v: &Main) -> Option<(Id, Option<Arc<Task>>)> {
+    match &v.card.as_ref()?.of {
+        Of::Task(id) => v.task(id).cloned().map(|t| (t.project.clone(), Some(t))),
+        Of::Project(id) => v.shown().projects.contains_key(id).then(|| (id.clone(), None)),
+    }
+}
+
+/// Whether this person can comment in a project.
+pub fn may_comment(v: &Main, project: &Id) -> bool {
+    v.may_change(project) && v.shown().limits_of(project).comments
+}
+
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Saved {
     pub task: String,
+    /// The project, when it was open for the comments on that.
+    project: Option<String>,
     title: Option<String>,
     description: Option<String>,
     subtask: Option<String>,
@@ -129,7 +181,7 @@ pub struct Saved {
 
 pub enum Msg {
     Attach(Vec<PathBuf>),
-    Attached(Id, Result<Along, String>),
+    Attached(Of, Result<Along, String>),
     Fetched(Id, Result<PathBuf, String>),
     Part(Id),
     Pasted(Option<(String, Vec<u8>)>),
@@ -140,14 +192,47 @@ pub enum Msg {
 
 /// Opens a task: over the list, or in this window when it is a task's own.
 pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
-    if v.card.as_ref().is_some_and(|c| c.task == *id) || waits(v, cx) {
+    if !show(v, Of::Task(id.clone()), cx) {
         return;
     }
+    fetch_done(v, id);
+    if v.alone
+        && let Some(t) = v.task(id)
+    {
+        cx.set_window_title(crate::markdown::plain(t.name()));
+    }
+}
+
+/// Opens the comments on a project over the list, at the last one. The
+/// field for another has the keyboard.
+pub fn comments(v: &mut Main, project: &Id, cx: &mut Cx<Main>) -> bool {
+    let project = v.book.now(project);
+    if v.alone || !v.shown().projects.contains_key(&project) {
+        return false;
+    }
+    let may = may_comment(v, &project);
+    if show(v, Of::Project(project), cx)
+        && let Some(c) = &v.card
+    {
+        c.scroll.scroll_to_bottom(cx);
+        if may {
+            c.comment.focus(cx);
+        }
+    }
+    true
+}
+
+/// False when it was open already, or when a text in the one that is open
+/// is too long to keep.
+fn show(v: &mut Main, of: Of, cx: &mut Cx<Main>) -> bool {
+    if v.card.as_ref().is_some_and(|c| c.of == of) || waits(v, cx) {
+        return false;
+    }
     keep(v, cx);
-    let draft = v.book.setting(&format!("draft:{id}")).unwrap_or_default().to_owned();
+    let draft = v.book.setting(&of.draft()).unwrap_or_default().to_owned();
     let comment = comment_field(&draft, cx);
     let card = Card {
-        task: id.clone(),
+        of,
         title: None,
         description: None,
         subtask: None,
@@ -166,7 +251,9 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
         from_outside: false,
     };
     if !v.alone {
-        v.on = Some(id.clone());
+        if let Some(id) = card.task() {
+            v.on = Some(id.clone());
+        }
         // (From one task to the next the card stays where it is.)
         if v.card.is_none() {
             (v.rose, v.went) = (Some(Instant::now()), None);
@@ -175,13 +262,8 @@ pub fn open(v: &mut Main, id: &Id, cx: &mut Cx<Main>) {
     v.chosen.clear();
     card.focus.focus(cx);
     v.card = Some(card);
-    fetch_done(v, id);
-    if v.alone
-        && let Some(t) = v.task(id)
-    {
-        cx.set_window_title(crate::markdown::plain(t.name()));
-    }
     cx.invalidate();
+    true
 }
 
 // The card's fields, in the person's text size. (Never `no_controls` for
@@ -268,7 +350,10 @@ fn fetch_done(v: &Main, id: &Id) {
 }
 
 pub fn open_saved(v: &mut Main, s: Saved, cx: &mut Cx<Main>) {
-    open(v, &s.task.as_str().into(), cx);
+    match &s.project {
+        Some(p) => _ = comments(v, &p.as_str().into(), cx),
+        None => open(v, &s.task.as_str().into(), cx),
+    }
     // (It was open.)
     v.rose = None;
     if let Some(t) = s.title {
@@ -298,7 +383,16 @@ fn put(f: Option<&Child<TextField>>, text: String, cx: &mut Cx<Main>) {
 pub fn saved(v: &Main, cx: &Cx<Main>) -> Option<Saved> {
     let c = v.card.as_ref()?;
     let text = |f: &Option<Child<TextField>>| f.as_ref().map(|f| f.read(cx).text().to_owned());
-    Some(Saved { task: c.task.to_string(), title: text(&c.title), description: text(&c.description), subtask: text(&c.subtask), comment: c.comment.read(cx).text().to_owned(), along: c.along.clone() })
+    let project = if let Of::Project(id) = &c.of { Some(id.to_string()) } else { None };
+    Some(Saved {
+        task: c.task().map(|t| t.to_string()).unwrap_or_default(),
+        project,
+        title: text(&c.title),
+        description: text(&c.description),
+        subtask: text(&c.subtask),
+        comment: c.comment.read(cx).text().to_owned(),
+        along: c.along.clone(),
+    })
 }
 
 /// What is being typed is kept: a title and a description as the task's,
@@ -320,7 +414,7 @@ fn keep_draft(v: &mut Main, cx: &mut Cx<Main>) {
     let text = c.comment.read(cx).text().to_owned();
     if text != c.kept {
         c.kept = text.clone();
-        let key = format!("draft:{}", c.task);
+        let key = c.of.draft();
         hub().with(move |s| s.set_meta(&key, &text), |_| hub().refresh());
     }
 }
@@ -350,8 +444,9 @@ fn commit_as(v: &mut Main, cut: bool, cx: &mut Cx<Main>) {
     if !cut && too_long(v, cx).is_some() {
         return;
     }
+    let Some(id) = open_task(v) else { return };
     let Some(c) = &mut v.card else { return };
-    let (title, description, id) = (c.title.take(), c.description.take(), c.task.clone());
+    let (title, description) = (c.title.take(), c.description.take());
     if title.is_none() && description.is_none() {
         return;
     }
@@ -388,8 +483,8 @@ fn put_away(v: &mut Main, cx: &mut Cx<Main>) {
         return;
     }
     (v.rose, v.went) = (None, card.is_some().then(Instant::now));
-    if let Some(c) = card.filter(|c| c.from_outside) {
-        v.point_out(&c.task, cx);
+    if let Some(id) = card.filter(|c| c.from_outside).and_then(|c| c.task().cloned()) {
+        v.point_out(&id, cx);
     }
     v.focus.focus(cx);
     cx.invalidate();
@@ -420,21 +515,22 @@ pub fn escape(v: &mut Main, cx: &mut Cx<Main>) {
     cx.invalidate();
 }
 
-/// The book changed: the open task may have another ID, or be gone.
+/// The book changed: the open task or project may have another ID, or be
+/// gone.
 pub fn follow(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(c) = &mut v.card else { return };
-    c.task = v.book.now(&c.task);
-    let id = c.task.clone();
-    if v.loaded && v.account.is_some() && v.task(&id).is_none() && v.book.synced().is_some() {
+    let (Of::Task(id) | Of::Project(id)) = &mut c.of;
+    *id = v.book.now(id);
+    if v.loaded && v.account.is_some() && talk(v).is_none() && v.book.synced().is_some() {
         put_away(v, cx);
     }
 }
 
 /// The task before or after, in the list's order.
 pub fn beside(v: &mut Main, by: isize, cx: &mut Cx<Main>) {
-    let Some(c) = &v.card else { return };
+    let Some(open_) = open_task(v) else { return };
     let ids = v.row_ids();
-    let to = ids.iter().position(|i| *i == c.task).and_then(|i| i.checked_add_signed(by)).and_then(|i| ids.get(i)).cloned();
+    let to = ids.iter().position(|i| *i == open_).and_then(|i| i.checked_add_signed(by)).and_then(|i| ids.get(i)).cloned();
     if let Some(id) = to {
         open(v, &id, cx);
         v.reveal(&id);
@@ -446,7 +542,7 @@ fn may(v: &Main, id: &Id) -> bool {
 }
 
 pub fn edit_title(v: &mut Main, cx: &mut Cx<Main>) {
-    let Some(id) = v.card.as_ref().map(|c| c.task.clone()) else { return };
+    let Some(id) = open_task(v) else { return };
     let Some(t) = v.shown().tasks.get(&id).filter(|_| may(v, &id)).cloned() else { return };
     if waits(v, cx) {
         return;
@@ -462,7 +558,7 @@ pub fn edit_title(v: &mut Main, cx: &mut Cx<Main>) {
 }
 
 fn edit_description(v: &mut Main, cx: &mut Cx<Main>) {
-    let Some(id) = v.card.as_ref().map(|c| c.task.clone()) else { return };
+    let Some(id) = open_task(v) else { return };
     let Some(t) = v.shown().tasks.get(&id).filter(|_| may(v, &id)).cloned() else { return };
     if waits(v, cx) {
         return;
@@ -478,7 +574,7 @@ fn edit_description(v: &mut Main, cx: &mut Cx<Main>) {
 }
 
 pub fn new_subtask(v: &mut Main, cx: &mut Cx<Main>) {
-    if !v.card.as_ref().is_some_and(|c| may(v, &c.task)) {
+    if !open_task(v).is_some_and(|id| may(v, &id)) {
         return;
     }
     if waits(v, cx) {
@@ -497,7 +593,7 @@ fn add_subtask(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(c) = &v.card else { return };
     let Some(f) = &c.subtask else { return };
     let line = f.read(cx).text().to_owned();
-    let Some(t) = v.shown().tasks.get(&c.task).cloned() else { return };
+    let Some(t) = c.task().and_then(|id| v.shown().tasks.get(id)).cloned() else { return };
     if line.trim().is_empty() {
         escape(v, cx);
         return;
@@ -514,7 +610,7 @@ fn add_subtask(v: &mut Main, cx: &mut Cx<Main>) {
 /// The disk didn't take a subtask: it stands in its line again, before what
 /// was typed since.
 pub fn put_back(v: &mut Main, over: &Id, line: String, cx: &mut Cx<Main>) {
-    let Some(c) = v.card.as_mut().filter(|c| c.task == *over) else { return };
+    let Some(c) = v.card.as_mut().filter(|c| c.task() == Some(over)) else { return };
     match &c.subtask {
         Some(f) => {
             let line = crate::win::before(line, f.read(cx).text());
@@ -526,11 +622,11 @@ pub fn put_back(v: &mut Main, over: &Id, line: String, cx: &mut Cx<Main>) {
 
 /// A comment is in the queue: the field empties, but for what was typed
 /// since.
-pub fn said(v: &mut Main, id: &Id, text: &str, cx: &mut Cx<Main>) {
-    let key = format!("draft:{id}");
+pub fn said(v: &mut Main, of: &Of, text: &str, cx: &mut Cx<Main>) {
+    let key = of.draft();
     hub().with(move |s| s.set_meta(&key, ""), |_| hub().refresh());
     if let Some(c) = &mut v.card
-        && c.task == *id
+        && c.of == *of
         && let Some(more) = c.comment.read(cx).text().trim_start().strip_prefix(text).map(|t| t.trim_start().to_owned())
     {
         c.comment.update(cx, |f, cx| f.set_text(more, cx));
@@ -557,7 +653,7 @@ fn offer_names(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(c) = &v.card else { return };
     let (text, at) = (c.comment.read(cx).text().to_owned(), c.comment.read(cx).selection().end);
     let world = v.shown();
-    let project = world.tasks.get(&c.task).map(|t| t.project.clone()).filter(|p| world.projects.get(p).is_some_and(|p| p.assigns()));
+    let project = talk(v).map(|t| t.0).filter(|p| world.projects.get(p).is_some_and(|p| p.assigns()));
     let found = project.and_then(|p| crate::quick::mention(&text, at, world, &p));
     if let Some(c) = &mut v.card {
         c.names = found;
@@ -578,14 +674,16 @@ fn name(v: &mut Main, i: usize, cx: &mut Cx<Main>) {
 
 /// Who hears of the comment that is being written, in a project with
 /// others.
-fn tells(v: &Main, t: &Task, text: &str) -> Option<Vec<Id>> {
-    let world = v.shown();
-    if !world.projects.get(&t.project)?.assigns() || world.assignable(&t.project).len() < 2 {
+fn tells(v: &Main, text: &str) -> Option<Vec<Id>> {
+    let (world, (project, task)) = (v.shown(), talk(v)?);
+    if !world.projects.get(&project)?.assigns() || world.assignable(&project).len() < 2 {
         return None;
     }
-    let Some(chosen) = v.card.as_ref().and_then(|c| c.tell.clone()) else { return Some(edit::told(world, t, text)) };
+    let Some(chosen) = v.card.as_ref().and_then(|c| c.tell.clone()) else {
+        return Some(task.map_or_else(|| edit::told_of_project(world, &project, text), |t| edit::told(world, &t, text)));
+    };
     let mut who = chosen;
-    who.extend(edit::mentioned(world, &t.project, text).into_iter().filter(|p| *p != world.user.id).collect::<Vec<_>>());
+    who.extend(edit::mentioned(world, &project, text).into_iter().filter(|p| *p != world.user.id).collect::<Vec<_>>());
     let mut seen = std::collections::HashSet::new();
     who.retain(|p| seen.insert(p.clone()));
     Some(who)
@@ -593,12 +691,12 @@ fn tells(v: &Main, t: &Task, text: &str) -> Option<Vec<Id>> {
 
 /// The people to choose from who hears of the comment.
 fn choose_told(v: &mut Main, cx: &mut Cx<Main>) {
-    let Some(t) = v.card.as_ref().and_then(|c| v.shown().tasks.get(&c.task)).cloned() else { return };
+    let Some((project, _)) = talk(v) else { return };
     let text = v.card.as_ref().map(|c| c.comment.read(cx).text().to_owned()).unwrap_or_default();
-    let Some(now) = tells(v, &t, &text) else { return };
+    let Some(now) = tells(v, &text) else { return };
     let items = v
         .shown()
-        .assignable(&t.project)
+        .assignable(&project)
         .into_iter()
         .filter(|p| p.id != v.shown().user.id)
         .map(|p| Item { on: Some(now.contains(&p.id)), ..Item::new(p.id.to_string(), p.name.clone(), Sign::Person(p.name)) })
@@ -610,15 +708,15 @@ fn choose_told(v: &mut Main, cx: &mut Cx<Main>) {
 
 pub fn send(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(c) = &v.card else { return };
-    let id = c.task.clone();
+    let of = c.of.clone();
     let text = c.comment.read(cx).text().trim().to_owned();
-    let Some(t) = v.task(&id).filter(|t| v.may_change(&t.project)).cloned() else { return };
-    if (text.is_empty() && c.along.is_none()) || text.chars().count() > edit::COMMENT || !v.shown().limits_of(&t.project).comments {
+    if (text.is_empty() && c.along.is_none()) || text.chars().count() > edit::COMMENT || !talk(v).is_some_and(|t| may_comment(v, &t.0)) {
         return;
     }
-    let tell = tells(v, &t, &text);
+    let tell = tells(v, &text);
     let file = c.along.as_ref().map(|a| json!({ "~path": a.path, "file_name": a.name, "file_size": a.size, "file_type": kind_of(&a.path) }));
-    v.change(edit::comment("item_id", &id, &text, file, tell.as_deref()), After::Said(id.clone(), text), cx);
+    let (on, id) = of.on();
+    v.change(edit::comment(on, id, &text, file, tell.as_deref()), After::Said(of.clone(), text), cx);
 }
 
 fn kind_of(p: &Path) -> String {
@@ -654,8 +752,8 @@ pub fn paste(v: &mut Main, cx: &mut Cx<Main>) {
 
 fn attach(v: &mut Main, files: Vec<PathBuf>, cx: &mut Cx<Main>) {
     let Some(c) = &v.card else { return };
-    let id = c.task.clone();
-    let limits = v.task(&id).map_or(&v.shown().limits, |t| v.shown().limits_of(&t.project));
+    let of = c.of.clone();
+    let limits = talk(v).map_or(&v.shown().limits, |t| v.shown().limits_of(&t.0));
     let Some(file) = files.into_iter().next().filter(|_| limits.uploads && limits.comments && !v.read_only()) else { return };
     let most = limits.upload_mb;
     cx.work(
@@ -668,7 +766,7 @@ fn attach(v: &mut Main, files: Vec<PathBuf>, cx: &mut Cx<Main>) {
             }
             crate::hub::keep_file(&file).map(|(path, name, size)| Along { path, name, size })
         },
-        move |r| Say::Card(Msg::Attached(id, r)),
+        move |r| Say::Card(Msg::Attached(of, r)),
     );
 }
 
@@ -689,9 +787,9 @@ pub fn message(v: &mut Main, message: Msg, cx: &mut Cx<Main>) {
             }
         }
         Msg::Attach(files) => attach(v, files, cx),
-        Msg::Attached(id, r) => match r {
+        Msg::Attached(of, r) => match r {
             Ok(a) => {
-                if let Some(c) = v.card.as_mut().filter(|c| c.task == id) {
+                if let Some(c) = v.card.as_mut().filter(|c| c.of == of) {
                     c.along = Some(a);
                     c.comment.focus(cx);
                 }
@@ -885,12 +983,12 @@ pub fn command(v: &mut Main, name: &str, rest: &str, cx: &mut Cx<Main>) -> bool 
         "notify" => choose_told(v, cx),
         "tell" => {
             let who: Id = rest.into();
-            let Some(t) = v.card.as_ref().and_then(|c| v.shown().tasks.get(&c.task)).cloned() else { return false };
+            let Some((project, _)) = talk(v) else { return false };
             let text = v.card.as_ref().map(|c| c.comment.read(cx).text().to_owned()).unwrap_or_default();
-            let Some(mut all) = tells(v, &t, &text) else { return false };
+            let Some(mut all) = tells(v, &text) else { return false };
             match all.iter().position(|p| *p == who) {
                 Some(i) => _ = all.remove(i),
-                None if v.shown().assignable(&t.project).iter().any(|p| p.id == who) => all.push(who),
+                None if v.shown().assignable(&project).iter().any(|p| p.id == who) => all.push(who),
                 None => return false,
             }
             if let Some(c) = &mut v.card {
@@ -963,9 +1061,11 @@ pub fn after(v: &Main) -> Option<Element> {
 /// The card over the dimmed window.
 pub fn over(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     let fills = fills(wide);
-    let (cw, ch) = if fills { (wide, high) } else { (sized().wide(WIDE).min(wide - 2.0 * EDGE), HIGH.max(high * 0.78).min(high - 2.0 * EDGE).min(sized().wide(620.0))) };
+    // (Comments alone have no fields beside them.)
+    let across = if v.card.as_ref().is_some_and(|c| c.task().is_some()) { WIDE } else { ONE };
+    let (cw, ch) = if fills { (wide, high) } else { (sized().wide(across).min(wide - 2.0 * EDGE), HIGH.max(high * 0.78).min(high - 2.0 * EDGE).min(sized().wide(620.0))) };
     let ch = if fills { ch } else { ch.max(240.0).min(high) };
-    let name = v.card.as_ref().and_then(|c| v.task(&c.task)).map(|t| crate::markdown::plain(t.name())).unwrap_or_default();
+    let name = open_task(v).map_or_else(|| w("Comments").into(), |id| v.task(&id).map(|t| crate::markdown::plain(t.name())).unwrap_or_default());
     let face = face(v, cw, ch, cx);
     let rim = canvas(|g, b| {
         let p = theme::palette();
@@ -1015,8 +1115,8 @@ pub fn alone(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
 
 fn face(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     let p = theme::palette();
-    let Some(id) = v.card.as_ref().map(|c| c.task.clone()) else { return div().into_element() };
-    let Some(t) = v.task(&id).cloned() else { return div().size_full().bg(style::c(p.panel_background)).into_element() };
+    let Some((project, task)) = talk(v) else { return div().size_full().bg(style::c(p.panel_background)).into_element() };
+    let Some(t) = task else { return talked(v, &project, wide, high, cx) };
     let one = wide < sized().wide(ONE);
     let left_w = if one { wide } else { wide - fields_wide() };
     let focus = v.card.as_ref().map(|c| c.focus.clone()).unwrap_or_default();
@@ -1027,7 +1127,7 @@ fn face(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     let left = left.child(below(v, &t, left_w, cx));
     let scroll = v.card.as_ref().map(|c| c.scroll.clone()).unwrap_or_default();
     let reading = div().flex_1().min_h_0().w_full().child(ScrollView::new(&scroll).border(false).auto_hide(true).child(left));
-    let column = div().w(px(left_w)).h_full().flex_shrink_0().flex().flex_col().bg(style::c(p.document_background)).child(reading).child(writer(v, &t, left_w, high, cx));
+    let column = div().w(px(left_w)).h_full().flex_shrink_0().flex().flex_col().bg(style::c(p.document_background)).child(reading).child(writer(v, left_w, high, cx));
     let mut row = div().flex_1().min_h_0().w_full().flex().flex_row().child(column);
     if !one {
         let side = v.card.as_ref().map(|c| c.side.clone()).unwrap_or_default();
@@ -1041,17 +1141,39 @@ fn face(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
         let inner = div().w_full().py(px(m::SPACING)).px(px(INSET)).child(fields(v, &t, fields_wide() - 2.0 * INSET, cx));
         row = row.child(div().relative().w(px(fields_wide())).h_full().flex_shrink_0().child(edge).child(ScrollView::new(&side).border(false).auto_hide(true).child(inner)));
     }
+    whole(&focus, cx).child(top(v, &t.project, Some(&t), wide, cx)).child(row).into_element()
+}
+
+/// What every card has: its ground, the keys and files that are dropped.
+fn whole(focus: &FocusHandle, cx: &mut Cx<Main>) -> olo_kit::Element {
     div()
         .size_full()
-        .bg(style::c(p.panel_background))
+        .bg(style::c(theme::palette().panel_background))
         .flex()
         .flex_col()
-        .track_focus(&focus)
+        .track_focus(focus)
         .on_key_down(cx.listener(keys))
         .on_drop(cx.listener(|_: &mut Main, files: &ExternalPaths, cx| cx.send(Say::Card(Msg::Attach(files.paths().to_vec())))))
-        .child(top(v, &t, wide, cx))
-        .child(row)
-        .into_element()
+}
+
+/// The comments on a project, and the field for another.
+fn talked(v: &mut Main, project: &Id, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
+    let p = theme::palette();
+    let (focus, scroll) = v.card.as_ref().map(|c| (c.focus.clone(), c.scroll.clone())).unwrap_or_default();
+    let notes = v.shown().notes_on(project);
+    let reading = if notes.is_empty() {
+        let said = if may_comment(v, project) { w("No comments yet. Write the first one below.") } else { w("No comments yet.") };
+        olo_kit::widgets::EmptyState::new(said).into_element()
+    } else {
+        let room = wide - 2.0 * INSET;
+        let mut col = div().w_full().px(px(INSET)).pb(px(INSET)).flex().flex_col().child(heading(w("Comments"), notes.len().to_string()));
+        for n in &notes {
+            col = col.child(note(v, n, room, cx));
+        }
+        ScrollView::new(&scroll).border(false).auto_hide(true).child(col).into_element()
+    };
+    let column = div().flex_1().min_h_0().w_full().flex().flex_col().bg(style::c(p.document_background)).child(div().flex_1().min_h_0().w_full().child(reading)).child(writer(v, wide, high, cx));
+    whole(&focus, cx).child(top(v, project, None, wide, cx)).child(column).into_element()
 }
 
 fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
@@ -1084,6 +1206,9 @@ fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
     // (Todoist's letters, while the card itself has the keyboard.)
     if v.card.as_ref().is_some_and(|c| c.focus.is_focused(cx)) && !md.control && !md.alt && !md.platform {
         let command = match (key, md.shift) {
+            ("c", false) => "comment",
+            // (The others are for a task.)
+            _ if open_task(v).is_none() => return,
             ("e" | "space", _) => "complete",
             ("t", false) => "date",
             ("t", true) => "day:none",
@@ -1096,7 +1221,6 @@ fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
             ("l", false) => "labels",
             ("v", false) => "move",
             ("r", true) => "assign",
-            ("c", false) => "comment",
             ("f2", _) | ("enter", false) => "rename",
             ("a", false) => "subtask",
             ("delete" | "backspace", _) => "delete",
@@ -1108,17 +1232,18 @@ fn keys(v: &mut Main, e: &KeyDownEvent, cx: &mut Cx<Main>) {
     }
 }
 
-/// The line over it all: where the task is, and what closes it.
-fn top(v: &Main, t: &Task, wide: f32, cx: &mut Cx<Main>) -> Element {
-    let project = marks::project_of(v.shown(), &t.project);
-    let section = t.section.as_ref().and_then(|s| v.shown().sections.get(s)).map(|s| s.name.clone());
+/// The line over it all: where the task is, or which project it is, and
+/// what closes it.
+fn top(v: &Main, id: &Id, t: Option<&Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
+    let project = marks::project_of(v.shown(), id);
+    let section = t.and_then(|t| t.section.as_ref()).and_then(|s| v.shown().sections.get(s)).map(|s| s.name.clone());
     let (name, color) = project.unwrap_or_default();
     let said = match &section {
         Some(s) => format!("{name} / {s}"),
         None => name.clone(),
     };
-    let to = if v.shown().inbox() == Some(&t.project) { Place::Inbox } else { Place::Project(t.project.clone()) };
-    let icon = v.shown().projects.get(&t.project).and_then(|p| p.icon.clone()).filter(|i| crate::signs::known(i));
+    let to = if v.shown().inbox() == Some(id) { Place::Inbox } else { Place::Project(id.clone()) };
+    let icon = v.shown().projects.get(id).and_then(|p| p.icon.clone()).filter(|i| crate::signs::known(i));
     let key = style::key((&said, &color, &icon));
     let label = said.clone();
     let room = wide - 2.0 * INSET - 4.0 * 24.0 - 16.0;
@@ -1141,8 +1266,6 @@ fn top(v: &Main, t: &Task, wide: f32, cx: &mut Cx<Main>) -> Element {
     .look(key)
     .shrinks();
     let where_ = if goes { where_.focusable().agent("Link", said, None).on_click(cx.msg_with(move |_: &ClickEvent| Say::Go(to.clone()))) } else { where_.agent("Text", said, None) };
-    let ids = v.row_ids();
-    let at = ids.iter().position(|i| *i == t.id);
     let line = canvas(|g, b| {
         let p = theme::palette();
         style::hline_above(g, b.left(), b.right(), b.bottom(), marks::line(&p));
@@ -1151,20 +1274,24 @@ fn top(v: &Main, t: &Task, wide: f32, cx: &mut Cx<Main>) -> Element {
     .absolute()
     .inset_0();
     let mut row = div().relative().w_full().h(px(TOP)).flex_shrink_0().pl(px(INSET)).pr(px(12.0)).flex().flex_row().items_center().child(line).child(where_).child(div().flex_1());
-    if !v.alone {
+    if let (Some(t), false) = (t, v.alone) {
+        let ids = v.row_ids();
+        let at = ids.iter().position(|i| *i == t.id);
         row = row
             .child(tool("before", w("The Task Before"), Mark::Up, does(cx, "previous")).enabled(at.is_some_and(|i| i > 0)))
             .child(tool("after", w("The Task After"), Mark::Down, does(cx, "next")).enabled(at.is_some_and(|i| i + 1 < ids.len())));
     }
-    row = row.child(tool(
-        "more",
-        w("More"),
-        Mark::More,
-        cx.listener(|v: &mut Main, _: &ClickEvent, cx| {
-            let at = cx.listener_bounds();
-            crate::view::more(v, at, cx);
-        }),
-    ));
+    if t.is_some() {
+        row = row.child(tool(
+            "more",
+            w("More"),
+            Mark::More,
+            cx.listener(|v: &mut Main, _: &ClickEvent, cx| {
+                let at = cx.listener_bounds();
+                crate::view::more(v, at, cx);
+            }),
+        ));
+    }
     if !v.alone {
         row = row.child(tool("close-card", w("Close"), Mark::Cross, does(cx, "close-card")));
     }
@@ -1511,7 +1638,7 @@ fn note(v: &Main, n: &Arc<Note>, room: f32, cx: &mut Cx<Main>) -> Element {
         }
         col = col.child(row);
     }
-    let shared = v.task(v.card.as_ref().map(|c| &*c.task).unwrap_or_default()).and_then(|t| w_.projects.get(&t.project)).is_some_and(|p| p.assigns());
+    let shared = talk(v).and_then(|t| w_.projects.get(&t.0)).is_some_and(|p| p.assigns());
     let on: Vec<bool> = SIGNS.iter().map(|s| n.reactions.get(*s).is_some_and(|who| who.contains(&w_.user.id))).collect();
     let (id, may) = (n.id.clone(), !v.read_only());
     let writes = mine && may;
@@ -1640,11 +1767,9 @@ fn file_row(v: &Main, n: &Note, f: &Attachment, room: f32, cx: &mut Cx<Main>) ->
 }
 
 /// The comment field, always at the foot.
-fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
-    let limits = v.shown().limits_of(&t.project).clone();
-    if v.read_only() || !v.may_change(&t.project) || !limits.comments {
-        return div().into_element();
-    }
+fn writer(v: &mut Main, wide: f32, high: f32, cx: &mut Cx<Main>) -> Element {
+    let Some((project, _)) = talk(v).filter(|t| may_comment(v, &t.0)) else { return div().into_element() };
+    let limits = v.shown().limits_of(&project).clone();
     let c = v.card.as_ref().expect("a card is open");
     let room = wide - 2.0 * INSET - TEXT;
     let text = c.comment.read(cx).text().to_owned();
@@ -1709,7 +1834,7 @@ fn writer(v: &mut Main, t: &Task, wide: f32, high: f32, cx: &mut Cx<Main>) -> El
     }
     if !text.trim().is_empty() || c.along.is_some() {
         let mut row = div().flex().flex_row().items_center().gap(px(m::SPACING));
-        if let Some(who) = tells(v, t, &text) {
+        if let Some(who) = tells(v, &text) {
             let said = if who.is_empty() { w("Nobody").to_string() } else { who.iter().filter_map(|p| v.shown().person(p)).map(|p| p.name).collect::<Vec<_>>().join(", ") };
             row = row
                 .child(div().ml(px(TEXT)).flex_shrink_0().child(Button::new(w("Notify…")).id("notify").small().on_click(does_here(cx, "notify"))))
@@ -1894,18 +2019,16 @@ fn fields(v: &Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
     let press = does_here(cx, "deadline");
     col = col.child(seen(About::Deadline, field(sized(), w("Deadline"), deadline.into_iter().collect(), wide, may && limits.deadlines, lacks(limits.deadlines), press)));
     let lasts = t.duration.filter(|d| !d.days).map(|d| d.amount);
-    if t.duration.is_some() || t.due.as_ref().and_then(|d| d.time(v.now.time_zone())).is_some() {
-        let long = t.duration.map(|d| Value::new(Before::Mark(Mark::Clock), words::duration(d)));
-        col = col.child(field(
-            sized(),
-            w("Duration"),
-            long.into_iter().collect(),
-            wide,
-            may && limits.durations,
-            lacks(limits.durations),
-            cx.listener(move |_: &mut Main, _: &ClickEvent, cx| durations(lasts, cx.listener_bounds(), cx)),
-        ));
-    }
+    let long = t.duration.map(|d| Value::new(Before::Mark(Mark::Clock), words::duration(d)));
+    col = col.child(field(
+        sized(),
+        w("Duration"),
+        long.into_iter().collect(),
+        wide,
+        may && limits.durations,
+        lacks(limits.durations),
+        cx.listener(move |_: &mut Main, _: &ClickEvent, cx| durations(lasts, cx.listener_bounds(), cx)),
+    ));
     col = col.child(field(
         sized(),
         w("Priority"),

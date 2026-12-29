@@ -23,6 +23,10 @@ pub fn id_of(v: &Value, key: &str) -> Option<Id> {
     as_id(v.get(key)?)
 }
 
+pub fn ids(v: &Value, key: &str) -> Vec<Id> {
+    v.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(as_id).collect()
+}
+
 pub fn as_id(v: &Value) -> Option<Id> {
     match v {
         Value::String(s) if !s.is_empty() && s != "0" => Some(s.as_str().into()),
@@ -685,6 +689,8 @@ pub struct Note {
     pub by: Option<Id>,
     pub at: Option<Timestamp>,
     pub file: Option<Attachment>,
+    /// Who was told of it.
+    pub told: Vec<Id>,
     /// Each sign, and who gave it.
     pub reactions: BTreeMap<String, Vec<Id>>,
 }
@@ -699,6 +705,7 @@ impl Note {
             by: id_of(v, "posted_uid"),
             at: moment(v, "posted_at"),
             file: v.get("file_attachment").and_then(Attachment::read),
+            told: ids(v, "uids_to_notify"),
             reactions: v
                 .get("reactions")
                 .and_then(Value::as_object)
@@ -1436,6 +1443,13 @@ impl World {
 
     pub fn notes_of(&self, task: &str) -> Vec<Arc<Note>> {
         let mut found: Vec<_> = self.notes.values().filter(|n| n.task.as_deref() == Some(task)).cloned().collect();
+        found.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
+        found
+    }
+
+    /// The comments on a project itself, the oldest first.
+    pub fn notes_on(&self, project: &str) -> Vec<Arc<Note>> {
+        let mut found: Vec<_> = self.notes.values().filter(|n| n.task.is_none() && n.project.as_deref() == Some(project)).cloned().collect();
         found.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
         found
     }
