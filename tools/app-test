@@ -3911,6 +3911,62 @@ def a_task_that_is_being_typed_stays_in_sight_in_another_view():
 
 
 @test
+def an_empty_board_says_so_and_takes_a_task():
+    """Put together by something, it has no column without a task. Its New
+    Task makes one, which stays as long as somebody types in it."""
+    t = yield T("emptyboard", now="2026-12-23T14:20:00+01:00[Europe/Amsterdam]")
+    t.app()
+    said, last = "Nothing left for today.", "Book the ferry"
+    away = lambda i: t.tell(elsewhere={"type": "item_update", "args": {"id": i["id"], "due": None}})
+    for i in t.tasks():
+        if i["due"] and i["due"]["date"][:10] <= "2026-12-23" and i["content"] != last:
+            away(i)
+    for command in ("sync", "place:today", "layout:board", "group:priority"):
+        t.do(command)
+    t.misses("Order the tiles")
+    t.click(t.still("the last circle", lambda: t.node("CheckBox", last)))
+    t.sees(said)
+    # (The sidebar has a button of that name too.)
+    t.click(t.still("its button", lambda: next((n for n in t.nodes() if (n["role"], n.get("name")) == ("Button", "New Task") and n["x"] > 400), None)))
+    line = lambda: next(((n.get("value"), n["focused"]) for n in t.nodes() if n.get("name") == "New Task" and "Text" in n["role"]), None)
+    t.wait("the line with the keyboard", lambda: line() and line()[1])
+    assert t.node("Heading", "Priority 4") and said not in t.text()
+    t.type("Buy varnish")
+    t.key(ENTER)
+    made = t.wait("the task", lambda: t.tasks("Buy varnish"))[0]
+    assert made["due"]["date"] == "2026-12-23", made
+    t.wait("its card", lambda: t.node("ListItem", "Buy varnish"))
+    # The only task of the column goes while the next one is being typed.
+    t.type("Sand")
+    away(made)
+    t.do("sync")
+    t.wait("the card gone", lambda: not t.node("ListItem", "Buy varnish"))
+    assert line() == ("Sand", True), line()
+    t.key(ESC)
+    t.sees(said)
+
+
+@test
+def a_board_says_why_it_has_no_tasks():
+    t = yield T("whynone")
+    t.app()
+    for name, query in (("Broken", "p1 & "), ("Nowhere", "@nowhere")):
+        t.tell(elsewhere={"type": "filter_add", "args": {"name": name, "query": query}})
+    t.tell(elsewhere={"type": "project_add", "temp_id": "shed", "args": {"name": "Shed"}})
+    t.do("sync")
+    t.sees("Shed")
+    for name, said in (("Broken", "Something is missing at its end."), ("Nowhere", "No tasks match “@nowhere”.")):
+        t.do(f"show:{name}")
+        t.do("layout:board")
+        t.sees(said)
+        assert t.node("Button", "Edit Filter…"), t.text()
+    # A project's first sections are made on its board.
+    t.do("show:#Shed")
+    t.do("layout:board")
+    t.wait("where sections are made", lambda: t.node("Button", "New Section…") and t.node("Heading", "No Section"))
+
+
+@test
 def names_are_offered_where_a_task_is_typed():
     """In every view, and in sight when the line is at the foot of the
     window: with a click, and with the keyboard."""

@@ -1425,7 +1425,9 @@ impl Main {
     fn last_heading(&self) -> Heading {
         let all = || self.groups.iter().map(|g| &g.heading);
         let own = all().rfind(|h| matches!(h, Heading::Plain | Heading::Day(_)) && (self.place != Place::Upcoming || **h == Heading::Day(self.now.date())));
-        own.or_else(|| all().rfind(|h| !matches!(h, Heading::Overdue | Heading::Unread(..)))).cloned().unwrap_or(Heading::Plain)
+        let there = own.or_else(|| all().rfind(|h| !matches!(h, Heading::Overdue | Heading::Unread(..))));
+        // (A place that is grouped by something, and empty, has none yet.)
+        there.cloned().or_else(|| places::heading_of_new(&self.world, &self.place, &self.template(&Heading::Plain), &self.now)).unwrap_or(Heading::Plain)
     }
 
     fn adding_at(&self, word: &str) -> Option<Adding> {

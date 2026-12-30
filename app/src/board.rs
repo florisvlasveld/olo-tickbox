@@ -11,8 +11,9 @@ use olo_kit::{
 use tickbox_core::{
     Id,
     edit::To,
+    look::Only,
     model::Task,
-    places::{By, Heading, Place, Row, Sort},
+    places::{By, Group, Heading, Place, Row, Sort},
 };
 
 use crate::{
@@ -149,7 +150,13 @@ pub fn lay(v: &mut Main, moves: bool) {
     let elsewhere = !matches!(v.place, Place::Inbox | Place::Project(_));
     let mut out = Vec::new();
     let (font, z) = (marks::plain(), sized());
-    for g in &v.groups {
+    // (The line for a new task has a column to stand in, also when it is the
+    // first under its heading.)
+    let first = v.adding.as_ref().and_then(|a| match &a.at {
+        Spot::End(h) if v.groups.iter().all(|g| g.heading != *h) => Some(Group::new(h.clone())),
+        _ => None,
+    });
+    for g in v.groups.iter().chain(&first) {
         // (What stands in no section has a column only when there is
         // something in it, or nothing else.)
         if g.heading == Heading::Plain && g.rows.is_empty() && v.groups.len() > 1 && !matches!(&v.adding, Some(a) if a.at == Spot::End(Heading::Plain)) {
@@ -715,6 +722,16 @@ pub fn view(v: &mut Main, room: f32, high: f32, cx: &mut Cx<Main>) -> Element {
     let n = v.board.columns.len();
     let may = v.project().is_some_and(|p| v.may_change(&p));
     let sections = matches!(v.place, Place::Inbox | Place::Project(_));
+    // (The last card goes before the board says that it is empty. The days
+    // of Upcoming stay, and so does what a project begins with: its first
+    // sections are made there.)
+    let begins = n > 0 && (v.place == Place::Upcoming || sections && may) && Only::of(&v.place, v.shown()).is_empty();
+    if !begins
+        && v.board.columns.iter().all(|c| c.slide.is_none())
+        && let Some(e) = list::nothing(v, cx)
+    {
+        return e;
+    }
     let all = (n + (sections && may) as usize) as f32 * (wide + GAP) - GAP + 2.0 * m::WINDOW_INSET;
     let mut row = div().flex().flex_row().gap(px(GAP)).px(px(m::WINDOW_INSET)).flex_shrink_0().w(px(all.max(room))).h(px(if all > room + 0.5 { high - SCROLL_BAR } else { high }));
     for k in 0..n {

@@ -433,6 +433,17 @@ Cards drag between and within columns. A column's right click has the
 section's commands. An empty column keeps its New Task line. The last column
 is New Section.
 
+A board without a task says what the list says, with the same button: "Nothing
+left for today." and New Task. A filter whose query can't be read shows the query
+and what is wrong with it, with Edit Filter…. Two boards keep their columns:
+Upcoming has its days, and a project that isn't grouped by something has its
+first column, because New Section is beside it. When Display hides all of their
+tasks, they say so as well, unless the project has sections.
+
+New Task on an empty board makes the column that the task comes in, such as
+Priority 4. That column stays as long as something is typed in it, also when its
+only task goes.
+
 A column that is longer than the window scrolls by itself, and nothing for that
 takes room from its cards: they are as wide as those in every other column.
 

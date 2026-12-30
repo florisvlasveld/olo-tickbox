@@ -21,7 +21,7 @@ use tickbox_core::{
     command::Queued,
     edit::{self, Did, Step, To},
     model::Task,
-    places::{self, By, Heading, Named, Place, Row},
+    places::{self, By, Group, Heading, Named, Place, Row},
     sync::Failure,
     when::plus,
 };
@@ -1243,6 +1243,34 @@ fn icon(p: &Place) -> &'static str {
     }
 }
 
+/// An empty place: what it says, and a button for what helps.
+pub fn nothing(v: &Main, cx: &mut Cx<Main>) -> Option<Element> {
+    // (A list says under a query what is wrong with it. A board has no line
+    // for that.)
+    let unread = match &v.groups[..] {
+        [Group { heading: Heading::Unread(query, fault), .. }] if v.is_board() && v.adding.is_none() => Some((query.trim(), words::fault(fault))),
+        _ => None,
+    };
+    let (mut e, new) = match unread {
+        Some(("", why)) => (EmptyState::new(why), false),
+        Some((query, why)) => (EmptyState::new(query.to_owned()).detail(why), false),
+        None => empty(v).map(|(text, new)| (EmptyState::new(text), new))?,
+    };
+    e = e.icon(icon(&v.place));
+    if new && v.may_add() && v.account.is_some() {
+        e = e.action(w("New Task"), crate::view::does(cx, "new"));
+    } else if v.place_is_search() && !v.found_done && !v.lines_text().is_empty() {
+        e = e.action(w("Search Completed Tasks"), crate::view::does(cx, "show-completed"));
+    } else if !tickbox_core::look::Only::of(&v.place, v.shown()).is_empty() {
+        e = e.action(w("Display…"), crate::view::does(cx, "display"));
+    } else if matches!(v.place, Place::Filter(_)) && !v.read_only() {
+        e = e.action(w("Edit Filter…"), crate::view::does(cx, "edit-filter"));
+    } else if v.place == Place::Labels && !v.read_only() {
+        e = e.action(w("New Label…"), crate::view::does(cx, "new-label"));
+    }
+    Some(e.into_element())
+}
+
 pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     if v.scale != cx.scale_factor() {
         v.scale = cx.scale_factor();
@@ -1251,23 +1279,9 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
     let beside = px(v.margin);
     let week = (v.place == Place::Upcoming).then(|| week(v, cx));
     // (The last row goes before the place says that it is empty.)
-    let body = match empty(v).filter(|_| v.slide.is_none()) {
-        Some((text, new)) => {
-            let may = v.may_add();
-            let mut e = EmptyState::new(text).icon(icon(&v.place));
-            if new && may && v.account.is_some() {
-                e = e.action(w("New Task"), crate::view::does(cx, "new"));
-            } else if v.place_is_search() && !v.found_done && !v.lines_text().is_empty() {
-                e = e.action(w("Search Completed Tasks"), crate::view::does(cx, "show-completed"));
-            } else if !tickbox_core::look::Only::of(&v.place, v.shown()).is_empty() {
-                e = e.action(w("Display…"), crate::view::does(cx, "display"));
-            } else if matches!(v.place, Place::Filter(_)) && !v.read_only() {
-                e = e.action(w("Edit Filter…"), crate::view::does(cx, "edit-filter"));
-            } else if v.place == Place::Labels && !v.read_only() {
-                e = e.action(w("New Label…"), crate::view::does(cx, "new-label"));
-            }
-            e.into_element()
-        }
+    let nothing = if v.slide.is_none() { nothing(v, cx) } else { None };
+    let body = match nothing {
+        Some(e) => e,
         None if v.is_table() => crate::table::view(v, wide, cx),
         None => rows(v, cx),
     };

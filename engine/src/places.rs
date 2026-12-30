@@ -10,6 +10,7 @@ use std::{
 use jiff::{Zoned, civil::Date};
 
 use crate::{
+    edit::New,
     filter::{Against, Fault, Node},
     look::{By as Pile, Layout, Only},
     model::{At, Id, Task, ViewOption, World, by_key},
@@ -245,7 +246,7 @@ pub struct Group {
 }
 
 impl Group {
-    fn new(heading: Heading) -> Group {
+    pub fn new(heading: Heading) -> Group {
         Group { heading, rows: Vec::new(), folded: false }
     }
 
@@ -668,6 +669,22 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
         }
         Place::Labels | Place::Archived | Place::Unsent | Place::Lost | Place::Activity | Place::Notices => Vec::new(),
     }
+}
+
+/// The heading a new task comes under in a place that is grouped by
+/// something: it may be the first one there.
+pub fn heading_of_new(w: &World, place: &Place, new: &New, now: &Zoned) -> Option<Heading> {
+    let by = Pile::of(place, w)?;
+    let task = Task {
+        project: new.project.clone().or_else(|| w.inbox().cloned()).unwrap_or_default(),
+        priority: new.priority,
+        due: new.due.clone(),
+        deadline: new.deadline,
+        labels: new.labels.clone(),
+        responsible: new.who.clone(),
+        ..Task::default()
+    };
+    Whole::new(w, now).piles(by, vec![Arc::new(task)], &Look::default()).pop().map(|g| g.heading)
 }
 
 fn words_of(text: &str) -> Vec<String> {
