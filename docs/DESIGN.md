@@ -118,7 +118,8 @@ A command is in one of five states:
 - An accepted command leaves the queue in the same transaction that stores
   the changed object. Without that state a row could flash back to its old
   value for a moment.
-- Edits to the same field that haven't been sent are joined into one. A
+- Edits to the same thing that haven't been sent are joined into one, but never
+  past a move or an end of it: a place given after a move is sent after it. A
   command that has been sent is never changed.
 - Adding or removing a label is stored as that, one label at a time. The
   whole list that Todoist wants is made at the moment of sending, from what

@@ -582,6 +582,61 @@ fn with_id_unless_reminder(v: &Value) -> Value {
     v
 }
 
+/// A task whose title becomes this line, every word of it typed.
+fn retitled(w: &World, t: &tickbox_core::model::Task, line: &str) -> Step {
+    let monday = date(2031, 1, 6).at(12, 0, 0, 0).to_zoned(TimeZone::UTC).unwrap();
+    let q = tickbox_core::quick::read(line, w, &tickbox_core::when::Context::new(monday, &w.user), Some(&t.project), &Default::default());
+    edit::retitle(w, t, &q.title, &q)
+}
+
+/// What is typed in a title changes what it names, and nothing else.
+#[test]
+fn words_in_a_title_change_the_task() {
+    let server = Standin::start("ordinary");
+    let d = Desk::ready(&server);
+    let w = d.book().shown;
+    let top = d.task("Choose the worktop").unwrap();
+    let garden = w.projects.values().find(|p| p.name == "Garden").unwrap().id.clone();
+    // Nothing that it has already is sent again.
+    let same = tickbox_core::quick::Quick { project: Some(top.project.clone()), priority: Some(top.priority), labels: top.labels.clone(), due: top.due.clone(), ..Default::default() };
+    assert!(edit::retitle(&w, &top, &top.title, &same).is_empty());
+    assert_eq!(retitled(&w, &top, "Choose the worktop p4").did, edit::Did::Priority);
+    // (And what is left without a title keeps the one it has.)
+    d.go(&retitled(&w, &top, "friday 9:00 @phone !30mb // Ask for oak"));
+    let is = d.task("Choose the worktop").unwrap();
+    assert_eq!((&is.project, is.priority, is.deadline), (&top.project, top.priority, top.deadline));
+    assert_eq!(is.due.as_ref().unwrap().at, Some(At::Local(date(2031, 1, 10).at(9, 0, 0, 0))));
+    assert_eq!(is.labels, top.labels.iter().cloned().chain(["phone".to_owned()]).collect::<Vec<_>>());
+    assert!(is.description.starts_with(top.description.trim_end()) && is.description.ends_with("Ask for oak"), "{}", is.description);
+    let step = retitled(&d.book().shown, &is, "Choose it #Garden no date");
+    d.go(&step);
+    let is = d.task("Choose it").unwrap();
+    assert_eq!((&is.project, &is.section, &is.due), (&garden, &None, &None));
+    // Typed with a time, a reminder comes in place of the automatic one.
+    let ferry = d.task("Book the ferry").unwrap();
+    let rings = |line: &str| retitled(&d.book().shown, &ferry, line).forward.iter().filter(|c| c.kind == "reminder_add").count();
+    assert_eq!((rings("Book the ferry friday"), rings("Book the ferry friday 9:00"), rings("Book the ferry friday 9:00 !1hb")), (0, 1, 1));
+}
+
+/// What was changed without a network reaches Todoist in an order that holds:
+/// a task that was changed, moved to a place and changed again gets that place.
+#[test]
+fn a_place_after_a_move_is_not_sent_before_it() {
+    let server = Standin::start("ordinary");
+    let d = Desk::ready(&server);
+    let garden = d.book().shown.projects.values().find(|p| p.name == "Garden").unwrap().id.clone();
+    let ferry = || d.task("Book the ferry").unwrap();
+    d.go(&edit::priority(&ferry(), 4));
+    d.go(&edit::move_to(&d.book().shown, &ferry(), &To::Project(garden.clone()), Some(0)).unwrap());
+    d.go(&edit::deadline(&ferry(), Some(date(2031, 1, 2))));
+    let first = |d: &Desk| d.book().shown.roots(&garden, None)[0].title.clone();
+    assert_eq!(first(&d), "Book the ferry");
+    d.sync();
+    assert_eq!((first(&d), ferry().priority, ferry().deadline), ("Book the ferry".into(), 4, Some(date(2031, 1, 2))));
+    // The changes before the move are still one, and so are those after it.
+    assert_eq!(server.commands(), ["item_update", "item_move", "item_update"]);
+}
+
 /// Every kind of edit: what the window shows before the sync is what it
 /// shows after it, and Undo leaves Todoist as it was, and Redo as it
 /// was made, whether the change had been sent or not.
@@ -603,6 +658,9 @@ fn every_edit_can_be_taken_back() {
         ("add", edit::add(&w, &New { project: Some(kitchen.id.clone()), before: Some(top.id.clone()), ..plain("Before it") }).0),
         ("title", edit::title(&ferry, "X")),
         ("description", edit::description(&ferry, "X")),
+        ("words in a title", retitled(&w, &ferry, "Book it #Garden friday 9:00 {sat} !30mb for 45m @phone p1 // By bike")),
+        ("a section in a title", retitled(&w, &samples, "Collect /Water and power p1")),
+        ("no date in a title", retitled(&w, &ferry, "Book the ferry no date")),
         ("priority", edit::priority(&ferry, 1)),
         ("date", edit::due(&w, &ferry, Some(due))),
         ("time", edit::due(&w, &ferry, Some(Due::on(At::Local(date(2031, 1, 2).at(8, 0, 0, 0)))))),
@@ -1190,7 +1248,12 @@ fn places_have_their_tasks_in_order() {
     assert_eq!(names(Place::Search("zzz".into()), Look::default()), []);
     // A task by its ID, and by a link to it, with its title in it or not.
     let id = &*d.task("Order the tiles").unwrap().id;
-    for text in [id.to_owned(), format!("https://app.todoist.com/app/task/{id}"), format!(" https://app.todoist.com/app/task/order-the-tiles-{id} "), format!("https://todoist.com/app/task/order-the-tiles-{id}?x=1#comment-2")] {
+    for text in [
+        id.to_owned(),
+        format!("https://app.todoist.com/app/task/{id}"),
+        format!(" https://app.todoist.com/app/task/order-the-tiles-{id} "),
+        format!("https://todoist.com/app/task/order-the-tiles-{id}?x=1#comment-2"),
+    ] {
         assert_eq!(names(Place::Search(text.clone()), Look::default()).first().map(|g| g.1.clone()), Some(vec!["Order the tiles".into()]), "{text}");
     }
     let c = places::counts(&w, &now);

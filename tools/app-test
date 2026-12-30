@@ -23,7 +23,7 @@ loader.exec_module(desk)
 TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/standin/mod.rs").read_text())[1]
 ENTER, ESC, TAB, BACKSPACE, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 15, 14, 108, 103, 29, 125, 42, 44, 45, 31, 21
 LEFT, RIGHT, PLUS, MINUS, ZERO = 105, 106, 13, 12, 11
-A, V, HOME = 30, 47, 102
+A, V, HOME, F2, KEY_END = 30, 47, 102, 60, 107
 F, G, K, L, P, SLASH = 33, 34, 37, 38, 25, 53
 
 
@@ -1105,6 +1105,164 @@ def a_click_on_a_marked_word_makes_it_ordinary_everywhere():
         t.key(ESC)
 
 
+def title_field(t):
+    """The field a title is changed in: of the open task, or in its row."""
+    return next((n for n in t.nodes() if n.get("name") == "Title" and "Text" in n["role"]), None)
+
+
+def lit_in(t, n):
+    """Where in the window something is marked in this field: across, down."""
+    x, y, wide = int(n["x"]), int(n["y"]), int(n["width"])
+    # (Two dots a point.)
+    return sorted({(x + i % (2 * wide) / 2, y + i // (2 * wide) / 2) for i, c in enumerate(t.colours(x, y, x + wide, y + int(n["height"]))) if is_lit(c)})
+
+
+@test
+def what_is_typed_in_a_title_is_read():
+    """In the open task. Only what is typed: the words it had stay in it."""
+    t = yield T("retitle")
+    t.app()
+    task = t.tasks("Order the tiles")[0]["id"]
+    now = lambda: next(i for i in t.tasks() if i["id"] == task)
+    t.tell(elsewhere={"type": "item_update", "args": {"id": task, "content": "Order the tiles monday tomorrow", "due": None}})
+    t.do("sync")
+    t.do(f"show:{task}")
+    t.sees("Order the tiles monday tomorrow")
+    t.do("edit-title")
+    has = lambda text: t.wait(f"“{text}”", lambda: (title_field(t) or {}).get("value") == text)
+    lit = lambda: lit_in(t, title_field(t))
+    has("Order the tiles monday tomorrow")
+    t.still("the title's field", lambda: title_field(t))
+    assert not lit(), "a word that was there is marked"
+    t.type(" p1 friday")
+    has("Order the tiles monday tomorrow p1 friday")
+    t.wait("two marked words", lambda: len(lit()) > 300)
+    # A click on one makes it an ordinary word.
+    last = max(x for x, _ in lit())
+    t.click(title_field(t) | {"x": last - 8, "width": 0})
+    t.wait("one marked word", lambda: 100 < len(lit()) and max(x for x, _ in lit()) < last - 20)
+    t.key(ENTER)
+    t.wait("the task in Todoist", lambda: now()["content"] == "Order the tiles monday tomorrow friday")
+    assert (now()["priority"], now()["due"]) == (4, None), now()
+    # It is one step for Undo, with the project it went to.
+    t.do("edit-title")
+    has("Order the tiles monday tomorrow friday")
+    t.type(" #Gar")
+    t.wait("the names", lambda: t.node("ListItem", "Garden") and "Raised beds" not in (t.node("ListItem", "Garden").get("value") or ""))
+    t.key(TAB)
+    has("Order the tiles monday tomorrow friday #Garden")
+    t.type("@phone next week // Grey ones")
+    t.key(ENTER)
+    garden = next(p["id"] for p in t.tell(all="projects") if p["name"] == "Garden")
+    t.wait("the task there", lambda: now()["project_id"] == garden)
+    is_ = t.wait("all of it", lambda: "phone" in now()["labels"] and now()["due"] and now()["description"].endswith("Grey ones") and now())
+    assert is_["content"] == "Order the tiles monday tomorrow friday", is_
+    t.do("undo")
+    t.wait("it in its place again", lambda: now()["project_id"] != garden and "phone" not in now()["labels"] and not now()["due"] and "Grey" not in now()["description"])
+    # A name is taken with a click too, and the field stays.
+    t.do("edit-title")
+    has("Order the tiles monday tomorrow friday")
+    t.type(" @wai")
+    t.press("ListItem", "waiting")
+    has("Order the tiles monday tomorrow friday @waiting")
+    # Another window in front takes no half a word: the title stays open.
+    t.do("quick-add")
+    t.wait("Quick Add", lambda: t.d.window("Quick Add"))
+    t.key(ESC)
+    t.wait("Tickbox in front", lambda: not t.d.window("Quick Add") and t.d.window("Tickbox")["focused"])
+    has("Order the tiles monday tomorrow friday @waiting")
+    # Escape closes the names alone, and then keeps the title.
+    t.type("@ph")
+    t.wait("the names", lambda: t.node("ListItem", "phone"))
+    t.key(ESC)
+    t.wait("an end to the names", lambda: not t.node("ListItem", "phone"))
+    assert title_field(t)
+    t.key(ESC)
+    t.wait("the label", lambda: "waiting" in now()["labels"])
+
+
+@test
+def what_is_typed_for_a_subtask_is_read():
+    """In the line of an open task, with the marks and the names of Quick Add.
+    The window is small: the line and its names stay in sight."""
+    t = yield T("subline", size="1200x640")
+    t.app()
+    over = t.tasks("Choose the worktop")[0]["id"]
+    t.do(f"show:{over}")
+    t.wait("the task", lambda: t.node("Dialog", "Choose the worktop"))
+    t.do("subtask")
+    line = lambda: next((n for n in t.nodes() if n.get("name") == "New Subtask" and "Text" in n["role"]), None)
+    has = lambda text: t.wait(f"“{text}”", lambda: line() and (line().get("value") or "") == text)
+    lit = lambda: lit_in(t, line())
+    comment = next(n for n in t.nodes() if n.get("name") == "Comment" and "Text" in n["role"])
+    seen = lambda n: n and n["y"] > 60 and n["y"] + n["height"] <= comment["y"]
+    t.type("Call the shop p1 friday")
+    has("Call the shop p1 friday")
+    t.wait("the line in sight", lambda: seen(line()))
+    t.still("the line", line)
+    t.wait("two marked words", lambda: len(lit()) > 200)
+    # A click on one makes it an ordinary word.
+    last = max(x for x, _ in lit())
+    t.click(line() | {"x": last - 8, "width": 0})
+    t.wait("one marked word", lambda: 60 < len(lit()) and max(x for x, _ in lit()) < last - 20)
+    t.key(KEY_END)
+    t.type(" @")
+    t.wait("the names in sight", lambda: all(seen(t.node("ListItem", n)) for n in ("phone", "waiting")) and seen(line()))
+    t.type("ph")
+    t.wait("one name", lambda: t.node("ListItem", "phone") and not t.node("ListItem", "waiting"))
+    t.key(TAB)
+    has("Call the shop p1 friday @phone")
+    t.key(ENTER)
+    new = t.wait("the subtask in Todoist", lambda: t.tasks("Call the shop friday"))[0]
+    assert (new["parent_id"], new["priority"], new["labels"], new["due"]) == (over, 4, ["phone"], None), new
+    # Words alone are no task, and the line waits for one.
+    has("")
+    t.type("tomorrow")
+    t.key(ENTER)
+    t.type(" measure it")
+    has("tomorrow measure it")
+    t.wait("the line in sight", lambda: seen(line()))
+    t.key(ENTER)
+    assert t.wait("the subtask in Todoist", lambda: t.tasks("measure it"))[0]["due"]
+    assert all(i["content"] for i in t.tasks()), "a task without a title"
+
+
+@test
+def what_is_typed_in_a_row_s_title_is_read():
+    """With F2, in a list and in a table."""
+    t = yield T("retitlerow")
+    t.app()
+    t.do("show:#Kitchen")
+    for layout, title in (("list", "Order the tiles"), ("table", "Pick the handles")):
+        t.do(f"layout:{layout}")
+        task = t.tasks(title)[0]["id"]
+        now = lambda: next(i for i in t.tasks() if i["id"] == task)
+        t.do(f"select:{task}")
+        t.key(F2)
+        t.still("the title's field", lambda: title_field(t))
+        t.key(RIGHT)
+        t.type(" mon p2 @ph")
+        t.wait("the names", lambda: t.node("ListItem", "phone"))
+        t.key(ENTER)
+        t.wait(f"the label in the {layout}", lambda: title_field(t)["value"] == f"{title} mon p2 @phone")
+        t.wait("marked words", lambda: len(lit_in(t, title_field(t))) > 300)
+        first = lit_in(t, title_field(t))[0][0]
+        t.click(title_field(t) | {"x": first + 8, "width": 0})
+        t.wait("an ordinary word", lambda: lit_in(t, title_field(t))[0][0] > first + 20)
+        t.key(ENTER)
+        t.wait(f"the task of the {layout}", lambda: now()["content"] == f"{title} mon")
+        assert now()["priority"] == 3 and "phone" in now()["labels"], now()
+    # A board and a calendar have no row to do it in. (The field was open all
+    # the same, and showed once there was a list again.)
+    for layout in ("board", "calendar"):
+        t.do(f"layout:{layout}")
+        t.do(f"select:{t.tasks('Move the socket behind the fridge')[0]['id']}")
+        t.key(F2)
+        t.do("layout:list")
+        t.wait("the list", lambda: t.node("ListItem", "Move the socket behind the fridge") and t.node("Button", "New Task in Cabinets"))
+        assert not title_field(t), layout
+
+
 @test
 def a_title_that_is_pasted_over_two_lines_keeps_its_words():
     t = yield T("pasted")
@@ -1300,13 +1458,28 @@ def an_upgrade_in_place_keeps_what_was_typed():
     shutil.copy2(desk.BIN / "tickbox", own)
     p = t.app(own)
     task, other = t.tasks("Order the tiles")[0], t.tasks("Choose the worktop")[0]
+    t.tell(elsewhere={"type": "item_update", "args": {"id": other["id"], "content": "Choose the worktop monday"}})
+    t.do("sync")
     t.do("place:today")
+    t.sees("Choose the worktop monday")
     t.press("ToggleButton", "1 of 3 subtasks done")
     t.sees("Collect the samples")
     t.do("show:#Kitchen")
     t.do(f"show:{other['id']}")
     t.do("open-window")
     t.wait("the task's own window", lambda: t.d.window("Choose the worktop"))
+    # (Its title too, and which words of that were typed.)
+    title = lambda: next((n for n in t.nodes("Choose the worktop") if n.get("name") == "Title" and "Text" in n["role"]), None)
+    # (With a subtask half typed under it.)
+    line = lambda: next((n for n in t.nodes("Choose the worktop") if n.get("name") == "New Subtask" and "Text" in n["role"]), None)
+    t.do("subtask", title="Choose the worktop")
+    t.wait("the subtask's line", line)
+    t.type("Half a subtask")
+    t.wait("the subtask that is typed", lambda: line()["value"] == "Half a subtask")
+    t.do("edit-title", title="Choose the worktop")
+    t.wait("the title's field", title)
+    t.type(" p1 tomorrow")
+    t.wait("the title that is typed", lambda: title()["value"] == "Choose the worktop monday p1 tomorrow")
     t.do(f"show:{task['id']}", title="Tickbox")
     n = t.still("the comment field", lambda: next((n for n in t.nodes("Tickbox") if n.get("name") == "Comment" and "Button" not in n["role"]), None))
     # (Just under it, in the same bar: else the letters would be commands.)
@@ -1340,6 +1513,13 @@ def an_upgrade_in_place_keeps_what_was_typed():
     t.do("place:today", title="Tickbox")
     t.sees("Collect the samples", title="Tickbox")
     assert t.tasks("Half a task") == []
+    t.wait("the title that was typed", lambda: (title() or {}).get("value") == "Choose the worktop monday p1 tomorrow")
+    assert line()["value"] == "Half a subtask"
+    t.click(title() | {"width": 4}, "Choose the worktop")
+    t.key(ENTER)
+    is_ = lambda: next(i for i in t.tasks() if i["id"] == other["id"])
+    t.wait("the task", lambda: is_()["priority"] == 4)
+    assert is_()["content"] == "Choose the worktop monday", is_()
 
 
 @test

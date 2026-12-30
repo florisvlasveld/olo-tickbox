@@ -9,7 +9,8 @@
 use std::{cell::Cell, ops::Range, rc::Rc};
 
 use olo_kit::{
-    Bounds, Child, Cx, Element, Hsla, IntoElement as _, KeyDownEvent, Painter, Pixels, SharedString, Styled as _, TextRun, View, WindowCx, canvas, point, px, size, style, theme, widgets::TextField,
+    Bounds, Child, Cx, Element, Font, Hsla, IntoElement as _, KeyDownEvent, Painter, Pixels, SharedString, Styled as _, TextRun, View, WindowCx, canvas, point, px, size, style, theme,
+    widgets::TextField,
 };
 use tickbox_core::quick::Mark;
 
@@ -56,17 +57,17 @@ fn spans(marks: &[Mark]) -> Vec<Range<usize>> {
 
 /// The grounds of the words that were understood, to stand right before the
 /// field in the same box. `one` is for a field of one line, and without it the
-/// text wraps.
-pub fn under(text: &str, marks: &[Mark], font_size: f32, one: Option<&Over>) -> Option<Element> {
+/// text wraps. `font` is the field's.
+pub fn under(text: &str, marks: &[Mark], (font, font_size): (Font, f32), one: Option<&Over>) -> Option<Element> {
     if marks.is_empty() {
         return None;
     }
     let (text, spans, one) = (SharedString::from(text.to_owned()), spans(marks), one.cloned());
-    let key = style::key((&text, &spans, font_size.to_bits(), one.is_some()));
+    let key = style::key((&text, &spans, font_size.to_bits(), font.weight.0.to_bits(), one.is_some()));
     let drawn = canvas(move |g, b| {
         let field = Bounds { origin: point(b.left() + px(ROOM), b.top()), size: size(b.size.width - px(2.0 * ROOM), b.size.height) };
         let ground = marks::understood(&theme::palette());
-        for r in grounds(g, field, &text, &spans, font_size, one.as_ref()) {
+        for r in grounds(g, field, &text, &spans, (&font, font_size), one.as_ref()) {
             g.paint_quad(olo_kit::fill(r, ground).corner_radii(px(ROUND)));
         }
     })
@@ -79,8 +80,7 @@ pub fn under(text: &str, marks: &[Mark], font_size: f32, one: Option<&Over>) -> 
     Some(drawn.into_element())
 }
 
-fn grounds(g: &Painter, field: Bounds<Pixels>, text: &SharedString, spans: &[Range<usize>], font_size: f32, one: Option<&Over>) -> Vec<Bounds<Pixels>> {
-    let font = marks::plain();
+fn grounds(g: &Painter, field: Bounds<Pixels>, text: &SharedString, spans: &[Range<usize>], (font, font_size): (&Font, f32), one: Option<&Over>) -> Vec<Bounds<Pixels>> {
     let shape = |text: SharedString, wide: Option<Pixels>| {
         let run = TextRun { len: text.len(), font: font.clone(), color: Hsla::default(), background_color: None, underline: None, strikethrough: None, size: None };
         g.text_system().shape_text(text, px(font_size), &[run], wide, None).map(|l| l.into_vec()).unwrap_or_default()

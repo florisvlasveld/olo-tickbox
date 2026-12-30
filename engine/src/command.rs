@@ -899,6 +899,14 @@ fn merge(v: &mut Value, patch: &Value) {
     }
 }
 
+impl Command {
+    /// Whether it is done to the thing with this ID, alone or among others.
+    pub fn is_about(&self, id: &str) -> bool {
+        let is = |v: &Value| id_of(v, "id").is_some_and(|i| &*i == id);
+        is(&self.args) || self.args.as_object().is_some_and(|m| m.values().filter_map(Value::as_array).flatten().any(is))
+    }
+}
+
 /// Two changes to one thing said as one, when the later one only sets
 /// what the earlier could have set. Used just before sending; what was
 /// sent once is never touched.

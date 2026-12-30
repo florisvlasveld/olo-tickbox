@@ -13,8 +13,8 @@ use std::{
 };
 
 use olo_kit::{
-    Bounds, Child, ClickEvent, Cx, Element, ExternalPaths, FocusHandle, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Menu, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
-    ScrollHandle, SharedString, Styled as _, View as _, agent, canvas, div, metrics as m, point, px, size, style, theme,
+    Bounds, Child, ClickEvent, Cx, Element, ExternalPaths, FocusHandle, Hsla, InteractiveElement as _, IntoElement as _, KeyDownEvent, Menu, MouseButton, MouseDownEvent, MouseUpEvent,
+    ParentElement as _, Pixels, ScrollHandle, SharedString, Styled as _, View as _, agent, canvas, div, metrics as m, point, px, size, style, theme,
     widgets::{Button, ScrollView, StringView, TextField, TextFieldEvent, control, text_field},
 };
 use serde::{Deserialize, Serialize};
@@ -24,7 +24,6 @@ use tickbox_core::{
     edit::{self, New},
     model::{Attachment, Note, Remind, Reminder, Task},
     places::{Place, nearness},
-    quick::{self, Meant},
 };
 
 use crate::{
@@ -35,11 +34,11 @@ use crate::{
     marks::{self, CHECK, Mark},
     motion,
     panel::{self, About, Item, List, Sign},
-    quick::Suggest,
+    quick::{SavedTitle, Suggest},
     say,
     sizes::{Sizes, sized},
     view::{does, does_here, tool},
-    win::{After, Main, Msg as Say, refit_field, with_command},
+    win::{After, Main, Msg as Say, Which, refit_field, with_command},
     words::{self, count, w},
 };
 
@@ -117,9 +116,10 @@ impl Of {
 
 pub struct Card {
     pub of: Of,
-    title: Option<Child<TextField>>,
+    pub title: Option<crate::quick::Title>,
     description: Option<Child<TextField>>,
-    subtask: Option<Child<TextField>>,
+    /// The line a new subtask is typed in.
+    pub subtask: Option<crate::quick::Title>,
     comment: Child<TextField>,
     along: Option<Along>,
     /// The people the comment names, while one is typed.
@@ -173,8 +173,12 @@ pub struct Saved {
     /// The project, when it was open for the comments on that.
     project: Option<String>,
     title: Option<String>,
+    /// Which words of that title were typed.
+    typed: Option<SavedTitle>,
     description: Option<String>,
     subtask: Option<String>,
+    /// The same of the subtask's line.
+    subtask_typed: Option<SavedTitle>,
     comment: String,
     along: Option<Along>,
 }
@@ -302,23 +306,50 @@ fn long_field(name: SharedString, text: &str, cx: &mut Cx<Main>) -> Child<TextFi
     f
 }
 
-fn subtask_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
-    let f = text_field(cx, |f| f.name(w("New Subtask")).hint(w("New Subtask")).no_controls().font_size(sized().plain()).with_text(text));
-    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
-        if matches!(e, TextFieldEvent::Entered) {
-            add_subtask(v, cx);
-        }
+fn subtask_field(cx: &mut Cx<Main>) -> Child<TextField> {
+    let f = text_field(cx, |f| f.name(w("New Subtask")).hint(w("New Subtask")).no_controls().font_size(sized().plain()));
+    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| match e {
+        TextFieldEvent::Changed => reread(v, Which::Subtask, cx),
+        TextFieldEvent::Entered => add_subtask(v, cx),
+        _ => {}
     });
     f
+}
+
+/// Reads what was typed in a title of the card, and keeps it in sight.
+fn reread(v: &mut Main, which: Which, cx: &mut Cx<Main>) {
+    v.reread_title(which, cx);
+    in_sight(v, which, cx);
+}
+
+/// Scrolls the card to the title that is typed in, with the names under it.
+/// The title itself comes first where there is no room for both.
+fn in_sight(v: &mut Main, which: Which, cx: &mut Cx<Main>) {
+    let Some(scroll) = v.card.as_ref().map(|c| c.scroll.clone()) else { return };
+    let Some((_, title)) = v.titling(which).filter(|(_, t)| t.field.is_focused(cx)) else { return };
+    let (Some(at), view) = (title.at.get(), scroll.bounds()) else { return };
+    let top = at.top() - view.top();
+    scroll.reveal(cx, top, top + (at.size.height + px(m::TIGHT)).min(view.size.height));
+}
+
+/// A title of the card that is typed in, with what stands under it.
+fn titled(which: Which, whole: Element, cx: &mut Cx<Main>) -> Element {
+    let placed = cx.listener(move |v: &mut Main, b: &Bounds<Pixels>, cx| {
+        if let Some((_, t)) = v.titling(which) {
+            t.at.set(Some(*b));
+        }
+        in_sight(v, which, cx);
+    });
+    div().on_layout_bounds_changed(placed).child(whole).into_element()
 }
 
 /// The text size was changed: what is being typed goes on in it.
 pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(c) = &v.card else { return };
-    if let Some(f) = &c.title {
-        refit_field(f, sized().lead(), cx);
+    if let Some(t) = &c.title {
+        refit_field(&t.field, sized().lead(), cx);
     }
-    for f in [Some(&c.comment), c.description.as_ref(), c.subtask.as_ref(), c.changing.as_ref().map(|(_, f)| f)].into_iter().flatten() {
+    for f in [Some(&c.comment), c.description.as_ref(), c.subtask.as_ref().map(|t| &t.field), c.changing.as_ref().map(|(_, f)| f)].into_iter().flatten() {
         refit_field(f, sized().plain(), cx);
     }
 }
@@ -326,10 +357,11 @@ pub fn refit(v: &mut Main, cx: &mut Cx<Main>) {
 /// Another language: the fields say in it what they are for.
 pub fn respeak(v: &mut Main, cx: &mut Cx<Main>) {
     let Some(c) = &v.card else { return };
-    if let Some(f) = &c.title {
-        f.update(cx, |f, cx| f.set_name(w("Title"), cx));
+    if let Some(t) = &c.title {
+        t.field.update(cx, |f, cx| f.set_name(w("Title"), cx));
     }
-    let hinted = [(Some(&c.comment), w("Comment")), (c.description.as_ref(), w("Description")), (c.subtask.as_ref(), w("New Subtask")), (c.changing.as_ref().map(|(_, f)| f), w("Comment"))];
+    let hinted =
+        [(Some(&c.comment), w("Comment")), (c.description.as_ref(), w("Description")), (c.subtask.as_ref().map(|t| &t.field), w("New Subtask")), (c.changing.as_ref().map(|(_, f)| f), w("Comment"))];
     for (f, said) in hinted {
         if let Some(f) = f {
             f.update(cx, |f, cx| {
@@ -357,17 +389,24 @@ pub fn open_saved(v: &mut Main, s: Saved, cx: &mut Cx<Main>) {
     }
     // (It was open.)
     v.rose = None;
+    // (First: to open this line saves a title that is open, and closes it.)
+    if let Some(t) = s.subtask {
+        new_subtask(v, cx);
+        if let Some(title) = v.card.as_mut().and_then(|c| c.subtask.as_mut()) {
+            title.restore(t, s.subtask_typed, cx);
+        }
+        v.reread_title(Which::Subtask, cx);
+    }
     if let Some(t) = s.title {
         edit_title(v, cx);
-        put(v.card.as_ref().and_then(|c| c.title.as_ref()), t, cx);
+        if let Some(title) = v.card.as_mut().and_then(|c| c.title.as_mut()) {
+            title.restore(t, s.typed, cx);
+        }
+        v.reread_title(Which::Own, cx);
     }
     if let Some(t) = s.description {
         edit_description(v, cx);
         put(v.card.as_ref().and_then(|c| c.description.as_ref()), t, cx);
-    }
-    if let Some(t) = s.subtask {
-        new_subtask(v, cx);
-        put(v.card.as_ref().and_then(|c| c.subtask.as_ref()), t, cx);
     }
     if let Some(c) = &mut v.card {
         c.along = s.along;
@@ -388,9 +427,11 @@ pub fn saved(v: &Main, cx: &Cx<Main>) -> Option<Saved> {
     Some(Saved {
         task: c.task().map(|t| t.to_string()).unwrap_or_default(),
         project,
-        title: text(&c.title),
+        title: c.title.as_ref().map(|t| t.field.read(cx).text().to_owned()),
+        typed: c.title.as_ref().map(crate::quick::Title::save),
         description: text(&c.description),
-        subtask: text(&c.subtask),
+        subtask: c.subtask.as_ref().map(|t| t.field.read(cx).text().to_owned()),
+        subtask_typed: c.subtask.as_ref().map(crate::quick::Title::save),
         comment: c.comment.read(cx).text().to_owned(),
         along: c.along.clone(),
     })
@@ -400,6 +441,16 @@ pub fn saved(v: &Main, cx: &Cx<Main>) -> Option<Saved> {
 /// a comment as a draft.
 pub fn keep(v: &mut Main, cx: &mut Cx<Main>) {
     commit(v, cx);
+    keep_draft(v, cx);
+}
+
+/// The same while another window is in front. But a title stays open when
+/// words of it were read: the last one may be half a label.
+pub fn keep_behind(v: &mut Main, cx: &mut Cx<Main>) {
+    v.reread_title(Which::Own, cx);
+    if v.card.as_ref().and_then(|c| c.title.as_ref()).is_none_or(|t| t.read.marks.is_empty()) {
+        commit(v, cx);
+    }
     keep_draft(v, cx);
 }
 
@@ -423,8 +474,15 @@ fn keep_draft(v: &mut Main, cx: &mut Cx<Main>) {
 /// The field that holds more than Todoist takes.
 fn too_long<'a>(v: &'a Main, cx: &Cx<Main>) -> Option<&'a Child<TextField>> {
     let c = v.card.as_ref()?;
-    let fields = [(&c.title, edit::TITLE), (&c.description, edit::DESCRIPTION)];
-    fields.into_iter().find_map(|(f, most)| f.as_ref().filter(|f| f.read(cx).text().trim().chars().count() > most))
+    let title = c.title.as_ref().filter(|t| t.said().chars().count() > edit::TITLE || described(v, t) > edit::DESCRIPTION).map(|t| &t.field);
+    title.or_else(|| c.description.as_ref().filter(|f| f.read(cx).text().trim().chars().count() > edit::DESCRIPTION))
+}
+
+/// How long the description gets with what is typed of it in the title.
+fn described(v: &Main, title: &crate::quick::Title) -> usize {
+    let has = open_task(v).and_then(|id| v.task(&id).map(|t| t.description.trim_end().chars().count())).unwrap_or(0);
+    let more = title.read.description.chars().count();
+    if more == 0 { 0 } else { has + 1 + more }
 }
 
 /// It gets the keys, and what was asked waits until it is shorter.
@@ -442,6 +500,7 @@ fn commit(v: &mut Main, cx: &mut Cx<Main>) {
 }
 
 fn commit_as(v: &mut Main, cut: bool, cx: &mut Cx<Main>) {
+    v.reread_title(Which::Own, cx);
     if !cut && too_long(v, cx).is_some() {
         return;
     }
@@ -452,13 +511,11 @@ fn commit_as(v: &mut Main, cut: bool, cx: &mut Cx<Main>) {
         return;
     }
     cx.invalidate();
-    let (title, description) = (title.map(|f| crate::lit::unbroken(f.read(cx).text()).trim().to_owned()), description.map(|f| f.read(cx).text().trim_end().to_owned()));
-    let Some(t) = v.shown().tasks.get(&id).cloned() else { return };
-    if let Some(s) = title.filter(|s| !s.is_empty() && *s != t.title) {
-        let s: String = s.chars().take(edit::TITLE).collect();
-        v.change(edit::title(&t, &s), After::Step, cx);
+    if let Some(title) = title {
+        v.retitle(&id, title, cx);
     }
-    if let Some(s) = description.filter(|s| *s != t.description) {
+    let Some(t) = v.shown().tasks.get(&id).cloned() else { return };
+    if let Some(s) = description.map(|f| f.read(cx).text().trim_end().to_owned()).filter(|s| *s != t.description) {
         let s: String = s.chars().take(edit::DESCRIPTION).collect();
         v.change(edit::description(&t, &s), After::Step, cx);
     }
@@ -553,7 +610,7 @@ pub fn edit_title(v: &mut Main, cx: &mut Cx<Main>) {
     f.focus(cx);
     f.update(cx, |f, cx| f.caret_to_end(cx));
     if let Some(c) = &mut v.card {
-        c.title = Some(f);
+        c.title = Some(crate::quick::Title::new(f, &t.title));
     }
     cx.invalidate();
 }
@@ -582,43 +639,41 @@ pub fn new_subtask(v: &mut Main, cx: &mut Cx<Main>) {
         return;
     }
     commit(v, cx);
-    let f = subtask_field("", cx);
+    let f = subtask_field(cx);
     f.focus(cx);
     if let Some(c) = &mut v.card {
-        c.subtask = Some(f);
+        c.subtask = Some(crate::quick::Title::new(f, ""));
     }
     cx.invalidate();
 }
 
 fn add_subtask(v: &mut Main, cx: &mut Cx<Main>) {
-    let Some(c) = &v.card else { return };
-    let Some(f) = &c.subtask else { return };
-    let line = f.read(cx).text().to_owned();
-    let Some(t) = c.task().and_then(|id| v.shown().tasks.get(id)).cloned() else { return };
-    if line.trim().is_empty() {
+    v.reread_title(Which::Subtask, cx);
+    let Some(t) = open_task(v).and_then(|id| v.shown().tasks.get(&id)).cloned() else { return };
+    let Some(line) = v.card.as_ref().and_then(|c| c.subtask.as_ref()) else { return };
+    if line.field.read(cx).text().trim().is_empty() {
         escape(v, cx);
         return;
     }
-    let q = quick::read(&line, v.shown(), &v.context(), Some(&t.project), &Meant::default());
+    let q = line.read.clone();
+    if q.title.is_empty() || q.title.chars().count() > edit::TITLE || q.description.chars().count() > edit::DESCRIPTION {
+        return;
+    }
     let into = New { priority: 1, project: Some(t.project.clone()), section: t.section.clone(), parent: Some(t.id.clone()), ..New::default() };
     let step = edit::add(v.shown(), &crate::quick::made(&q, &into, v.shown())).0;
     // (The line is free at once: who types on doesn't wait for the disk.)
-    f.update(cx, |f, cx| f.set_text("", cx));
-    let over = t.id.clone();
-    v.change(step, After::Subtask(over, line), cx);
+    let Some((line, was)) = v.card.as_mut().and_then(|c| c.subtask.as_mut()).map(|t| t.hand_over(cx)) else { return };
+    v.reread_title(Which::Subtask, cx);
+    v.change(step, After::Subtask(t.id.clone(), line, was), cx);
 }
 
 /// The disk didn't take a subtask: it stands in its line again, before what
 /// was typed since.
-pub fn put_back(v: &mut Main, over: &Id, line: String, cx: &mut Cx<Main>) {
+pub fn put_back(v: &mut Main, over: &Id, line: String, was: SavedTitle, cx: &mut Cx<Main>) {
     let Some(c) = v.card.as_mut().filter(|c| c.task() == Some(over)) else { return };
-    match &c.subtask {
-        Some(f) => {
-            let line = crate::win::before(line, f.read(cx).text());
-            f.update(cx, |f, cx| f.set_text(line, cx));
-        }
-        None => c.subtask = Some(subtask_field(&line, cx)),
-    }
+    let title = c.subtask.get_or_insert_with(|| crate::quick::Title::new(subtask_field(cx), ""));
+    title.put_back(line, was, cx);
+    v.reread_title(Which::Subtask, cx);
 }
 
 /// A comment is in the queue: the field empties, but for what was typed
@@ -727,7 +782,7 @@ fn kind_of(p: &Path) -> String {
 /// A field in the card takes back or does again what was typed in it.
 pub fn undo_typing(v: &mut Main, redo: bool, cx: &mut Cx<Main>) -> bool {
     let Some(c) = &v.card else { return false };
-    let fields = [c.title.as_ref(), c.description.as_ref(), c.subtask.as_ref(), Some(&c.comment), c.changing.as_ref().map(|c| &c.1)];
+    let fields = [c.title.as_ref().map(|t| &t.field), c.description.as_ref(), c.subtask.as_ref().map(|t| &t.field), Some(&c.comment), c.changing.as_ref().map(|c| &c.1)];
     for f in fields.into_iter().flatten().filter(|f| f.is_focused(cx)) {
         let can = if redo { f.read(cx).can_redo() } else { f.read(cx).can_undo() };
         if can {
@@ -774,11 +829,13 @@ fn attach(v: &mut Main, files: Vec<PathBuf>, cx: &mut Cx<Main>) {
 pub fn message(v: &mut Main, message: Msg, cx: &mut Cx<Main>) {
     match message {
         Msg::Titled => {
-            if let Some(f) = v.card.as_ref().and_then(|c| c.title.as_ref()) {
-                crate::lit::keep_unbroken(f, cx);
+            if let Some(t) = v.card.as_ref().and_then(|c| c.title.as_ref()) {
+                crate::lit::keep_unbroken(&t.field, cx);
             }
+            reread(v, Which::Own, cx);
         }
         Msg::Commit => {
+            v.reread_title(Which::Own, cx);
             if waits(v, cx) {
                 return;
             }
@@ -1360,15 +1417,21 @@ fn left(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> olo_kit::E
         .on_click(does(cx, "complete"))
     });
     let title = match &c.title {
-        Some(f) => {
-            let n = f.read(cx).text().chars().count();
-            let rows = f.read(cx).rows_at(px(room)) as f32;
+        Some(t) => {
+            let rows = t.field.read(cx).rows_at(px(room)) as f32;
             let high = rows * f32::from(TextField::line_height_for(scale, sized().lead()));
-            let mut d = div().flex_1().min_w_0().flex().flex_col().child(div().h(px(high)).capture_key_down(crate::lit::no_break).on_focus_changed(left_field(cx)).child(f));
-            if let Some(said) = count_of(n, edit::TITLE, &p).0 {
-                d = d.child(said);
-            }
-            d.into_element()
+            let field = div()
+                .h(px(high))
+                .capture_key_down(crate::lit::no_break)
+                .capture_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| v.title_key(Which::Own, e, cx)))
+                .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &MouseUpEvent, cx| v.unread_title_word(Which::Own, cx)))
+                .on_focus_changed(left_field(cx))
+                .child(t.view((marks::bold(), sized().lead()), false, cx));
+            let names = t.names.as_ref().map(|n| div().mt(px(2.0)).child(n.view(room, cx.listener(|v: &mut Main, i: &usize, cx| v.take_title_name(Which::Own, *i, cx)))));
+            let long = count_of(t.said().chars().count(), edit::TITLE, &p).0;
+            let about = count_of(described(v, t), edit::DESCRIPTION, &p).0;
+            let whole = div().w_full().flex().flex_col().child(field).children(names).children(long).children(about);
+            div().flex_1().min_w_0().child(titled(Which::Own, whole, cx)).into_element()
         }
         None => {
             let ink = if done { style::secondary_text(&p) } else { style::c(p.document_text) };
@@ -1495,7 +1558,7 @@ fn below(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
     if may {
         let line = v.card.as_ref().and_then(|c| c.subtask.as_ref());
         col = col.child(match line {
-            Some(f) => {
+            Some(line) => {
                 let plus = canvas(|g, b| {
                     let p = theme::palette();
                     marks::check(g, point(b.left() + px(CHECK / 2.0), b.center().y), CHECK, 4, false, p.document_background, &p);
@@ -1504,7 +1567,20 @@ fn below(v: &mut Main, t: &Arc<Task>, wide: f32, cx: &mut Cx<Main>) -> Element {
                 .w(px(TEXT))
                 .h_full()
                 .flex_shrink_0();
-                div().w_full().h(px(sized().short_row())).flex().flex_row().items_center().child(plus).child(div().flex_1().min_w_0().h(px(m::CONTROL_HEIGHT)).child(f)).into_element()
+                let field = div()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(m::CONTROL_HEIGHT))
+                    .capture_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| v.title_key(Which::Subtask, e, cx)))
+                    .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &MouseUpEvent, cx| v.unread_title_word(Which::Subtask, cx)))
+                    .child(line.view((marks::plain(), sized().plain()), true, cx));
+                let row = div().w_full().h(px(sized().short_row())).flex().flex_row().items_center().child(plus).child(field);
+                let names = line.names.as_ref().map(|n| n.view(room - TEXT, cx.listener(|v: &mut Main, i: &usize, cx| v.take_title_name(Which::Subtask, *i, cx))));
+                let p = theme::palette();
+                let long = count_of(line.said().chars().count(), edit::TITLE, &p).0;
+                let about = count_of(line.read.description.chars().count(), edit::DESCRIPTION, &p).0;
+                let under = div().pl(px(TEXT)).flex().flex_col().children(names).children(long).children(about);
+                titled(Which::Subtask, div().w_full().flex().flex_col().child(row).child(under), cx)
             }
             None => control("new-subtask", room, sized().short_row(), |g, b, s| {
                 let p = theme::palette();

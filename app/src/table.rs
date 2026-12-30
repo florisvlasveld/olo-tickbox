@@ -21,7 +21,7 @@ use crate::{
     marks::{self, Mark},
     say,
     sizes::sized,
-    win::{Main, with_command},
+    win::{Main, Which, with_command},
     words::{self, w},
 };
 
@@ -602,12 +602,15 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
             .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &olo_kit::MouseUpEvent, cx| v.unread_word(cx)));
         rows = rows.over_cell(i, 0, div().relative().size_full().child(field));
     }
-    if let Some((id, field)) = &v.renaming
+    let mut offered = v.names.as_ref().and_then(|n| Some((entry?, n, false)));
+    if let Some((id, title)) = &v.renaming
         && let Some(i) = v.lines.iter().position(|l| l.id() == Some(id))
         && let Line::Task(it) = &v.lines[i]
     {
         let left = TITLE + INDENT * it.row.depth.min(5) as f32;
-        rows = rows.over_cell(i, 0, div().relative().size_full().child(div().absolute().left(px(left)).right(px(2.0)).top(px(0.0)).h(px(sized().table_row())).child(field)));
+        let field = list::renamed(title, cx).absolute().left(px(left)).right(px(2.0)).top(px(0.0)).h(px(sized().table_row()));
+        rows = rows.over_cell(i, 0, div().relative().size_full().child(field));
+        offered = offered.or(title.names.as_ref().map(|n| (i, n, true)));
     }
     let rows = rows.into_element();
 
@@ -636,11 +639,11 @@ pub fn view(v: &mut Main, wide: f32, cx: &mut Cx<Main>) -> Element {
         let at = y_of(y) - if high > 2.0 { 0.0 } else { 1.0 };
         all = all.child(mark.paint_key(high.to_bits() as u64).absolute().left(px(x)).right(px(SCROLL_BAR + 4.0)).top(px(at)).h(px(high)));
     }
-    if let (Some(i), Some(n)) = (entry, &v.names) {
+    if let Some((i, n, renames)) = offered {
         let (from, to) = list::span(v, i);
         all = all.on_scroll_of(&model.scroll(), cx.listener(|_: &mut Main, _: &Point<Pixels>, cx| cx.invalidate()));
         if let Some(y) = n.beside((y_of(from), y_of(to)), (top, f32::from(area.get().size.height))) {
-            let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_name(*i, cx));
+            let pick = cx.listener(move |v: &mut Main, i: &usize, cx| if renames { v.take_title_name(Which::Own, *i, cx) } else { v.take_name(*i, cx) });
             all = all.child(div().absolute().left(px(TITLE)).top(px(y)).child(n.view(260.0, pick)));
         }
     }

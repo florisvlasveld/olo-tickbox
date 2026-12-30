@@ -17,7 +17,7 @@ use tickbox_core::{
     edit::{self, New, Step, To},
     model::{Person, Project, Remind},
     places::nearness,
-    quick::{self, Kind, Mark, Meant, Quick},
+    quick::{self, Kind, Mark, Meant, Quick, Typed},
     when::{Context, fold},
 };
 
@@ -318,6 +318,101 @@ pub fn toggled(text: &str, caret: Range<usize>, marks: &[Mark]) -> Option<String
         return (caret.start < m.span.start + quick::ABOUT.len()).then(|| quick::ABOUT.to_owned());
     }
     text.get(m.span.clone()).map(str::to_owned)
+}
+
+/// A title that is typed in: of the open task, in its row, or of a new
+/// subtask. It is read as a new line is, and the words it had stay in it.
+pub struct Title {
+    pub field: Child<TextField>,
+    typed: Typed,
+    meant: Meant,
+    pub read: Quick,
+    pub names: Option<Suggest>,
+    over: lit::Over,
+    /// Where it stands with its names, before anything it is in scrolls.
+    pub at: panel::Seen,
+}
+
+/// What is kept of one while the app becomes a newer one, or while the disk
+/// takes it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SavedTitle {
+    typed: Typed,
+    meant: Meant,
+}
+
+impl Title {
+    /// `field` has the title as it is.
+    pub fn new(field: Child<TextField>, title: &str) -> Title {
+        Title { field, typed: Typed::new(title), meant: Meant::default(), read: Quick::default(), names: None, over: lit::Over::default(), at: panel::Seen::default() }
+    }
+
+    pub fn save(&self) -> SavedTitle {
+        SavedTitle { typed: self.typed.clone(), meant: self.meant.clone() }
+    }
+
+    /// The field as it was in the app this one replaced.
+    pub fn restore<V: View>(&mut self, text: String, saved: Option<SavedTitle>, cx: &mut Cx<V>) {
+        if let Some(s) = saved {
+            (self.typed, self.meant) = (s.typed, s.meant);
+        }
+        self.field.update(cx, |f, cx| f.set_text(text, cx));
+    }
+
+    /// Reads what the field has now. `project` is the task's.
+    pub fn reread<V: View>(&mut self, world: &World, context: &Context, project: &str, cx: &mut Cx<V>) {
+        let f = self.field.read(cx);
+        let (caret, undone) = (f.selection().end, f.can_redo());
+        self.typed.now(f.text(), caret, undone);
+        self.read = quick::reread(&self.typed, world, context, Some(project), &self.meant);
+        self.names = suggest(&self.typed.seen(), caret, world, Some(project), &self.read);
+        let colors = self.over.colors(&self.read.marks);
+        self.field.update(cx, |f, cx| f.set_colors(colors, cx));
+    }
+
+    /// What was in the field, which is free for the next one.
+    pub fn hand_over<V: View>(&mut self, cx: &mut Cx<V>) -> (String, SavedTitle) {
+        let was = (self.typed.line().to_owned(), self.save());
+        (self.typed, self.meant) = (Typed::default(), Meant::default());
+        self.field.update(cx, |f, cx| f.set_text("", cx));
+        was
+    }
+
+    /// That stands in the field again, before what was typed since.
+    pub fn put_back<V: View>(&mut self, line: String, was: SavedTitle, cx: &mut Cx<V>) {
+        self.meant.plain.extend(was.meant.plain);
+        self.meant.picked.extend(was.meant.picked);
+        let line = crate::win::before(line, self.field.read(cx).text());
+        self.field.update(cx, |f, cx| f.set_text(line, cx));
+    }
+
+    /// The title it makes.
+    pub fn said(&self) -> String {
+        if self.read.marks.is_empty() { lit::unbroken(self.typed.line()).trim().to_owned() } else { self.read.title.clone() }
+    }
+
+    /// Puts an offered name in the field. The field says that it changed.
+    pub fn take<V: View>(&mut self, i: usize, cx: &mut Cx<V>) {
+        if let Some(n) = self.names.take() {
+            self.meant.picked.extend(put(&self.field, &n, i, cx));
+            self.field.focus(cx);
+        }
+    }
+
+    /// The word the cursor was put in is an ordinary one, if it was read.
+    pub fn unread_word<V: View>(&mut self, cx: &mut Cx<V>) -> bool {
+        let word = toggled(self.typed.line(), self.field.read(cx).selection(), &self.read.marks);
+        self.meant.plain.extend(word.clone());
+        word.is_some()
+    }
+
+    /// The field with the grounds of the words that were understood, to fill
+    /// its box. `one` when it is a field of one line.
+    pub fn view<V: View>(&self, font: (olo_kit::Font, f32), one: bool, cx: &Cx<V>) -> Element {
+        let marked = lit::under(self.field.read(cx).text(), &self.read.marks, font, one.then_some(&self.over));
+        div().relative().size_full().children(marked).child(&self.field).into_element()
+    }
 }
 
 pub enum Msg {
@@ -830,7 +925,7 @@ impl View for Add {
         let wide = WIDE - 2.0 * m::WINDOW_INSET;
         let may = self.may();
         let left = self.read.title.chars().count();
-        let marked = lit::under(self.line.read(cx).text(), &self.read.marks, style::PLAIN_SIZE, None);
+        let marked = lit::under(self.line.read(cx).text(), &self.read.marks, (marks::plain(), style::PLAIN_SIZE), None);
         let line = grown(&self.line, &self.line_scroll, marked, wide, |v| &v.line, cx);
         let about = grown(&self.about, &self.about_scroll, None, wide, |v| &v.about, cx).mt(px(m::TIGHT));
         let mut col = div()
@@ -911,7 +1006,9 @@ impl View for Add {
         if !fields.is_empty() {
             col = col.child(div().mt(px(m::STACK)).flex().flex_col().children(fields));
         }
-        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE && !over, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx))).child(panel::guard()).into_element()
+        col.child(panel::buttons(w("Add Task"), may && left > 0 && left <= edit::TITLE && !over, cx, |v: &mut Add, cx| v.leave(cx), |v: &mut Add, cx| v.enter(false, cx)))
+            .child(panel::guard())
+            .into_element()
     }
 
     fn save_state(&mut self, cx: &mut Cx<Self>) -> Option<String> {

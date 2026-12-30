@@ -327,10 +327,13 @@ impl Store {
                 q.state = State::Asked;
                 t.execute("UPDATE command SET state=?2 WHERE seq=?1", params![q.seq, State::Asked.code()])?;
             }
-            // Join what waits: into the first change to the same thing.
+            // Join what waits: into the first change to the same thing, but
+            // never past a move or an end of it. (The place it gets after a
+            // move was sent before the move, and lost.)
             let mut i = 0;
             while i < all.len() {
                 let mut j = i + 1;
+                let id = text(&all[i].command.args, "id").to_owned();
                 while all[i].state == State::Waiting && j < all.len() {
                     if all[j].state == State::Waiting
                         && let Some(both) = joined(&all[i].command, &all[j].command)
@@ -339,6 +342,8 @@ impl Store {
                         t.execute("DELETE FROM command WHERE seq=?1", [all[j].seq])?;
                         all[i].command = both;
                         all.remove(j);
+                    } else if !id.is_empty() && all[j].command.is_about(&id) {
+                        break;
                     } else {
                         j += 1;
                     }

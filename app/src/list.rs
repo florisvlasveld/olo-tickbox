@@ -36,7 +36,7 @@ use crate::{
     panel::Sign,
     say,
     sizes::{Sizes, sized},
-    win::{After, Main, Msg, Spot, with_command},
+    win::{After, Main, Msg, Spot, Which, with_command},
     words::{self, count, w},
 };
 
@@ -1350,12 +1350,19 @@ fn rows(v: &mut Main, cx: &mut Cx<Main>) -> Element {
             inner = inner.child(div().absolute().left(px(TEXT_X + INDENT * depth as f32)).top(px(foot - 2.0)).child(n.view(260.0, pick)));
         }
     }
-    if let Some((id, field)) = &v.renaming
+    if let Some((id, title)) = &v.renaming
         && let Some(i) = v.lines.iter().position(|l| l.id() == Some(id))
     {
         let two = matches!(&v.lines[i], Line::Task(t) if !t.facts.is_empty());
-        let top = span(v, i).0 + if two { sized().first() } else { sized().row() / 2.0 } - m::CONTROL_HEIGHT / 2.0;
-        inner = inner.child(div().absolute().left(px(TEXT_X + INDENT * v.lines[i].depth() as f32)).right(px(CHECK_X)).top(px(top)).h(px(m::CONTROL_HEIGHT)).child(field));
+        let (top, left) = (span(v, i).0 + if two { sized().first() } else { sized().row() / 2.0 } - m::CONTROL_HEIGHT / 2.0, TEXT_X + INDENT * v.lines[i].depth() as f32);
+        inner = inner.child(renamed(title, cx).absolute().left(px(left)).right(px(CHECK_X)).top(px(top)).h(px(m::CONTROL_HEIGHT)));
+        let from = -f32::from(v.scroll.offset().y);
+        if let Some(n) = &title.names
+            && let Some(y) = n.beside((top, top + m::CONTROL_HEIGHT), (from, from + f32::from(v.scroll.bounds().size.height)))
+        {
+            let pick = cx.listener(|v: &mut Main, i: &usize, cx| v.take_title_name(Which::Own, *i, cx));
+            inner = inner.child(div().absolute().left(px(left)).top(px(y)).child(n.view(260.0, pick)));
+        }
     }
     // Where a drag would drop.
     let foot = v.drag.as_ref().filter(|d| d.at.is_some()).and_then(|d| d.to.clone());
@@ -1432,6 +1439,14 @@ fn scrolled(v: &mut Main, cx: &mut Cx<Main>) {
     if left < 400.0 {
         reach(v, cx);
     }
+}
+
+/// The field a title is changed in, in its row or its cell.
+pub fn renamed(title: &crate::quick::Title, cx: &mut Cx<Main>) -> olo_kit::Element {
+    div()
+        .child(title.view((marks::plain(), sized().plain()), true, cx))
+        .capture_key_down(cx.listener(|v: &mut Main, e: &KeyDownEvent, cx| v.title_key(Which::Own, e, cx)))
+        .on_mouse_up(MouseButton::Left, cx.listener(|v: &mut Main, _: &MouseUpEvent, cx| v.unread_title_word(Which::Own, cx)))
 }
 
 /// The line a new task is typed in, and what it read below it.

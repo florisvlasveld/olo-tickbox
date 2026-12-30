@@ -377,6 +377,9 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   and `tickbox --update` there with `env -i`, a home of its own and that `olo-session`
   first on PATH. It needs no window and no account. `--update` restarts only what
   runs from the file that it replaces.
+- The build for aarch64 can be fetched from the running workflow (`gh run download RUN -n
+  tickbox-aarch64`) about 20 minutes before it is published. So it can be tried on
+  another Olo first, and the run cancelled when that fails.
 - `BUILT-FOR` in the archive is read by every Tickbox that updates itself, and
   its `bin` and `share` are placed as they are. What `install.sh` does beyond that
   an update doesn't do. A test compares the two.
@@ -587,6 +590,17 @@ A layout, an order or a hidden column is a command to Todoist, like any other
 edit. While Read-Only is on it goes to `Hub::look`, which shows it and queues
 nothing. A new kind of view command belongs in `Command::is_look`, or Read-Only
 greys it out without a reason.
+
+## A title that is changed
+
+`quick::Typed` keeps which letters of a title were typed since it was opened. The
+field tells only its text and its cursor, so each change is compared with the text
+before it. A word that was there looks like the same word typed again, and only the
+cursor tells which of two is new. After ⌘Z the letters come back as what they were:
+the field has a step to redo then, and `Typed` looks the text up among those it saw.
+
+`quick::reread` reads the line with every other word masked by as many bytes. So
+the marks stand where the words stand, and `within` cuts them out of the real line.
 
 ## Texts that are too long
 

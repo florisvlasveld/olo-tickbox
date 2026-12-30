@@ -138,10 +138,104 @@ fn about(line: &str) -> Option<usize> {
 /// A line, read against the names there are. `into` is the project it goes
 /// to when the line names none: its sections are the ones `/` finds.
 pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, meant: &Meant) -> Quick {
+    within(line, line, w, c, into, meant)
+}
+
+/// The words that were typed in a title while it was changed, read as a new
+/// line's are.
+pub fn reread(t: &Typed, w: &World, c: &Context, into: Option<&str>, meant: &Meant) -> Quick {
+    within(&t.line, &t.seen(), w, c, into, meant)
+}
+
+/// What stands for a letter that isn't read.
+const HAD: &str = "\u{1}";
+
+/// The signs a word can begin with.
+const SIGNS: [char; 7] = ['#', '＃', '@', '/', '+', '!', '{'];
+
+type Ranges = Vec<Range<usize>>;
+
+/// A title that is being typed in, and which letters of it were typed since.
+/// The words it had are ordinary text, also when they are a date: only what is
+/// typed is read.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Typed {
+    line: String,
+    /// The letters it had.
+    had: Ranges,
+    /// What it was before each change: typing that is taken back brings back
+    /// what was there, and types nothing.
+    #[serde(skip)]
+    before: Vec<(String, Ranges)>,
+}
+
+impl Typed {
+    pub fn new(title: &str) -> Typed {
+        Typed { line: title.to_owned(), had: std::iter::once(0..title.len()).collect(), before: Vec::new() }
+    }
+
+    pub fn line(&self) -> &str {
+        &self.line
+    }
+
+    /// The field has another text now, with the cursor at `caret`. `undone`
+    /// when that is because typing was taken back.
+    pub fn now(&mut self, line: &str, caret: usize, undone: bool) {
+        if line == self.line {
+            return;
+        }
+        let known = || self.before.iter().rfind(|(l, _)| l == line).map(|(_, had)| had.clone());
+        let had = undone.then(known).flatten().unwrap_or_else(|| self.kept(line, caret));
+        self.before.push((std::mem::replace(&mut self.line, line.to_owned()), std::mem::replace(&mut self.had, had)));
+    }
+
+    /// Where the letters it had are in `line`. One piece of the text was
+    /// replaced, and the cursor is after what came for it.
+    fn kept(&self, line: &str, caret: usize) -> Ranges {
+        let was = &*self.line;
+        let alike = |a: &str, b: &str| a.chars().zip(b.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum::<usize>();
+        let (from, after) = match line.get(caret..).and_then(|after| Some((was.strip_suffix(after)?, after))) {
+            Some((before, after)) => (alike(before, &line[..caret]), after.len()),
+            None => {
+                let from = alike(was, line);
+                let after = was[from..].chars().rev().zip(line[from..].chars().rev()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
+                (from, after)
+            }
+        };
+        let (old, new) = (was.len() - after, line.len() - after);
+        let ahead = self.had.iter().map(|r| r.start..r.end.min(from));
+        let behind = self.had.iter().map(|r| r.start.max(old)..r.end).filter(|r| !r.is_empty()).map(|r| r.start - old + new..r.end - old + new);
+        ahead.chain(behind).filter(|r| !r.is_empty()).collect()
+    }
+
+    /// The line with only the words to read in it. The others are as long as
+    /// they were and say nothing. A word is read when all of it was typed, or a
+    /// letter or a figure, or the sign before it: a comma after a day isn't
+    /// enough.
+    pub fn seen(&self) -> String {
+        let mut out = String::with_capacity(self.line.len());
+        for piece in self.line.split_inclusive(|c: char| c.is_whitespace() || c == ',') {
+            let word = piece.trim_end_matches(|c: char| c.is_whitespace() || c == ',');
+            let at = out.len();
+            let typed = |i: usize| !self.had.iter().any(|r| r.contains(&(at + i)));
+            if word.char_indices().all(|(i, _)| typed(i)) || word.char_indices().any(|(i, c)| (c.is_alphanumeric() || i == 0 && SIGNS.contains(&c)) && typed(i)) {
+                out.push_str(word);
+            } else {
+                out.push_str(&HAD.repeat(word.len()));
+            }
+            out.push_str(&piece[word.len()..]);
+        }
+        out
+    }
+}
+
+/// `whole` is the line, and `line` as much of it as is read.
+fn within(whole: &str, line: &str, w: &World, c: &Context, into: Option<&str>, meant: &Meant) -> Quick {
     let mut q = Quick::default();
     let plain = &meant.plain;
-    let about = about(line).filter(|_| !plain.iter().any(|p| p == ABOUT)).map(|i| line.split_at(i));
-    let line = about.map_or(line, |(before, _)| before);
+    let about = about(line).filter(|_| !plain.iter().any(|p| p == ABOUT)).map(|i| whole.split_at(i));
+    let (line, whole) = about.map_or((line, whole), |(before, _)| (&line[..before.len()], before));
     let is_plain = |span: &Range<usize>| plain.iter().any(|p| *p == line[span.clone()]);
     let mut at = 0;
     let starts: Vec<usize> = line.char_indices().filter(|(i, ch)| !ch.is_whitespace() && line[..*i].chars().next_back().is_none_or(char::is_whitespace)).map(|(i, _)| i).collect();
@@ -255,13 +349,13 @@ pub fn read(line: &str, w: &World, c: &Context, into: Option<&str>, meant: &Mean
         q.marks.push(Mark { span, kind: Kind::Duration });
     }
     q.marks.sort_by_key(|m| m.span.start);
-    let mut left = String::with_capacity(line.len());
+    let mut left = String::with_capacity(whole.len());
     let mut from = 0;
     for m in &q.marks {
-        left.push_str(&line[from..m.span.start]);
+        left.push_str(&whole[from..m.span.start]);
         from = m.span.end;
     }
-    left.push_str(&line[from..]);
+    left.push_str(&whole[from..]);
     q.title = left.split_whitespace().collect::<Vec<_>>().join(" ");
     if let Some((before, said)) = about {
         q.description = said[ABOUT.len()..].trim().to_owned();

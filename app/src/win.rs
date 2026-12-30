@@ -40,6 +40,7 @@ use crate::{
     list::{self, Line},
     lit,
     motion::{self, Here, Slide, Tick},
+    quick::SavedTitle,
     say, side,
     sizes::{self, Sizes, Spacing, sized},
     words::{self, count, w},
@@ -216,6 +217,15 @@ impl Settings {
 
 static SHARED: Mutex<Option<Settings>> = Mutex::new(None);
 
+/// Which title is typed in. In a card it can be both.
+#[derive(Clone, Copy)]
+pub enum Which {
+    /// That of a task: the open one, or in its row.
+    Own,
+    /// That of a new subtask, in the card of its task.
+    Subtask,
+}
+
 /// What follows once an edit is on the disk.
 #[derive(Debug, Clone, PartialEq)]
 pub enum After {
@@ -232,7 +242,7 @@ pub enum After {
     /// The comment field empties, but for what was typed since.
     Said(card::Of, String),
     /// It was typed in the subtask line of this task.
-    Subtask(Id, String),
+    Subtask(Id, String, SavedTitle),
     Place(Place),
 }
 
@@ -381,7 +391,7 @@ pub struct Main {
     /// What was said of the line's words.
     meant: Meant,
     pub search: Child<TextField>,
-    pub renaming: Option<(Id, Child<TextField>)>,
+    pub renaming: Option<(Id, crate::quick::Title)>,
 
     pub card: Option<Card>,
     /// When a card rose over the list, or went from it.
@@ -574,10 +584,10 @@ fn entry_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
 /// A title that is changed in its row.
 fn name_field(text: &str, cx: &mut Cx<Main>) -> Child<TextField> {
     let f = text_field(cx, |f| f.name(w("Title")).no_controls().font_size(sized().plain()).max_len(edit::TITLE).with_text(text));
-    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| {
-        if matches!(e, TextFieldEvent::Entered) {
-            v.renamed(cx);
-        }
+    cx.subscribe(&f, |v: &mut Main, e: &TextFieldEvent, cx| match e {
+        TextFieldEvent::Changed => v.reread_title(Which::Own, cx),
+        TextFieldEvent::Entered => v.renamed(cx),
+        _ => {}
     });
     f
 }
@@ -778,7 +788,7 @@ impl Main {
             return;
         }
         if was.text() != to.text() {
-            for f in std::iter::once(&self.entry).chain(self.renaming.as_ref().map(|(_, f)| f)) {
+            for f in std::iter::once(&self.entry).chain(self.renaming.as_ref().map(|(_, t)| &t.field)) {
                 refit_field(f, to.plain(), cx);
             }
             card::refit(self, cx);
@@ -807,8 +817,8 @@ impl Main {
             f.set_hint(w("Search tasks, projects, labels and comments"), cx);
         });
         self.entry.update(cx, |f, cx| f.set_name(w("New Task"), cx));
-        if let Some((_, f)) = &self.renaming {
-            f.update(cx, |f, cx| f.set_name(w("Title"), cx));
+        if let Some((_, t)) = &self.renaming {
+            t.field.update(cx, |f, cx| f.set_name(w("Title"), cx));
         }
         card::respeak(self, cx);
         self.rework(cx);
@@ -1561,7 +1571,7 @@ impl Main {
 
     /// The grounds of the words that were understood, for under the line.
     pub fn understood(&self, cx: &WindowCx) -> Option<Element> {
-        lit::under(self.entry.read(cx).text(), &self.typed.marks, sized().plain(), Some(&self.over))
+        lit::under(self.entry.read(cx).text(), &self.typed.marks, (crate::marks::plain(), sized().plain()), Some(&self.over))
     }
 
     /// Puts an offered name in the line.
@@ -1923,27 +1933,85 @@ impl Main {
             return;
         }
         let Some(t) = self.on.as_ref().and_then(|id| self.book.shown.tasks.get(id)).cloned() else { return };
-        if !self.may_change(&t.project) || self.is_board() {
+        if !self.may_change(&t.project) || self.is_board() || self.is_calendar() {
             return;
         }
         let field = name_field(&t.title, cx);
         field.update(cx, |f, cx| f.select_all_text(cx));
         field.focus(cx);
-        self.renaming = Some((t.id.clone(), field));
+        self.renaming = Some((t.id.clone(), crate::quick::Title::new(field, &t.title)));
         cx.invalidate();
     }
 
     pub fn renamed(&mut self, cx: &mut Cx<Self>) {
-        let Some((id, field)) = self.renaming.take() else { return };
-        let title = field.read(cx).text().trim().to_owned();
-        if let Some(t) = self.book.shown.tasks.get(&self.book.now(&id))
-            && !title.is_empty()
-            && title != t.title
+        let Some((id, title)) = self.renaming.take() else { return };
+        self.retitle(&id, title, cx);
+        self.focus.focus(cx);
+        cx.invalidate();
+    }
+
+    /// The title that is typed in, and the task it is of or comes under.
+    pub fn titling(&mut self, which: Which) -> Option<(Id, &mut crate::quick::Title)> {
+        if let Which::Subtask = which {
+            let c = self.card.as_mut()?;
+            return Some((c.task().cloned()?, c.subtask.as_mut()?));
+        }
+        if self.card.as_ref().is_some_and(|c| c.title.is_some()) {
+            let c = self.card.as_mut()?;
+            return Some((c.task().cloned()?, c.title.as_mut()?));
+        }
+        self.renaming.as_mut().map(|(id, t)| (id.clone(), t))
+    }
+
+    /// Reads what was typed in a title.
+    pub fn reread_title(&mut self, which: Which, cx: &mut Cx<Self>) {
+        let (book, context) = (self.book.clone(), self.context());
+        if let Some((id, title)) = self.titling(which)
+            && let Some(t) = book.shown.tasks.get(&book.now(&id))
         {
-            let step = edit::title(t, &title);
+            title.reread(&book.shown, &context, &t.project, cx);
+            cx.invalidate();
+        }
+    }
+
+    /// A title as it was typed becomes the task's, with what its words say.
+    pub fn retitle(&mut self, id: &Id, mut title: crate::quick::Title, cx: &mut Cx<Self>) {
+        let (book, context) = (self.book.clone(), self.context());
+        let Some(t) = book.shown.tasks.get(&book.now(id)) else { return };
+        title.reread(&book.shown, &context, &t.project, cx);
+        let said: String = title.said().chars().take(edit::TITLE).collect();
+        let step = edit::retitle(&book.shown, t, &said, &title.read);
+        if !step.is_empty() {
             self.change(step, After::Step, cx);
         }
-        self.focus.focus(cx);
+    }
+
+    /// Puts an offered name in the title.
+    pub fn take_title_name(&mut self, which: Which, i: usize, cx: &mut Cx<Self>) {
+        if let Some((_, title)) = self.titling(which) {
+            title.take(i, cx);
+        }
+        self.reread_title(which, cx);
+    }
+
+    /// A click on a word of the title that was read makes it an ordinary one.
+    pub fn unread_title_word(&mut self, which: Which, cx: &mut Cx<Self>) {
+        if self.titling(which).is_some_and(|(_, t)| t.unread_word(cx)) {
+            self.reread_title(which, cx);
+        }
+    }
+
+    /// A key in the title while names are offered under it.
+    pub fn title_key(&mut self, which: Which, e: &KeyDownEvent, cx: &mut Cx<Self>) {
+        let Some((_, title)) = self.titling(which) else { return };
+        let (key, Some(names)) = (e.keystroke.key.as_str(), title.names.as_mut()) else { return };
+        match names.key(key) {
+            _ if key == "escape" => title.names = None,
+            Some(Some(i)) => self.take_title_name(which, i, cx),
+            Some(None) => {}
+            None => return,
+        }
+        cx.stop_propagation();
         cx.invalidate();
     }
 
@@ -2378,7 +2446,7 @@ impl View for Main {
                 self.lingering.clear();
                 match after {
                     After::Added(id) => self.put_back(&id, cx),
-                    After::Subtask(over, line) => card::put_back(self, &over, line, cx),
+                    After::Subtask(over, line, was) => card::put_back(self, &over, line, was, cx),
                     _ => {}
                 }
                 self.rework(cx);
@@ -3023,7 +3091,7 @@ impl View for Main {
                 self.command(&c, cx);
             }
         } else {
-            card::keep(self, cx);
+            card::keep_behind(self, cx);
             crate::find::keep(self);
         }
     }

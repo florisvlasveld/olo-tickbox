@@ -280,7 +280,7 @@ the window closes, and Todoist doesn't hear of it. Fold All hides them again.
 | Click, Return | Opens the task's card |
 | Click the circle, Space, `E` | Completes it. A repeating one moves to its next date |
 | Click the date | Opens the date panel beside the row |
-| F2, ⌘E | Changes the title in the row |
+| F2, ⌘E | Changes the title in the row, and reads what is typed in it |
 | ⇧Return | Opens the task in its own window |
 | ⌘ click, ⇧ click, `X` | Chooses several |
 | ↑ ↓, `K` `J` | Moves the focus through the rows and opens nothing. The keys and menus act on the row with the focus |
@@ -575,7 +575,8 @@ what was typed in the other. A click between the two slashes makes them ordinary
 text.
 
 `#`, `/`, `@`, `+` and `!` open a list of names under the line, also where a
-task is typed in a list, a board, a table or a calendar. A list and a board
+task is typed in a list, a board, a table or a calendar, and a subtask in an open
+task. The words are marked in all of them. A list, a board and an open task
 scroll until all of it shows. In a table and a calendar it stands above the line
 when there is no room below. Tab or Return takes a name.
 
@@ -583,6 +584,20 @@ When two on the list have one name, each says what it is under, and a person
 their address. The task goes to the one that was taken. A name that is typed in
 full is the project the task is made in when that has the name, and else the
 first in the sidebar.
+
+**The title of a task that is there already** reads what is typed in it in the
+same way, with the same marks and names: in an open task, and with F2 in a list
+or a table. Only what is typed then is read. The words the title had stay in it,
+also when they are a date, so "Print the recipe of Wednesday" doesn't get a date
+because something else in it is changed. A word is typed when a letter of it is,
+or the sign before it. A comma behind it isn't enough.
+
+The words leave the title when it is saved, and all that they set is one step for
+Undo. A date replaces the one the task has, also a repeating one. Labels are
+added to those it has, and what follows a ` // ` comes under its description. When
+nothing but such words is left, the title stays what it was. A title with words
+that were understood stays open while another window is in front, because the last
+of them may be half a label.
 
 Return adds the task, from the description too. ⌘Return adds it and opens it.
 Escape closes, and asks only when more than the title was typed.
@@ -803,6 +818,8 @@ Tuesday, and doesn't complete the task at the "e". Esc closes a panel that is
 still opening.
 
 ### Quick Find
+
+![Quick Find](pictures/quick-find.png)
 
 ⌘K opens a field over the middle of the window, as in Todoist, with a list under it.
 `/`, `F` and the magnifier in the sidebar open the same one. It finds tasks, places

@@ -7,7 +7,7 @@ use jiff::{Zoned, civil::date, tz::TimeZone};
 use serde_json::json;
 use tickbox_core::{
     model::{At, Due, Label, Member, Person, Project, Remind, Section, World},
-    quick::{self, Kind, Meant},
+    quick::{self, Kind, Meant, Typed},
     when::{self, Context, What},
 };
 
@@ -649,6 +649,112 @@ fn a_description_follows_its_sign() {
 fn a_word_can_be_made_ordinary() {
     let q = quick::read("Today is the day p1", &world(), &context("en"), None, &Meant { plain: vec!["Today".into()], ..Meant::default() });
     assert_eq!((q.title.as_str(), q.due.is_none(), q.priority), ("Today is the day", true, Some(4)));
+}
+
+/// A title with a cursor, as its field has it.
+struct Title {
+    typed: Typed,
+    at: usize,
+}
+
+impl Title {
+    fn new(title: &str) -> Title {
+        Title { typed: Typed::new(title), at: title.len() }
+    }
+
+    /// The cursor goes right before the last of these words.
+    fn before(mut self, words: &str) -> Title {
+        self.at = self.typed.line().rfind(words).unwrap();
+        self
+    }
+
+    /// Letter by letter. A "<" takes back the one before the cursor.
+    fn types(mut self, text: &str) -> Title {
+        for c in text.chars() {
+            let mut line = self.typed.line().to_owned();
+            if c == '<' {
+                self.at = line[..self.at].char_indices().next_back().unwrap().0;
+                line.remove(self.at);
+            } else {
+                line.insert(self.at, c);
+                self.at += c.len_utf8();
+            }
+            self.typed.now(&line, self.at, false);
+        }
+        self
+    }
+
+    fn pastes(mut self, text: &str) -> Title {
+        let mut line = self.typed.line().to_owned();
+        line.insert_str(self.at, text);
+        self.at += text.len();
+        self.typed.now(&line, self.at, false);
+        self
+    }
+
+    fn undoes_to(mut self, line: &str) -> Title {
+        self.typed.now(line, line.len(), true);
+        self.at = line.len();
+        self
+    }
+
+    fn read(&self) -> quick::Quick {
+        quick::reread(&self.typed, &world(), &context("nl"), Some("k"), &Meant::default())
+    }
+
+    /// The words that are read.
+    fn marks(&self) -> Vec<String> {
+        self.read().marks.iter().map(|m| self.typed.line()[m.span.clone()].to_owned()).collect()
+    }
+}
+
+/// While a title is changed, what is typed in it is read as in a new line.
+/// The words it had stay in it, also those that are a date.
+#[test]
+fn only_what_is_typed_in_a_title_is_read() {
+    let old = "Recept woensdag afdrukken in kleur tomorrow";
+    let none: [&str; 0] = [];
+    let t = || Title::new(old);
+    assert_eq!(t().marks(), none);
+    let q = t().types(" p1").read();
+    assert_eq!((q.title.as_str(), q.priority, q.due), (old, Some(4), None));
+    // At two places, with one that it had between them.
+    let two = t().types(" @bureau").before("Recept").types("morgen ");
+    assert_eq!(two.marks(), ["morgen", "@bureau"]);
+    let q = two.read();
+    assert_eq!((q.title.as_str(), q.due.unwrap().at.unwrap().date().as_str(), q.labels), (old, "2025-10-21", vec!["bureau".to_owned()]));
+    assert_eq!(t().before("afdrukken").pastes("vrijdag 9:00 ").marks(), ["vrijdag 9:00"]);
+    // The same word again, before the one that was there.
+    let again = Title::new("tomorrow").before("tomorrow").types("tomorrow ");
+    assert_eq!((again.marks(), again.read().marks[0].span.clone()), (vec!["tomorrow".to_owned()], 0..8));
+
+    // A word is typed when a part of it is. What stands beside it isn't one.
+    assert_eq!(t().types("<<<<rrow").marks(), ["tomorrow"]);
+    assert_eq!(Title::new("Bel morge").types("n").marks(), ["morgen"]);
+    for beside in [",", ".", "?", " ", "x<", " x<<"] {
+        assert_eq!(t().types(beside).marks(), none, "{beside:?}");
+        assert_eq!(t().before(" afdrukken").types(beside).marks(), none, "{beside:?}");
+    }
+    // A sign before a word that was there is about that word.
+    assert_eq!(Title::new("Paint Kitchen").before("Kitchen").types("#").read().project.as_deref(), Some("k"));
+    assert_eq!(Title::new("Paint cabinets").before("cabinets").types("/").read().section.as_deref(), Some("c"));
+
+    // Less of a title types nothing, and neither does Undo.
+    assert_eq!(Title::new("Bel morgens").types("<").marks(), none);
+    assert_eq!(t().types("<<<<<<<<").undoes_to(old).marks(), none);
+    assert_eq!(t().types("<<<<<<<<").undoes_to(old).types(" p2").marks(), ["p2"]);
+    assert_eq!(t().types(" p1 p2<<<").undoes_to(&format!("{old} p1 p2")).marks(), ["p1", "p2"]);
+
+    // Where it had nothing, all of it is read, as in a new line.
+    for line in ["Paint every mon & thu 9:00 #Kitchen", "Paint - tomorrow // the door, twice", "Bel ann ! 30m", "p1, tomorrow"] {
+        assert_eq!(Title::new("").types(line).read(), quick::read(line, &world(), &context("nl"), Some("k"), &Meant::default()), "{line}");
+    }
+
+    // A "//" that it had is a part of it.
+    let q = Title::new("Paint // the door").types(" morgen").read();
+    assert_eq!((q.title.as_str(), q.description.as_str(), q.due.is_some()), ("Paint // the door", "", true));
+    let q = Title::new("Paint woensdag the door").before("the").types("// ").read();
+    assert_eq!((q.title.as_str(), q.description.as_str(), q.due), ("Paint woensdag", "the door", None));
 }
 
 #[test]

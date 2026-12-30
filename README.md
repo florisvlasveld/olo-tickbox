@@ -20,6 +20,8 @@ part of Olo either, and Olo's authors don't make it.
 | An open task, here in dark | A project as a board |
 | ![Upcoming as a week](docs/pictures/week.png) | ![Quick Add](docs/pictures/quick-add.png) |
 | Upcoming as a week | Quick Add |
+| ![Quick Find](docs/pictures/quick-find.png) | ![A project as a table](docs/pictures/table.png) |
+| Quick Find | A project as a table |
 
 ## Install
 
@@ -83,6 +85,10 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
   added with a click. Quick Add reads dates in English, Dutch, German and Spanish
   without a network. A date in another language goes to Todoist as you typed it,
   and Todoist reads it.
+- Change a title (click it in an open task, or press F2 in a list), and what you
+  type in it is read in the same way: `tomorrow` sets the date, `p1` the priority.
+  Words that were in the title already stay in it. A click on a marked word makes
+  it plain text.
 - Tickbox Quick Add is also an application of its own, so you can start it
   from Olo's palette while Tickbox is closed.
 - Todoist's single keys work while you aren't typing: T for the date, 1 to 4

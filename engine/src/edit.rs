@@ -10,6 +10,7 @@ use crate::{
     command::{Command, new_id},
     key,
     model::{Due, Duration, Filter, Folder, Id, Label, Note, Notice, Person, Project, Remind, Section, Spot, Status, Task, ViewOption, World},
+    quick::Quick,
 };
 
 /// What a step was, for "Undo …".
@@ -286,10 +287,14 @@ fn due_json(d: Option<&Due>) -> Value {
     d.map_or(Value::Null, Due::json)
 }
 
+fn dated(t: &Task, due: Option<&Due>) -> Step {
+    Step::both(Did::Date, update("item_update", &t.id, json!({ "due": due_json(due) })), update("item_update", &t.id, json!({ "due": due_json(t.due.as_ref()) })))
+}
+
 /// Gives a task a date, or takes it away. A task that gets a time and has
 /// no reminder gets the account's automatic one, as in Todoist's apps.
 pub fn due(w: &World, t: &Task, due: Option<Due>) -> Step {
-    let mut step = Step::both(Did::Date, update("item_update", &t.id, json!({ "due": due_json(due.as_ref()) })), update("item_update", &t.id, json!({ "due": due_json(t.due.as_ref()) })));
+    let mut step = dated(t, due.as_ref());
     let timed = |d: &Due| matches!(d.at, Some(crate::model::At::Local(_) | crate::model::At::Fixed(..)));
     let had = t.due.as_ref().is_some_and(timed);
     if due.as_ref().is_some_and(timed) && !had && w.user.auto_reminder >= 0 && w.reminders_of(&t.id).is_empty() {
@@ -327,6 +332,50 @@ pub fn label(w: &World, t: &Task, name: &str, on: bool) -> Step {
         step.forward.insert(0, Command::making("label_add", &new_id(), json!({ "name": name })));
     }
     step
+}
+
+/// A title that was changed, and what the words typed in it say of the task:
+/// `q` has those. A field they say nothing of stays as it is, and so does the
+/// title when nothing is left of it.
+pub fn retitle(w: &World, t: &Task, new: &str, q: &Quick) -> Step {
+    let mut all = Vec::new();
+    if !new.is_empty() && new != t.title {
+        all.push(title(t, new));
+    }
+    if !q.description.is_empty() {
+        // (What was typed never hides what was there.)
+        let was = t.description.trim_end();
+        all.push(description(t, &if was.is_empty() { q.description.clone() } else { format!("{was}\n{}", q.description) }));
+    }
+    let to = match (&q.section, &q.project) {
+        (Some(s), _) => (t.section.as_ref() != Some(s)).then(|| To::Section(s.clone())),
+        (None, Some(p)) => (t.project != *p).then(|| To::Project(p.clone())),
+        (None, None) => None,
+    };
+    all.extend(to.and_then(|to| move_to(w, t, &to, None)));
+    match &q.due {
+        // (A reminder that was typed comes in place of the automatic one.)
+        Some(d) if t.due.as_ref() != Some(d) => all.push(if q.reminders.is_empty() { due(w, t, Some(d.clone())) } else { dated(t, Some(d)) }),
+        None if q.undated && t.due.is_some() => all.push(due(w, t, None)),
+        _ => {}
+    }
+    if let Some(d) = q.deadline.filter(|d| t.deadline != Some(*d)) {
+        all.push(deadline(t, Some(d)));
+    }
+    if let Some(m) = q.minutes.map(Duration::minutes).filter(|m| t.duration != Some(*m)) {
+        all.push(duration(t, Some(m)));
+    }
+    if let Some(p) = q.priority.filter(|p| t.priority != *p) {
+        all.push(priority(t, p));
+    }
+    all.extend(q.labels.iter().filter(|l| !t.labels.contains(l)).map(|l| label(w, t, l, true)));
+    if let Some(p) = q.who.as_ref().filter(|p| t.responsible.as_ref() != Some(p)) {
+        all.push(assign(t, Some(p)));
+    }
+    let has: Vec<Remind> = w.reminders_of(&t.id).iter().map(|r| r.when.clone()).collect();
+    all.extend(q.reminders.iter().filter(|r| !has.contains(r)).map(|r| remind(t, r)));
+    // (One change has its own name in the menu.)
+    if all.len() == 1 { all.remove(0) } else { Step::all(Did::Change, all) }
 }
 
 /// Completes a task: a repeating one goes to its next date, which Todoist
