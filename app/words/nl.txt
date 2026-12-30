@@ -585,9 +585,6 @@ Labels van {} taken
 Go To
 Ga naar
 
-Nothing has that name.
-Niets heeft die naam.
-
 Quick Add
 Snel toevoegen
 
@@ -857,9 +854,6 @@ Er een subtaak van maken, of juist niet meer
 
 New Task Here
 Nieuwe taak hier
-
-Go To…
-Ga naar…
 
 Layout:
 Layout:
@@ -2010,3 +2004,30 @@ Nog geen opmerkingen. Schrijf hieronder de eerste.
 
 No comments yet.
 Nog geen opmerkingen.
+
+Quick Find
+Snel zoeken
+
+Quick Find…
+Snel zoeken…
+
+Recently Viewed
+Onlangs bekeken
+
+Find a task, a project or a command
+Zoek een taak, een project of een opdracht
+
+All Results
+Alle resultaten
+
+Find a project
+Een project zoeken
+
+Find a label
+Een label zoeken
+
+Find a section
+Een sectie zoeken
+
+Priority…
+Prioriteit…

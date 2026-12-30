@@ -24,6 +24,7 @@ TOKEN = re.search(r'pub const TOKEN: &str = "([^"]+)"', (HERE / "engine/src/stan
 ENTER, ESC, TAB, BACKSPACE, DOWN, UP, CTRL, SUPER, SHIFT, Z, X, S, Y = 28, 1, 15, 14, 108, 103, 29, 125, 42, 44, 45, 31, 21
 LEFT, RIGHT, PLUS, MINUS, ZERO = 105, 106, 13, 12, 11
 A, V, HOME = 30, 47, 102
+F, G, K, L, P, SLASH = 33, 34, 37, 38, 25, 53
 
 
 NAMES = set()
@@ -763,6 +764,10 @@ def escape_closes_every_panel():
         t.wait(f"{title} with the keyboard", lambda: (t.d.window(title) or {}).get("focused") or (t.panel(title) or {}).get("active"))
         t.key(1)
         t.wait(f"{title} closed", lambda: not t.d.window(title) and not t.panel(title))
+    t.do("quick-find", "Tickbox")
+    t.wait("Quick Find", lambda: (t.panel("Quick Find") or {}).get("active"))
+    t.key(ESC)
+    t.wait("it closed", lambda: not t.panel("Quick Find"))
     # And one that hangs at a task, also after a click in it.
     t.do("show:#Kitchen")
     t.press("ListItem", "Order the tiles")
@@ -1505,7 +1510,8 @@ def a_calendar_moves_what_is_dragged():
     t.do("calendar-days:0")
     before = due("Call the plumber about the tap")
     flag = t.wait("the deadline", lambda: next((n for n in t.nodes() if n["role"] == "ListItem" and "Call the plumber" in n["name"] and "Deadline" in (n.get("value") or "")), None))
-    there = t.node("Cell", f"{morning.day} ")
+    # (With its month: a month also shows days of the one before.)
+    there = t.node("Cell", f"{morning.day} {morning:%B}")
     t.drag(flag, (there["x"] + 40, there["y"] + there["height"] - 6))
     t.wait("the deadline today", lambda: t.tasks(flag["name"])[0]["deadline"]["date"] == today)
     assert due(flag["name"]) == before
@@ -1568,7 +1574,8 @@ def a_calendar_fits_a_small_window():
     t.do("layout:calendar")
     # There is room for three of the seven days, and the header says which.
     here = datetime.now()
-    days = lambda: [n["name"] for n in t.nodes() if n["role"] == "Heading" and re.match(r"\w+, \d+ \w+$", n["name"])]
+    # (At the end of December one of them has the next year with it.)
+    days = lambda: [n["name"] for n in t.nodes() if n["role"] == "Heading" and re.match(r"\w+, \d+ \w+( \d{4})?$", n["name"])]
     t.wait("three days", lambda: len(days()) == 3)
     t.sees(f"{here.day} to " if (here + timedelta(days=2)).month == here.month else f"{here.day} ")
     # A month too tall for the window opens at this week, and the arrow
@@ -2378,13 +2385,184 @@ def the_sidebar_begins_with_a_new_task_and_search():
     t.wait("Quick Add", lambda: t.d.window("Quick Add"))
     t.key(ESC)
     t.wait("it gone", lambda: not t.d.window("Quick Add"))
-    t.press("Button", "Search")
+    t.press("Button", "Quick Find")
     t.type("radishes")
-    t.sees("Sow the radishes")
+    t.sees("Sow the radishes", title="Quick Find")
+    t.key(ESC)
+    t.wait("the list gone", lambda: not t.panel("Quick Find"))
     # They stay there when the places under them scroll.
     new = t.node("Button", "New Task")
     inbox = t.node("ListItem", "Inbox")
     assert new["y"] + new["height"] < inbox["y"], (new, inbox)
+
+
+def found(t):
+    """What Quick Find lists: the headings, and under each its rows."""
+    out = []
+    for n in t.nodes("Quick Find"):
+        if n["role"] == "Heading":
+            out.append((n["name"], []))
+        elif n["role"] == "ListItem":
+            if not out:
+                out.append(("", []))
+            out[-1][1].append(f"{n['name']} {n.get('value') or ''}".strip())
+    return dict(out)
+
+
+def finds(t, group, name):
+    """Waits for a row under a heading. (Its name goes on with what stands
+    at the right.)"""
+    return t.wait(f"{name} under {group}", lambda: next((x for x in found(t).get(group, []) if x.startswith(name)), None))
+
+
+@test
+def quick_find_opens_with_the_command_key_and_completes_nothing():
+    t = yield T("quickfind")
+    t.app()
+    t.do("show:#Kitchen")
+    t.press("ListItem", "Order the tiles")
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    # What is typed right behind the keys is for the field: an E alone
+    # completes the task that the keys are on.
+    t.key(SUPER, K)
+    t.type("e")
+    t.wait("the field with it", lambda: any(n.get("value") == "e" for n in t.nodes("Quick Find")))
+    t.key(BACKSPACE)
+    finds(t, "Go To", "Inbox")
+    t.key(ESC)
+    t.wait("it gone", lambda: not t.panel("Quick Find"))
+    # The same with / and F.
+    for key in (SLASH, F):
+        t.key(key)
+        t.type("e")
+        t.wait("the field with it", lambda: any(n.get("value") == "e" for n in t.nodes("Quick Find")))
+        t.key(ESC)
+        t.wait("it gone", lambda: not t.panel("Quick Find"))
+    assert not t.commands(), t.commands()
+
+
+@test
+def quick_find_finds_a_task_a_place_and_a_command():
+    t = yield T("qfkinds")
+    t.app()
+    t.do("place:inbox")
+    title = lambda: next((n["name"] for n in t.nodes() if n["role"] == "Heading"), "")
+    # A task: Return opens it over the list that was there.
+    t.key(SUPER, K)
+    t.type("the t")
+    row = finds(t, "Tasks", "Order the tiles")
+    assert "Kitchen" in row, row
+    # (The one that is named so is the first, whatever its priority.)
+    t.key(ESC)
+    t.wait("it gone", lambda: not t.panel("Quick Find"))
+    t.key(SUPER, K)
+    t.type("water the t")
+    t.wait("the tomatoes first", lambda: found(t).get("Tasks", [""])[0].startswith("Water the tomatoes"))
+    t.key(ESC)
+    t.wait("it gone", lambda: not t.panel("Quick Find"))
+    t.key(SUPER, K)
+    t.type("order the t")
+    t.wait("the tiles first", lambda: found(t).get("Tasks", [""])[0].startswith("Order the tiles"))
+    t.key(ENTER)
+    t.wait("the open task", lambda: t.node("Dialog", "") and title() == "Order the tiles")
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    # A place.
+    t.key(SUPER, K)
+    t.type("raised")
+    finds(t, "Go To", "Raised beds")
+    t.key(ENTER)
+    t.wait("the project", lambda: t.node("Heading", "Raised beds"))
+    # A command, about the task the keys are on.
+    t.do("show:#Kitchen")
+    t.key(DOWN)
+    t.key(SUPER, K)
+    t.type("prio")
+    row = finds(t, "Commands", "Priority")
+    assert "Y" in row, f"without its key: {row}"
+    finds(t, "Commands", "Priority 4")
+    t.key(ESC)
+    t.wait("it gone", lambda: not t.panel("Quick Find"))
+    # One that asks for more does that at the task, as it does with its key.
+    t.key(SUPER, K)
+    t.type("labels")
+    t.wait("the command first", lambda: next(iter(found(t))) == "Commands")
+    t.key(ENTER)
+    t.wait("the labels at the task", lambda: t.panel("Labels") and t.hung_at("Labels"))
+    assert not t.d.window("Labels"), "a dialog"
+    t.key(ESC)
+    t.wait("them gone", lambda: not t.panel("Labels"))
+    t.key(SUPER, K)
+    t.type("complete")
+    finds(t, "Commands", "Complete")
+    t.key(ENTER)
+    t.wait("a task completed", lambda: any(c["type"] in ("item_close", "item_complete") for c in t.commands()))
+    # It isn't found any more, and what is completed is one row away.
+    t.key(SUPER, K)
+    t.type("order the tiles")
+    t.wait("no open task", lambda: "Nothing found for “order the tiles”." in found(t))
+    t.key(ENTER)
+    t.wait("Search with what is completed", lambda: t.node("ListItem", "Order the tiles") or t.node("Row", "Order the tiles"))
+
+
+@test
+def quick_find_has_what_was_looked_at_last():
+    t = yield T("qfrecent")
+    p = t.app()
+    t.do("show:#Kitchen")
+    t.press("ListItem", "Pick the handles")
+    t.wait("it open", lambda: t.node("Dialog", ""))
+    t.key(ESC)
+    t.wait("the list alone", lambda: not t.node("Dialog", ""))
+    t.do("place:upcoming")
+    def last(*want):
+        t.key(SUPER, K)
+        t.wait(f"{want} looked at last", lambda: len(r := found(t).get("Recently Viewed", [])) >= len(want) and all(x.startswith(w) for x, w in zip(r, want)))
+        t.key(ESC)
+        t.wait("it gone", lambda: not t.panel("Quick Find"))
+    # (Upcoming is what shows now, and Kitchen showed after the task.)
+    last("Kitchen", "Pick the handles", "Today")
+    # And it is still known when the app comes back.
+    t.do("place:inbox")
+    last("Upcoming", "Kitchen", "Pick the handles")
+    t.do("quit")
+    p.wait(20)
+    t.app()
+    t.do("place:label:phone")
+    t.key(SUPER, K)
+    t.wait("the old ones", lambda: any(x.startswith("Pick the handles") for x in found(t).get("Recently Viewed", [])))
+    t.key(ESC)
+
+
+@test
+def quick_find_lists_projects_labels_or_sections_alone():
+    t = yield T("qfkind")
+    t.app()
+    for key, sign, group, name in ((P, "#", "Projects", "Garden"), (L, "@", "Labels", "phone"), (SLASH, "/", "Sections", "Cabinets")):
+        t.key(G)
+        t.key(key)
+        finds(t, group, name)
+        assert any(n.get("value") == sign for n in t.nodes("Quick Find")), t.nodes("Quick Find")
+        assert list(found(t)) == [group], found(t)
+        t.type(name[:4].lower())
+        t.wait(f"{name} first", lambda: found(t).get(group, [""])[0].startswith(name))
+        t.key(ENTER)
+        t.wait("it gone", lambda: not t.panel("Quick Find"))
+        t.sees({"Garden": "Garden", "phone": "phone", "Cabinets": "Pick the handles"}[name])
+    # Nothing by that name.
+    t.do("quick-find:#zzz")
+    t.sees("Nothing found for “#zzz”.", title="Quick Find")
+
+
+@test
+def quick_find_finds_a_task_by_its_link():
+    t = yield T("qflink")
+    t.app()
+    id = t.tasks("Sow the radishes")[0]["id"]
+    t.do(f"quick-find:https://app.todoist.com/app/task/sow-the-radishes-{id}")
+    finds(t, "Tasks", "Sow the radishes")
 
 
 @test
@@ -2397,7 +2575,7 @@ def search_stays_in_the_narrowest_sidebar_in_a_long_language():
     settings.write_text(json.dumps({"sidebar_width": 140.0}))
     t.start()
     t.wait("the window", t.d.window)
-    find = t.still("the magnifier", lambda: t.node("Button", "Rechercher"))
+    find = t.still("the magnifier", lambda: t.node("Button", "Recherche rapide"))
     assert find["x"] + find["width"] <= 140, find
 
 

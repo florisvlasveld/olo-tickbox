@@ -88,6 +88,10 @@ Olo moves a column past one other at each move of the pointer that it hears,
 and a busy computer hears fewer. So a test holds the title until the column is
 where it should be.
 
+The tests can run in parts at the same time, such as three commands with a third of
+`--list` each. Every test needs a name of its own for its desktop, and `app-test` stops
+at the start when two have the same.
+
 Run `tools/app-test --jobs 8` a few times before a release. On a busy computer
 things happen in another order. Two faults of Tickbox showed only there: a
 snooze that was lost, and a token said to be refused that wasn't.
@@ -103,6 +107,12 @@ and until then the keys still come to the window behind it. What opens a window
 by a single letter goes through `Main::by_letter`, and the field that is typed in
 takes what came too early with `panel::catch_up` in `window_activated`. A new
 panel with a field needs that line too.
+
+The other way round, a panel that closes gives the keyboard back a moment later. A
+command that is chosen in Quick Find comes before that, and a panel that it opens would
+then be a dialog in place of one that hangs at its task. So it waits for
+`window_activated` (`Msg::Found`), or for half a second when the keyboard went
+elsewhere.
 
 `tools/ui-lint` is Olo's lint with Tickbox's windows. In a new build tree it
 needs `cargo build -p olo-fakesound` first: without that it lints nothing, and
@@ -231,7 +241,9 @@ picture's red, green and blue by what `white_point(3600)` gives there: 1,
   says yes as long as that window is there. `panel::Here` counts such panels.
 - Olo's keyboard profiles list Olo's own apps. Our menu keys work, but they
   can't be changed in Preferences and Keyboard Shortcuts… doesn't list the
-  single ones. That is why Tasks ▸ Single Keys… exists.
+  single ones. That is why Tasks ▸ Single Keys… exists. `SINGLE` and `AFTER_G` in
+  `win.rs` say what each one does, and Quick Find shows them from there. The list of
+  Single Keys… is `LETTERS` in `panel.rs`.
 - `ScrollView` with `auto_hide` gives its bar 14 points of what it holds. Text
   that was broken for the full width is then cut, line by line. A column of the
   board has a set width and its bar beside it (`app/src/more.rs`).

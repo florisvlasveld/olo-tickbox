@@ -169,7 +169,7 @@ The rules:
 ### Sidebar
 
 At the top, beside the header, stand New Task, which opens Quick Add, and a
-magnifier for Search. They stay there while the places under them scroll. No
+magnifier for Quick Find. They stay there while the places under them scroll. No
 other place has a magnifier: Filters & Labels has the funnel that each of its
 filters has.
 
@@ -771,14 +771,14 @@ no key show none.
   Quit ⌘Q
 - **Edit**: Undo ⌘Z, Redo ⇧⌘Z (both name the step), Cut, Copy, Paste, Select
   All, Delete… ⌘⌫, Find… ⌘F, Find Again, Find Previous
-- **Item**: Complete ⌘K, Complete for Good, Date ▸ (Today ⌘T, Tomorrow, Next
+- **Item**: Complete (`E`), Complete for Good, Date ▸ (Today ⌘T, Tomorrow, Next
   Week, Postpone, No Date, Other…), Deadline…, Priority ▸, Labels…, Move To…,
   Move Up, Move Down, Reminders…, Assign To ▸, New Subtask, Show Subtasks, New Task Above,
   New Task Below, Duplicate, Copy Link ⇧⌘C, Copy as Text, Open Link (when the title or the
   description has one, and a submenu of them when there are more), Open in New
   Window, Open in Todoist, Activity
 - **Go**: Back ⌘[, Forward ⌘], Inbox ⌘1, Today ⌘2, Upcoming ⌘3, Filters &
-  Labels ⌘4, Completed ⌘5, Go To… ⌘O, Archived Projects, Productivity,
+  Labels ⌘4, Completed ⌘5, Quick Find… ⌘K, Archived Projects, Productivity,
   Activity, Notifications
 - **View**: As List ⌘L, As Board ⌘B, As Calendar, As Table, Display…,
   Show Completed, Fold All, Edit Project…, Comments, Share…, Bigger Text ⌘+, Smaller
@@ -787,21 +787,56 @@ no key show none.
 
 There is no Zoom in View, because the window's tab has it.
 
-Go To… is a field that finds a project, section, label or filter by its name.
-
-Todoist's single letters: `Q` Quick Add, `A` new task, `/` search, `E`
+Todoist's single letters: `Q` Quick Add, `A` new task, `/` or `F` Quick Find, `E`
 complete, `X` choose, `T` date, `⇧T` no date, `D` deadline, `Y` or `1` to `4`
 priority, `L` labels, `V` move, `C` comment (on the project while no task has the
 keyboard), `S` new section, `M` sidebar,
 `⇧R` assign, `⇧V` next layout, `⇧→` and `⇧←` the week after and before (in
 Upcoming and in any calendar), `?` the list of these keys, and `G` followed by `I`,
-`T`, `U`, `V`, `A` (activity), `N` (notifications) or `P` (Go To). Todoist gives
+`T`, `U`, `V`, `A` (activity), `N` (notifications), or by `P`, `L` or `/`, which open Quick Find for a project, a
+label or a section. Todoist gives
 `D`, `P`, `N` and `R` to sorting as well. Here they don't sort.
 
 What a letter opens gets the keyboard a moment later. What is typed on until
 then goes into its field, and never to the task: `T` and "tue" at once is
 Tuesday, and doesn't complete the task at the "e". Esc closes a panel that is
 still opening.
+
+### Quick Find
+
+⌘K opens a field over the middle of the window, as in Todoist, with a list under it.
+`/`, `F` and the magnifier in the sidebar open the same one. It finds tasks, places
+and commands, and Return does the first row. It hangs in the window without a tab, so
+Esc or a press beside it puts it away.
+
+| What is typed | What it lists |
+| --- | --- |
+| Nothing | Recently Viewed (the last five places and tasks, without the one that shows), Go To (the places at the top of the sidebar and in the Go menu) and Commands (those with a key, to learn it) |
+| Some letters | Go To, Commands, Tasks and Comments that have them, at most 6, 6, 8 and 3 |
+| `#`, `@` or `/` | Projects, labels or sections alone, all of them |
+| A task's ID, or a link to it in Todoist | That task |
+
+- A place shows its key or what it is (Label, Filter, or its team) at the right, a task
+  its project, and a command its key: the single letter where there is one, else the
+  one with ⌘.
+- The kind with the best name comes first. That is the whole name, then its beginning,
+  then the beginning of a word in it. What has the letters only inside a word comes
+  after the tasks.
+- Tasks are in Search's order, except that a title that begins with what is typed
+  comes first.
+- All Results, under the tasks, opens Search with the same text. Search Completed
+  Tasks does that with the completed ones too. When nothing else is found it is what
+  Return does.
+- The commands are those of the menus that can be done now, about the task that the
+  keys are on or the ones that are chosen. One that asks for more, such as Labels…,
+  opens its panel at the task. “da” and “prio” give Date… and Priority… first, which
+  ask, so that Return never sets a date by itself.
+- What was looked at last is kept on this computer with the account.
+
+Find… (⌘F) goes straight to Search.
+
+Todoist's Quick Find also takes filter queries and shows the matched letters in bold.
+Ours doesn't.
 
 ## 9. Narrow and tiled windows
 

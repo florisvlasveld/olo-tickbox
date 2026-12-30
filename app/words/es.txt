@@ -585,9 +585,6 @@ Etiquetas de {} tareas
 Go To
 Ir a
 
-Nothing has that name.
-Nada tiene ese nombre.
-
 Quick Add
 Añadido rápido
 
@@ -857,9 +854,6 @@ Convertirla en subtarea, o que deje de serlo
 
 New Task Here
 Nueva tarea aquí
-
-Go To…
-Ir a…
 
 Layout:
 Vista:
@@ -1988,3 +1982,30 @@ Aún no hay comentarios. Escribe el primero abajo.
 
 No comments yet.
 Aún no hay comentarios.
+
+Quick Find
+Búsqueda rápida
+
+Quick Find…
+Búsqueda rápida…
+
+Recently Viewed
+Vistos recientemente
+
+Find a task, a project or a command
+Buscar una tarea, un proyecto o un comando
+
+All Results
+Todos los resultados
+
+Find a project
+Buscar un proyecto
+
+Find a label
+Buscar una etiqueta
+
+Find a section
+Buscar una sección
+
+Priority…
+Prioridad…

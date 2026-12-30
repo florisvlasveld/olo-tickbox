@@ -462,7 +462,7 @@ fn top(v: &Main, cx: &mut Cx<Main>) -> Element {
         .items_center()
         .child(new)
         .child(div().flex_1())
-        .child(tool("side-search", w("Search"), Mark::Loupe, does(cx, "search")))
+        .child(tool("side-search", w("Quick Find"), Mark::Loupe, does(cx, "quick-find")))
         .into_element()
 }
 

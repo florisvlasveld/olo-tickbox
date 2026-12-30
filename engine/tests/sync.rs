@@ -1188,6 +1188,11 @@ fn places_have_their_tasks_in_order() {
     assert_eq!(names(Place::Label("phone".into()), Look::default())[0].1, ["Call the plumber about the tap", "Ask two suppliers for a price", "Ask Mona for the tent"]);
     assert_eq!(names(Place::Search("TILES grey".into()), Look::default())[0].1, ["Order the tiles"]);
     assert_eq!(names(Place::Search("zzz".into()), Look::default()), []);
+    // A task by its ID, and by a link to it, with its title in it or not.
+    let id = &*d.task("Order the tiles").unwrap().id;
+    for text in [id.to_owned(), format!("https://app.todoist.com/app/task/{id}"), format!(" https://app.todoist.com/app/task/order-the-tiles-{id} "), format!("https://todoist.com/app/task/order-the-tiles-{id}?x=1#comment-2")] {
+        assert_eq!(names(Place::Search(text.clone()), Look::default()).first().map(|g| g.1.clone()), Some(vec!["Order the tiles".into()]), "{text}");
+    }
     let c = places::counts(&w, &now);
     assert_eq!((c.inbox, c.overdue, c.labels["phone"]), (3, 2, 3));
 }

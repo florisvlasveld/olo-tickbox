@@ -251,8 +251,9 @@ fn show(v: &mut Main, of: Of, cx: &mut Cx<Main>) -> bool {
         from_outside: false,
     };
     if !v.alone {
-        if let Some(id) = card.task() {
-            v.on = Some(id.clone());
+        if let Some(id) = card.task().cloned() {
+            crate::find::seen(v, format!("task:{id}"));
+            v.on = Some(id);
         }
         // (From one task to the next the card stays where it is.)
         if v.card.is_none() {

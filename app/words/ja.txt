@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 移動先
 
-Nothing has that name.
-その名前のものはありません。
-
 Quick Add
 クイック追加
 
@@ -857,9 +854,6 @@ Make it a subtask, or stop it being one
 
 New Task Here
 ここに新規タスク
-
-Go To…
-移動先…
 
 Layout:
 表示形式:
@@ -1958,3 +1952,30 @@ No comments yet. Write the first one below.
 
 No comments yet.
 コメントはまだありません。
+
+Quick Find
+クイック検索
+
+Quick Find…
+クイック検索…
+
+Recently Viewed
+最近見たもの
+
+Find a task, a project or a command
+タスク、プロジェクト、コマンドを検索
+
+All Results
+すべての結果
+
+Find a project
+プロジェクトを検索
+
+Find a label
+ラベルを検索
+
+Find a section
+セクションを検索
+
+Priority…
+優先度…

@@ -71,7 +71,11 @@ and lasts until you close Tickbox. Turn Read-Only off in Tasks ▸ Account….
 - Click a task to open it as a card over the list. Its circle completes it, a
   click on its date changes the date, and a click on “1/3” shows its subtasks
   under it.
-- New Task and Search are at the top of the sidebar.
+- New Task and Quick Find are at the top of the sidebar.
+- Quick Find (⌘K, or `/`) finds a task, a project, a label, a filter or a command by a
+  few letters. Return opens the first one. Begin with `#` for projects alone, `@` for
+  labels or `/` for sections. Before you type, it lists what you looked at last. You
+  can also paste a link to a task.
 - Quick Add (Q) reads Todoist's own short forms: `Water the plants every
   friday 9:00 #Garden @outside p2 {fri}`. `for 1h` sets how long a task takes,
   also without a date. The description has a field of its own, or you type it in
@@ -163,7 +167,8 @@ Todoist. Tasks ▸ Account… has a button that opens it.
 
 ## What is kept, and who is told
 
-- The copy of your tasks is in `~/.local/share/tickbox`, and Tickbox's own
+- The copy of your tasks is in `~/.local/share/tickbox`, together with the few places
+  and tasks that you looked at last, for Quick Find. Tickbox's own
   settings are in `~/.config/tickbox/settings.json`.
 - Your API token is in the login keyring. It is sent to Todoist and to nobody
   else.

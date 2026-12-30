@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 前往
 
-Nothing has that name.
-沒有這個名稱的內容。
-
 Quick Add
 快速加入
 
@@ -857,9 +854,6 @@ Make it a subtask, or stop it being one
 
 New Task Here
 在此新增任務
-
-Go To…
-前往…
 
 Layout:
 檢視方式：
@@ -1958,3 +1952,30 @@ No comments yet. Write the first one below.
 
 No comments yet.
 還沒有評論。
+
+Quick Find
+快速查找
+
+Quick Find…
+快速查找…
+
+Recently Viewed
+最近檢視
+
+Find a task, a project or a command
+尋找任務、專案或指令
+
+All Results
+所有結果
+
+Find a project
+尋找專案
+
+Find a label
+尋找標籤
+
+Find a section
+尋找區段
+
+Priority…
+優先順序…

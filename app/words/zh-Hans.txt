@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 前往
 
-Nothing has that name.
-没有这个名称的内容。
-
 Quick Add
 快速添加
 
@@ -857,9 +854,6 @@ Make it a subtask, or stop it being one
 
 New Task Here
 在此新建任务
-
-Go To…
-前往…
 
 Layout:
 视图：
@@ -1958,3 +1952,30 @@ No comments yet. Write the first one below.
 
 No comments yet.
 还没有评论。
+
+Quick Find
+快速查找
+
+Quick Find…
+快速查找…
+
+Recently Viewed
+最近查看
+
+Find a task, a project or a command
+查找任务、项目或命令
+
+All Results
+所有结果
+
+Find a project
+查找项目
+
+Find a label
+查找标签
+
+Find a section
+查找板块
+
+Priority…
+优先级…

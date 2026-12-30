@@ -1,18 +1,17 @@
-//! The lists to pick from: labels for some tasks, where they move to,
-//! where a section moves to, and Go To….
+//! The lists to pick from: labels for some tasks, where they move to and
+//! where a section moves to.
 
 use tickbox_core::{
     Id, World,
     edit::{self, To},
     model::Project,
-    places::Place,
 };
 
 use crate::{
     acts::Act,
     panel::{self, About, Item, List, NEW, Pick, Sign},
     say,
-    win::{After, Main, Msg, place_name, place_word},
+    win::{After, Main, Msg},
     words::w,
 };
 
@@ -111,40 +110,6 @@ pub fn labels(v: &mut Main, ids: Vec<Id>, cx: &mut olo_kit::Cx<Main>) {
     let at = v.place_for_panel(&ids, About::Labels);
     panel::pick(&mut v.picker, title, 280.0, label_list(items), at, cx, move |key, on| {
         to.send(Msg::Act(ids.clone(), Act::Label(key.strip_prefix(NEW).unwrap_or(key).to_owned(), on)));
-    });
-}
-
-/// Every place by its name.
-pub fn go_to(v: &mut Main, cx: &mut olo_kit::Cx<Main>) {
-    let mut fixed = vec![Place::Inbox, Place::Today, Place::Upcoming, Place::Labels, Place::Completed, Place::Activity, Place::Archived];
-    if v.shown().shares() {
-        fixed.extend([Place::Mine, Place::Notices]);
-    }
-    let fixed = fixed.into_iter().map(|p| (p.clone(), crate::view::place_sign(&p)));
-    let mut items: Vec<Item> = fixed.map(|(p, sign)| Item::new(format!("place:{}", place_word(&p)), place_name(v, &p).to_string(), sign)).collect();
-    items.extend(places(v.shown(), true, &|_| true).into_iter().filter(|i| i.sign != Sign::Icon("folder")));
-    let world = v.shown();
-    let teams = world.workspaces_in_order();
-    for f in std::iter::once(None).chain(teams.iter().map(|t| Some(&*t.id))).flat_map(|t| world.filters_in_order(t)) {
-        items.push(Item { more: w("Filter").to_string(), ..Item::new(format!("place:{}", place_word(&Place::Filter(f.id.clone()))), f.name.clone(), Sign::Funnel(f.color.clone())) });
-    }
-    items.extend(
-        v.shown()
-            .labels_in_order()
-            .iter()
-            .map(|l| Item { more: w("Label").to_string(), ..Item::new(format!("place:{}", place_word(&Place::Label(l.name.clone()))), l.name.clone(), Sign::Label(l.color.clone())) }),
-    );
-    items.extend(v.shown().shared_labels().into_iter().map(|l| Item { more: w("Label").to_string(), ..Item::new(format!("place:label:{l}"), l, Sign::Label("charcoal".into())) }));
-    let to = cx.messenger();
-    panel::open(&mut v.picker, w("Go To"), 320.0, move |cx| {
-        Pick::new(cx, List { name: w("Go To"), items, empty: w("Nothing has that name."), several: false, new: None }, move |key, _| {
-            let command = match key.split_once(':') {
-                Some(("section", id)) => format!("section-show:{id}"),
-                Some(("project", id)) => format!("place:project:{id}"),
-                _ => key.to_owned(),
-            };
-            to.send(Msg::Command(command));
-        })
     });
 }
 

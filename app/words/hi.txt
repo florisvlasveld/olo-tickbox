@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 यहाँ जाएँ
 
-Nothing has that name.
-इस नाम का कुछ नहीं है।
-
 Quick Add
 त्वरित जोड़ें
 
@@ -857,9 +854,6 @@ Make it a subtask, or stop it being one
 
 New Task Here
 यहाँ नया कार्य
-
-Go To…
-यहाँ जाएँ…
 
 Layout:
 दृश्य:
@@ -1988,3 +1982,30 @@ No comments yet. Write the first one below.
 
 No comments yet.
 अभी कोई टिप्पणी नहीं है।
+
+Quick Find
+त्वरित खोज
+
+Quick Find…
+त्वरित खोज…
+
+Recently Viewed
+हाल ही में देखे गए
+
+Find a task, a project or a command
+कोई कार्य, प्रोजेक्ट या कमांड खोजें
+
+All Results
+सभी परिणाम
+
+Find a project
+कोई प्रोजेक्ट खोजें
+
+Find a label
+कोई लेबल खोजें
+
+Find a section
+कोई सेक्शन खोजें
+
+Priority…
+प्राथमिकता…

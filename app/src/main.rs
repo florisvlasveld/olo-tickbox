@@ -12,6 +12,7 @@ mod display;
 mod faces;
 mod files;
 mod filled;
+mod find;
 mod forms;
 mod goals;
 mod hub;

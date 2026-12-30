@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 Переход
 
-Nothing has that name.
-Ничего с таким именем нет.
-
 Quick Add
 Быстрое добавление
 
@@ -857,9 +854,6 @@ Make it a subtask, or stop it being one
 
 New Task Here
 Новая задача здесь
-
-Go To…
-Перейти…
 
 Layout:
 Вид:
@@ -2021,3 +2015,30 @@ No comments yet. Write the first one below.
 
 No comments yet.
 Комментариев пока нет.
+
+Quick Find
+Быстрый поиск
+
+Quick Find…
+Быстрый поиск…
+
+Recently Viewed
+Недавно просмотренные
+
+Find a task, a project or a command
+Найти задачу, проект или команду
+
+All Results
+Все результаты
+
+Find a project
+Найти проект
+
+Find a label
+Найти метку
+
+Find a section
+Найти раздел
+
+Priority…
+Приоритет…

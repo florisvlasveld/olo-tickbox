@@ -585,9 +585,6 @@ Etichette di {} attività
 Go To
 Vai a
 
-Nothing has that name.
-Nulla ha questo nome.
-
 Quick Add
 Aggiunta rapida
 
@@ -857,9 +854,6 @@ Rendila una sottoattività, o il contrario
 
 New Task Here
 Nuova attività qui
-
-Go To…
-Vai a…
 
 Layout:
 Vista:
@@ -1988,3 +1982,30 @@ Ancora nessun commento. Scrivi il primo qui sotto.
 
 No comments yet.
 Ancora nessun commento.
+
+Quick Find
+Ricerca rapida
+
+Quick Find…
+Ricerca rapida…
+
+Recently Viewed
+Visti di recente
+
+Find a task, a project or a command
+Cerca un’attività, un progetto o un comando
+
+All Results
+Tutti i risultati
+
+Find a project
+Cerca un progetto
+
+Find a label
+Cerca un’etichetta
+
+Find a section
+Cerca una sezione
+
+Priority…
+Priorità…

@@ -51,6 +51,58 @@ pub const MIN: (f32, f32) = (346.0, 220.0);
 /// isn't coming.
 const AHEAD: Duration = Duration::from_secs(5);
 
+/// What a key alone does, as in Todoist. None: with ⇧ or without. The first
+/// one of a command is the one that Quick Find shows.
+const SINGLE: [(&str, Option<bool>, &str); 25] = [
+    ("e", Some(false), "complete"),
+    ("space", None, "complete"),
+    ("f2", None, "rename"),
+    ("delete", None, "delete"),
+    ("backspace", None, "delete"),
+    ("q", Some(false), "quick-add"),
+    ("a", Some(false), "new"),
+    ("/", None, "quick-find"),
+    ("f", Some(false), "quick-find"),
+    ("?", None, "shortcuts"),
+    ("t", Some(false), "date"),
+    ("t", Some(true), "day:none"),
+    ("d", Some(false), "deadline"),
+    ("y", Some(false), "priority"),
+    ("1", Some(false), "priority:1"),
+    ("2", Some(false), "priority:2"),
+    ("3", Some(false), "priority:3"),
+    ("4", Some(false), "priority:4"),
+    ("l", Some(false), "labels"),
+    ("v", Some(false), "move"),
+    ("c", Some(false), "comment"),
+    ("s", Some(false), "new-section"),
+    ("m", Some(false), "sidebar"),
+    ("v", Some(true), "layout"),
+    ("r", Some(true), "assign"),
+];
+/// And what it does after a G.
+const AFTER_G: [(&str, &str); 9] = [
+    ("i", "place:inbox"),
+    ("t", "place:today"),
+    ("u", "place:upcoming"),
+    ("v", "place:labels"),
+    ("a", "place:activity"),
+    ("n", "place:notifications"),
+    ("p", "quick-find:#"),
+    ("l", "quick-find:@"),
+    ("/", "quick-find:/"),
+];
+
+/// The key alone that does a command, as the window with the single keys
+/// writes it.
+pub fn letter_of(command: &str) -> Option<String> {
+    if let Some((k, _)) = AFTER_G.iter().find(|(_, c)| *c == command) {
+        return Some(format!("G {}", k.to_uppercase()));
+    }
+    let (k, shift, _) = SINGLE.iter().find(|(k, _, c)| *c == command && k.len() == 1)?;
+    Some(format!("{}{}", if *shift == Some(true) { "⇧" } else { "" }, k.to_uppercase()))
+}
+
 /// What this computer keeps about the windows. Everything about tasks is
 /// in Todoist.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -194,6 +246,10 @@ pub enum Msg {
     Go(Place),
     Open(Id),
     Command(String),
+    /// Chosen in Quick Find, which is on its way out.
+    Found(String),
+    /// The keyboard didn't come back from it.
+    FoundLate,
     EntryChanged,
     EntryEntered,
     AddLines(Vec<String>),
@@ -352,6 +408,13 @@ pub struct Main {
     pub doing: crate::files::Doing,
     /// A project Todoist made, to go to when the sync brings it.
     pub expected: Option<Id>,
+    /// What was looked at in this window, the last one first, for Quick
+    /// Find. And whether that is still to be written down.
+    pub recent: Vec<String>,
+    pub recent_new: bool,
+    /// What was chosen in Quick Find, until this window has the keyboard: a
+    /// panel hangs at its task only then.
+    found: Option<String>,
     g: Option<Instant>,
     /// When a letter opened a window that hasn't the keyboard yet.
     opening: Option<Instant>,
@@ -638,6 +701,9 @@ impl Main {
             windows: HashMap::new(),
             doing: crate::files::Doing::default(),
             expected: None,
+            recent: Vec::new(),
+            recent_new: false,
+            found: None,
             g: None,
             opening: None,
             alarm: Alarm::default(),
@@ -1158,6 +1224,7 @@ impl Main {
             cx.invalidate();
             return;
         }
+        crate::find::seen(self, place_word(&self.place));
         self.back.push(std::mem::replace(&mut self.place, place));
         self.forward.clear();
         self.arrive(cx);
@@ -1170,6 +1237,7 @@ impl Main {
         self.lingering.clear();
         self.dropped = None;
         self.found_done = false;
+        crate::find::seen(self, place_word(&self.place));
         self.scroll.set_offset(cx, olo_kit::point(px(0.0), px(0.0)));
         if let Place::Search(t) = &self.place {
             let t = t.clone();
@@ -1792,47 +1860,14 @@ impl Main {
             }
         }
         if self.g.take().is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
-            let to = match key {
-                "i" => "place:inbox",
-                "t" => "place:today",
-                "u" => "place:upcoming",
-                "v" => "place:labels",
-                "a" => "place:activity",
-                "n" => "place:notifications",
-                "p" => "go-to",
-                _ => return false,
-            };
+            let Some((_, to)) = AFTER_G.iter().find(|(k, _)| *k == key) else { return false };
             return self.by_letter(to, cx);
         }
-        let command = match (key, m.shift) {
-            ("g", false) => {
-                self.g = Some(Instant::now());
-                return true;
-            }
-            ("space", _) | ("e", false) => "complete",
-            ("f2", _) => "rename",
-            ("delete" | "backspace", _) => "delete",
-            ("q", false) => "quick-add",
-            ("a", false) => "new",
-            ("/", _) => "search",
-            ("?", _) => "shortcuts",
-            ("t", false) => "date",
-            ("t", true) => "day:none",
-            ("d", false) => "deadline",
-            ("y", false) => "priority",
-            ("1", false) => "priority:1",
-            ("2", false) => "priority:2",
-            ("3", false) => "priority:3",
-            ("4", false) => "priority:4",
-            ("l", false) => "labels",
-            ("v", false) => "move",
-            ("c", false) => "comment",
-            ("s", false) => "new-section",
-            ("m", false) => "sidebar",
-            ("v", true) => "layout",
-            ("r", true) => "assign",
-            _ => return false,
-        };
+        if (key, m.shift) == ("g", false) {
+            self.g = Some(Instant::now());
+            return true;
+        }
+        let Some((_, _, command)) = SINGLE.iter().find(|(k, shift, _)| *k == key && shift.is_none_or(|s| s == m.shift)) else { return false };
         self.by_letter(command, cx)
     }
 
@@ -1926,9 +1961,7 @@ impl Main {
         let add = |m: Menu, english: &'static str, command: &str| m.item(w(english), command.to_owned()).english(english);
         // (The kit names About after the app's id, and says the app is a
         // part of Olo.)
-        let app = Menu::new(w("Tasks"))
-            .item(say!("About {}", "Tickbox"), olo_kit::app_menu::ABOUT)
-            .english("About Tickbox");
+        let app = Menu::new(w("Tasks")).item(say!("About {}", "Tickbox"), olo_kit::app_menu::ABOUT).english("About Tickbox");
         // (One that was built from source never looks.)
         let app = if crate::update::updates().is_some() {
             let app = add(app.separator(), "Check for Updates…", "check-updates");
@@ -1936,10 +1969,7 @@ impl Main {
         } else {
             app
         };
-        let app = app
-            .separator()
-            .item(say!("{}…", w("Keyboard Shortcuts")), olo_kit::app_menu::SHORTCUTS)
-            .english("Keyboard Shortcuts…");
+        let app = app.separator().item(say!("{}…", w("Keyboard Shortcuts")), olo_kit::app_menu::SHORTCUTS).english("Keyboard Shortcuts…");
         let app = add(app, "Single Keys…", "shortcuts").separator();
         let mut out = Vec::new();
         let mut m = add(app, "New Task", "new").key("n").enabled(write);
@@ -1983,7 +2013,7 @@ impl Main {
         {
             m = add(m, english, &format!("place:{}", place_word(&p))).key(&(n + 1).to_string()).checked(self.place == p).enabled(signed);
         }
-        m = add(m.separator(), "Go To…", "go-to").key("o").enabled(signed);
+        m = add(m.separator(), "Quick Find…", "quick-find").key("k").enabled(signed);
         m = add(m, "Archived Projects", "place:archived").checked(self.place == Place::Archived).enabled(signed).separator();
         m = add(m, "Productivity", "productivity").enabled(signed);
         m = add(m, "Activity", "place:activity").checked(self.place == Place::Activity).enabled(signed);
@@ -2006,7 +2036,11 @@ impl Main {
         m = m.separator();
         m = add(m, "Display…", "display").enabled(looks && signed);
         m = add(m, "Show Completed", "show-completed").checked(self.show_completed()).enabled((looks && signed) || matches!(self.place, Place::Search(_)));
-        m = add(m, "Fold All", "fold-all").enabled(if self.folds_here() { self.row_ids().iter().any(|id| self.opened.contains(id)) } else { self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds)) });
+        m = add(m, "Fold All", "fold-all").enabled(if self.folds_here() {
+            self.row_ids().iter().any(|id| self.opened.contains(id))
+        } else {
+            self.groups.iter().any(|g| g.rows.iter().any(|r| r.folds))
+        });
         m = add(m, "Edit Project…", "edit-project").enabled(in_project && here);
         m = add(m, "Comments", "project-comments:").enabled(signed && !self.alone && self.project().is_some());
         m = add(m, "Share…", "share").enabled(matches!(self.place, Place::Project(_)) && self.place.project(&self.book.shown) != self.book.shown.inbox()).separator();
@@ -2033,7 +2067,7 @@ impl Main {
         let add = |m: Menu, english: &'static str, command: &str| m.item(w(english), command.to_owned()).english(english);
         let lacks = |m: Menu, has: bool| if has { m } else { m.enabled(false).detail(w("Not in your plan")) };
         let mut m = Menu::new("Item");
-        m = add(m, if done { "Reopen" } else { "Complete" }, "complete").key("k").enabled(may && !task.is_some_and(|t| t.uncompletable()) || may_done);
+        m = add(m, if done { "Reopen" } else { "Complete" }, "complete").enabled(may && !task.is_some_and(|t| t.uncompletable()) || may_done);
         m = add(m, "Complete for Good", "complete-for-good").enabled(may && repeats).separator();
         let mut d = Menu::new(w("Date"));
         d = add(d, "Today", "day:today").key("t").enabled(may);
@@ -2302,6 +2336,9 @@ impl View for Main {
             }
             Msg::Told(Told::Account(a)) => {
                 let new = a.is_some() && self.account.is_none() && self.loaded;
+                if self.account != a {
+                    (self.recent, self.recent_new) = (Vec::new(), false);
+                }
                 self.account = a;
                 self.loaded = true;
                 self.history = if new { History::default() } else { std::mem::take(&mut self.history) };
@@ -2364,6 +2401,16 @@ impl View for Main {
                 card::open(self, &id, cx);
             }
             Msg::Command(c) => _ = self.command(&c, cx),
+            Msg::Found(c) if cx.is_window_active() => _ = self.command(&c, cx),
+            Msg::Found(c) => {
+                self.found = Some(c);
+                cx.after(Duration::from_millis(500), Msg::FoundLate);
+            }
+            Msg::FoundLate => {
+                if let Some(c) = self.found.take() {
+                    self.command(&c, cx);
+                }
+            }
             Msg::EntryChanged => {
                 let offered = |v: &Self| v.names.as_ref().map_or(0.0, |n| n.high());
                 let was = (list::entry_height(self), offered(self));
@@ -2488,6 +2535,12 @@ impl View for Main {
                     }
                 } else {
                     self.go(Place::Search(text), cx);
+                }
+            }
+            "search-completed" if !rest.is_empty() => {
+                self.go(Place::Search(rest), cx);
+                if self.place_is_search() && !self.found_done {
+                    return self.command("show-completed", cx);
                 }
             }
             "complete" => {
@@ -2691,7 +2744,13 @@ impl View for Main {
                 let Some(p) = place_of(&rest, &self.book.shown) else { return false };
                 self.go(p, cx);
             }
-            "go-to" => crate::pick::go_to(self, cx),
+            "quick-find" => {
+                if !crate::find::open(self, &rest, cx) {
+                    return false;
+                }
+                // (⌘K too: an “e” typed on behind it is for the field.)
+                self.opening = Some(Instant::now());
+            }
             "layout" => {
                 let to = match Layout::ALL.into_iter().find(|l| l.word() == rest) {
                     Some(l) => l,
@@ -2939,6 +2998,7 @@ impl View for Main {
             "close" => cx.close_window(),
             "quit" => {
                 card::keep_last(self, cx);
+                crate::find::keep(self);
                 olo_kit::quit();
             }
             _ => return crate::side::command(self, name, &rest, cx),
@@ -2959,13 +3019,18 @@ impl View for Main {
         if active {
             hub().look_for_news(self.settings.updates);
             self.tick(cx);
+            if let Some(c) = self.found.take() {
+                self.command(&c, cx);
+            }
         } else {
             card::keep(self, cx);
+            crate::find::keep(self);
         }
     }
 
     fn window_closing(&mut self, cx: &mut Cx<Self>) {
         card::keep_last(self, cx);
+        crate::find::keep(self);
         if std::mem::take(&mut self.active) {
             hub().front(false);
         }

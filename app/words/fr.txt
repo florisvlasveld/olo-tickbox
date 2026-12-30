@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 Aller à
 
-Nothing has that name.
-Rien ne porte ce nom.
-
 Quick Add
 Ajout rapide
 
@@ -857,9 +854,6 @@ En faire une sous-tâche, ou l’inverse
 
 New Task Here
 Nouvelle tâche ici
-
-Go To…
-Aller à…
 
 Layout:
 Affichage :
@@ -1988,3 +1982,30 @@ Aucun commentaire pour l’instant. Écrivez le premier ci-dessous.
 
 No comments yet.
 Aucun commentaire pour l’instant.
+
+Quick Find
+Recherche rapide
+
+Quick Find…
+Recherche rapide…
+
+Recently Viewed
+Consultés récemment
+
+Find a task, a project or a command
+Rechercher une tâche, un projet ou une commande
+
+All Results
+Tous les résultats
+
+Find a project
+Rechercher un projet
+
+Find a label
+Rechercher une étiquette
+
+Find a section
+Rechercher une section
+
+Priority…
+Priorité…

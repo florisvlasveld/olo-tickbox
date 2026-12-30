@@ -585,9 +585,6 @@ Labels of {} Tasks
 Go To
 바로 가기
 
-Nothing has that name.
-해당 이름의 항목이 없습니다.
-
 Quick Add
 빠른 추가
 
@@ -857,9 +854,6 @@ Make it a subtask, or stop it being one
 
 New Task Here
 여기에 새 작업
-
-Go To…
-바로 가기…
 
 Layout:
 보기 방식:
@@ -1958,3 +1952,30 @@ No comments yet. Write the first one below.
 
 No comments yet.
 아직 댓글이 없습니다.
+
+Quick Find
+빠른 검색
+
+Quick Find…
+빠른 검색…
+
+Recently Viewed
+최근 본 항목
+
+Find a task, a project or a command
+작업, 프로젝트 또는 명령 찾기
+
+All Results
+모든 결과
+
+Find a project
+프로젝트 찾기
+
+Find a label
+라벨 찾기
+
+Find a section
+섹션 찾기
+
+Priority…
+우선순위…

@@ -378,6 +378,16 @@ impl<'a> Whole<'a> {
         .then_with(|| a.id.cmp(&b.id))
     }
 
+    fn sought(&self, text: &str) -> Vec<Arc<Task>> {
+        if let Some(t) = addressed(self.w, text).filter(|t| self.w.listed(t)) {
+            return vec![t.clone()];
+        }
+        let words = words_of(text);
+        let mut found: Vec<_> = self.w.tasks.values().filter(|t| !words.is_empty() && self.w.listed(t) && fits(&words, &[&t.title, &t.description])).cloned().collect();
+        found.sort_by(|a, b| self.by_weight(a, b));
+        found
+    }
+
     /// Todoist's order for labels, and for filters that say nothing of
     /// dates.
     fn by_weight(&self, a: &Task, b: &Task) -> Ordering {
@@ -645,14 +655,12 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
             out
         }
         Place::Search(text) => {
-            let words: Vec<String> = fold(text).split_whitespace().map(str::to_owned).collect();
+            let words = words_of(text);
             if words.is_empty() {
                 return Vec::new();
             }
-            let mut found: Vec<_> = w.tasks.values().filter(|t| w.listed(t) && fits(&words, &[&t.title, &t.description])).cloned().collect();
-            found.sort_by(|a, b| all.by_weight(a, b));
             let mut g = Group::new(Heading::Tasks);
-            all.stand(found, look, &mut g.rows);
+            all.stand(all.sought(text), look, &mut g.rows);
             if look.show_completed {
                 g.rows.extend(all.done(|t| fits(&words, &[&t.title, &t.description])).into_iter().map(|t| all.row(t, 0)));
             }
@@ -662,6 +670,24 @@ pub fn lay(w: &World, place: &Place, look: &Look, now: &Zoned) -> Vec<Group> {
     }
 }
 
+fn words_of(text: &str) -> Vec<String> {
+    fold(text).split_whitespace().map(str::to_owned).collect()
+}
+
+/// The open tasks that Search finds for a text, in its order.
+pub fn sought(w: &World, text: &str, now: &Zoned) -> Vec<Arc<Task>> {
+    Whole::new(w, now).sought(text)
+}
+
+/// The task a text names: its ID, or a link to it in Todoist. (Todoist
+/// writes the title before the ID: “…/app/task/order-the-tiles-6X7rM8997g3RQmvh”.)
+pub fn addressed<'a>(w: &'a World, text: &str) -> Option<&'a Arc<Task>> {
+    let text = text.trim();
+    let link = ["app.", "www.", ""].iter().find_map(|host| text.strip_prefix("https://")?.strip_prefix(host)?.strip_prefix("todoist.com/app/task/"));
+    let id = link.map_or(text, |l| l.split(['/', '?', '#']).next().unwrap_or(l));
+    w.tasks.get(id).or_else(|| w.tasks.get(link.and(id.rsplit('-').next())?))
+}
+
 /// Whether every word stands somewhere in one of these texts, whatever
 /// the case and the accents.
 fn fits(words: &[String], texts: &[&str]) -> bool {
@@ -669,7 +695,7 @@ fn fits(words: &[String], texts: &[&str]) -> bool {
     words.iter().all(|w| texts.iter().any(|t| t.contains(w.as_str())))
 }
 
-/// Something with a name that Search or Go To finds.
+/// Something with a name that Search finds.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Named {
     Project(Id, String),
@@ -683,7 +709,7 @@ pub enum Named {
 /// Projects, sections, labels, filters and comments with these words. Names that
 /// begin with them come first.
 pub fn named(w: &World, text: &str, comments: bool) -> Vec<Named> {
-    let words: Vec<String> = fold(text).split_whitespace().map(str::to_owned).collect();
+    let words = words_of(text);
     let whole = fold(text.trim());
     let mut found: Vec<(bool, u8, String, Named)> = Vec::new();
     let mut take = |name: &str, kind: u8, it: Named| {

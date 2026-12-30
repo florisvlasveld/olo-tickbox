@@ -585,9 +585,6 @@ Etiketten von {} Aufgaben
 Go To
 Gehe zu
 
-Nothing has that name.
-Nichts hat diesen Namen.
-
 Quick Add
 Schnell hinzufügen
 
@@ -857,9 +854,6 @@ Zur Unteraufgabe machen, oder wieder zur Aufgabe
 
 New Task Here
 Neue Aufgabe hier
-
-Go To…
-Gehe zu …
 
 Layout:
 Ansicht:
@@ -1988,3 +1982,30 @@ Noch keine Kommentare. Schreiben Sie unten den ersten.
 
 No comments yet.
 Noch keine Kommentare.
+
+Quick Find
+Schnellsuche
+
+Quick Find…
+Schnellsuche …
+
+Recently Viewed
+Zuletzt angesehen
+
+Find a task, a project or a command
+Aufgabe, Projekt oder Befehl suchen
+
+All Results
+Alle Ergebnisse
+
+Find a project
+Ein Projekt suchen
+
+Find a label
+Ein Etikett suchen
+
+Find a section
+Einen Abschnitt suchen
+
+Priority…
+Priorität …

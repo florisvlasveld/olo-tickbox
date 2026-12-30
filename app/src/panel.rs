@@ -4,9 +4,9 @@
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use olo_kit::{
-    Bounds, Child, ClickEvent, Corner, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter,
-    ParentElement as _, Pixels, Point, ScrollHandle, SharedString, Styled as _, TextInput as _, View, WindowCx, WindowHandle, WindowKind, WindowOptions, WindowSpec, agent, canvas, div, metrics as m, open_window,
-    point, px, size, style, theme,
+    Bounds, Child, ClickEvent, Corner, Cx, Element, FocusHandle, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Painter, ParentElement as _,
+    Pixels, Point, ScrollHandle, SharedString, Styled as _, TextInput as _, View, WindowCx, WindowHandle, WindowKind, WindowOptions, WindowSpec, agent, canvas, div, metrics as m, open_window, point,
+    px, size, style, theme,
     widgets::{Button, ScrollView, StringView, TextControl, TextField, TextFieldEvent, button_width, open_alert, text_field},
 };
 use olo_sync::Mutex;
@@ -128,7 +128,14 @@ struct Hanging {
 /// has no tab, and a press beside it puts it away. When nothing says where,
 /// or the window isn't the one in use (a program asked, and the keyboard is
 /// somebody else's), it is a dialog.
-pub fn hang<V: View>(kept: &mut Option<Closer>, title: impl Into<SharedString>, (wide, high): (f32, f32), at: Option<Bounds<Pixels>>, cx: &mut WindowCx, build: impl FnOnce(&mut Cx<V>) -> V + Send + 'static) {
+pub fn hang<V: View>(
+    kept: &mut Option<Closer>,
+    title: impl Into<SharedString>,
+    (wide, high): (f32, f32),
+    at: Option<Bounds<Pixels>>,
+    cx: &mut WindowCx,
+    build: impl FnOnce(&mut Cx<V>) -> V + Send + 'static,
+) {
     let Some(from) = at.filter(|_| cx.is_window_active()) else { return open(kept, title, wide, build) };
     if let Some(close) = kept.take() {
         close();
@@ -370,6 +377,14 @@ pub enum Sign {
     Project(Option<String>, String),
     Funnel(String),
     Person(String),
+    /// A task's circle, in the colour of its priority.
+    Task(u8),
+    /// A drawing in the ink of its row.
+    Mark(Mark),
+    /// A command that is on.
+    Checked,
+    /// None, for a name in line with those that have one.
+    Blank,
 }
 
 impl Sign {
@@ -393,6 +408,9 @@ impl Sign {
             Sign::Icon(name) => _ = olo_kit::icons::paint(g, r, name),
             Sign::Funnel(c) => crate::signs::funnel(g, r, style::c(marks::colour(c, ground))),
             Sign::Person(name) => marks::person(g, middle, 16.0, name, name, ground),
+            Sign::Task(p) => marks::check(g, middle, 14.0, *p, false, ground, &theme::palette()),
+            // (These need the ink of the row: see `Pick::paint`.)
+            Sign::Mark(_) | Sign::Checked | Sign::Blank => {}
         }
     }
 }
@@ -419,10 +437,14 @@ impl Item {
 
 const ROW: f32 = 24.0;
 const MOST: usize = 12;
+/// The rows of a list that finds more than names.
+const FOUND: usize = 14;
 /// The key of the row that makes a new one of what was typed.
 pub const NEW: &str = "+";
 
 type Done = Box<dyn Fn(&str, bool)>;
+/// Makes the rows for what is typed.
+type Find = Box<dyn Fn(&str) -> Vec<Item> + Send>;
 
 pub struct Pick {
     field: Child<TextField>,
@@ -438,6 +460,8 @@ pub struct Pick {
     new: Option<&'static str>,
     /// How many rows it has room for, whatever is typed.
     rows: usize,
+    /// In place of `all`: what there is depends on what is typed.
+    find: Option<Find>,
     done: Done,
 }
 
@@ -457,15 +481,7 @@ impl List {
 
 /// Opens a list to pick from at the part `at` of the window, as [`hang`]
 /// does. What `done` hears is what [`Pick::new`] says.
-pub fn pick(
-    kept: &mut Option<Closer>,
-    title: impl Into<SharedString>,
-    wide: f32,
-    list: List,
-    at: Option<Bounds<Pixels>>,
-    cx: &mut WindowCx,
-    done: impl Fn(&str, bool) + Send + 'static,
-) {
+pub fn pick(kept: &mut Option<Closer>, title: impl Into<SharedString>, wide: f32, list: List, at: Option<Bounds<Pixels>>, cx: &mut WindowCx, done: impl Fn(&str, bool) + Send + 'static) {
     let high = 2.0 * m::SPACING + m::CONTROL_HEIGHT + m::STACK + room(list.rows());
     hang(kept, title, (wide, high), at, cx, move |cx| Pick::new(cx, list, done));
 }
@@ -473,6 +489,31 @@ pub fn pick(
 /// The height of so many rows in their frame.
 fn room(rows: usize) -> f32 {
     rows as f32 * ROW + 4.0
+}
+
+/// Opens a list whose rows `find` makes of what is typed, in the middle of
+/// the window and a little above that. What `done` hears is what
+/// [`Pick::new`] says.
+pub fn find(
+    kept: &mut Option<Closer>,
+    name: SharedString,
+    hint: SharedString,
+    typed: String,
+    cx: &mut WindowCx,
+    find: impl Fn(&str) -> Vec<Item> + Send + 'static,
+    done: impl Fn(&str, bool) + Send + 'static,
+) {
+    let window = cx.viewport_size();
+    let (width, height) = (f32::from(window.width), f32::from(window.height));
+    let wide = (width - 2.0 * m::WINDOW_INSET).clamp(300.0, 520.0);
+    // (On a low screen the list has fewer rows. It scrolls, and what is
+    // around it doesn't.)
+    let around = 2.0 * m::SPACING + m::CONTROL_HEIGHT + m::STACK + room(0);
+    let rows = (((olo_kit::screen_room() - around) / ROW) as usize).clamp(3, FOUND);
+    let high = around + rows as f32 * ROW;
+    let top = ((height - high) / 3.0).max(0.0).floor();
+    let at = Bounds { origin: point(px(((width - wide) / 2.0).max(0.0).floor()), px(top)), size: size(px(wide), px(0.0)) };
+    hang(kept, name.clone(), (wide, high), Some(at), cx, move |cx| Pick::finding(cx, (name, hint), &typed, rows, Box::new(find), done));
 }
 
 impl Pick {
@@ -485,12 +526,26 @@ impl Pick {
             TextFieldEvent::Changed => {
                 v.at = 0;
                 v.find(cx);
+                v.scroll.reveal_span(px(0.0), px(ROW));
             }
             _ => {}
         });
         field.focus(cx);
         let rows = l.rows();
-        let mut v = Pick { field, rows, all: l.items, shown: Vec::new(), at: 0, hover: None, scroll: ScrollHandle::new(), empty: l.empty, several: l.several, new: l.new, done: Box::new(done) };
+        let mut v =
+            Pick { field, rows, all: l.items, shown: Vec::new(), at: 0, hover: None, scroll: ScrollHandle::new(), empty: l.empty, several: l.several, new: l.new, find: None, done: Box::new(done) };
+        v.find(cx);
+        v
+    }
+
+    /// One whose rows `find` makes of what is typed, `typed` to begin with.
+    fn finding(cx: &mut Cx<Pick>, (name, hint): (SharedString, SharedString), typed: &str, rows: usize, find: Find, done: impl Fn(&str, bool) + 'static) -> Pick {
+        let mut v = Pick::new(cx, List { name, items: Vec::new(), empty: SharedString::default(), several: false, new: None }, done);
+        (v.rows, v.find) = (rows, Some(find));
+        v.field.update(cx, |f, cx| {
+            f.set_hint(hint, cx);
+            f.set_text(typed, cx);
+        });
         v.find(cx);
         v
     }
@@ -498,7 +553,9 @@ impl Pick {
     fn find(&mut self, cx: &mut Cx<Self>) {
         let typed = self.field.read(cx).text().trim().to_owned();
         let sought = fold(&typed);
-        if sought.is_empty() {
+        if let Some(find) = &self.find {
+            self.shown = find(&typed);
+        } else if sought.is_empty() {
             self.shown = self.all.clone();
         } else {
             // (Those that begin with it first, then a word in them, then
@@ -567,7 +624,9 @@ impl Pick {
             i = n;
             if !self.shown[i].heading {
                 self.at = i;
-                self.scroll.reveal_span(px(i as f32 * ROW), px((i + 1) as f32 * ROW));
+                // (With its heading, when it is the first under one.)
+                let top = i - (i > 0 && self.shown[i - 1].heading) as usize;
+                self.scroll.reveal_span(px(top as f32 * ROW), px((i + 1) as f32 * ROW));
                 break;
             }
         }
@@ -582,6 +641,7 @@ impl Pick {
             let cy = r.center().y;
             if item.heading {
                 style::label_fit(g, r.left() + px(8.0), cy, style::Align::Left, item.name.clone(), style::DETAIL_SIZE, marks::bold(), style::secondary_text(&p), r.size.width - px(16.0));
+                g.agent(agent::Node { role: "Heading", name: Some(item.name.clone().into()), bounds: r, enabled: true, ..Default::default() });
                 continue;
             }
             let on = i == self.at;
@@ -610,13 +670,21 @@ impl Pick {
                 // (In line with the names that have a dot, when under one.)
                 Sign::None if item.depth > 0 => x += px(22.0),
                 Sign::None => {}
+                Sign::Mark(k) => {
+                    marks::mark(g, *k, x + px(3.0), cy, style::c(ink));
+                    x += px(22.0);
+                }
+                Sign::Checked => {
+                    style::check_mark(g, Bounds { origin: point(x + px(4.0), cy - px(4.0)), size: size(px(9.0), px(8.0)) }, style::c(ink));
+                    x += px(22.0);
+                }
                 sign => {
                     sign.paint(g, x, cy, ground);
                     x += px(22.0);
                 }
             }
             // (In the whole list its place says where it is.)
-            let more_w = if item.more.is_empty() || item.depth > 0 { 0.0 } else { style::text_width_app(&item.more, style::DETAIL_SIZE, &marks::plain()).min(f32::from(r.size.width) * 0.4) };
+            let more_w = if item.more.is_empty() || item.depth > 0 { 0.0 } else { style::text_width_app(&item.more, style::DETAIL_SIZE, &marks::plain()).ceil().min(f32::from(r.size.width) * 0.4) };
             let end = r.right() - px(8.0);
             if more_w > 0.0 {
                 let quiet = if on { style::c(ink) } else { style::secondary_text(&p) };
@@ -631,7 +699,7 @@ impl Pick {
                 enabled: true,
                 clickable: true,
                 selected: Some(on),
-                checked: item.on,
+                checked: item.on.or((item.sign == Sign::Checked).then_some(true)),
                 ..Default::default()
             });
         }
@@ -721,10 +789,10 @@ impl View for Pick {
 }
 
 /// The single letters, which no menu shows.
-pub const LETTERS: [(&str, &str); 30] = [
+pub const LETTERS: [(&str, &str); 32] = [
     ("Q", "Quick Add"),
     ("A", "New Task"),
-    ("/", "Search"),
+    ("/, F", "Quick Find"),
     ("E", "Complete"),
     ("X", "Choose the task, for several at once"),
     ("T", "Date"),
@@ -751,7 +819,9 @@ pub const LETTERS: [(&str, &str); 30] = [
     ("G V", "Filters & Labels"),
     ("G A", "Activity"),
     ("G N", "Notifications"),
-    ("G P", "Go To"),
+    ("G P", "Find a project"),
+    ("G L", "Find a label"),
+    ("G /", "Find a section"),
 ];
 
 pub struct Letters;
