@@ -1979,3 +1979,9 @@ Find a section
 
 Priority…
 优先级…
+
+Colour:
+颜色：
+
+Couldn't save the change: {}
+无法保存更改：{}

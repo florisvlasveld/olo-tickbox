@@ -2009,3 +2009,9 @@ Einen Abschnitt suchen
 
 Priority…
 Priorität …
+
+Colour:
+Farbe:
+
+Couldn't save the change: {}
+Änderung konnte nicht gesichert werden: {}

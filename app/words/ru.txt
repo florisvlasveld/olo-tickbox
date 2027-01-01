@@ -2042,3 +2042,9 @@ Find a section
 
 Priority…
 Приоритет…
+
+Colour:
+Цвет:
+
+Couldn't save the change: {}
+Не удалось сохранить изменение: {}

@@ -2031,3 +2031,9 @@ Een sectie zoeken
 
 Priority…
 Prioriteit…
+
+Colour:
+Kleur:
+
+Couldn't save the change: {}
+De wijziging kon niet worden bewaard: {}
