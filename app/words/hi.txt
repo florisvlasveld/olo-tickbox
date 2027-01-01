@@ -2009,3 +2009,9 @@ Find a section
 
 Priority…
 प्राथमिकता…
+
+Colour:
+रंग:
+
+Couldn't save the change: {}
+बदलाव सहेजा नहीं जा सका: {}

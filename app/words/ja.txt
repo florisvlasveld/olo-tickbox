@@ -1979,3 +1979,9 @@ Find a section
 
 Priority…
 優先度…
+
+Colour:
+色:
+
+Couldn't save the change: {}
+変更を保存できませんでした：{}

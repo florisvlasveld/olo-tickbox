@@ -1979,3 +1979,9 @@ Find a section
 
 Priority…
 우선순위…
+
+Colour:
+색상:
+
+Couldn't save the change: {}
+변경 사항을 저장하지 못했습니다: {}

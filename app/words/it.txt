@@ -2009,3 +2009,9 @@ Cerca una sezione
 
 Priority…
 Priorità…
+
+Colour:
+Colore:
+
+Couldn't save the change: {}
+Impossibile salvare la modifica: {}
