@@ -1043,7 +1043,7 @@ def quick_add_shows_all_of_a_long_task():
     t.wait("the tallest window", lambda: high() > two)
     most = high()
     t.do("type:" + "One more word. " * 33, title="Quick Add")
-    has("One more word. " * 32 + "One more word.")
+    has("One more word. " * 33)
     assert high() == most, (most, high())
     t.do(f"type:{title} tomorrow p1", title="Quick Add")
     t.wait("two lines again", lambda: high() == two)
@@ -1150,7 +1150,8 @@ def what_is_typed_in_a_title_is_read():
     t.type(" #Gar")
     t.wait("the names", lambda: t.node("ListItem", "Garden") and "Raised beds" not in (t.node("ListItem", "Garden").get("value") or ""))
     t.key(TAB)
-    has("Order the tiles monday tomorrow friday #Garden")
+    # (With a space after a name, to go on typing.)
+    has("Order the tiles monday tomorrow friday #Garden ")
     t.type("@phone next week // Grey ones")
     t.key(ENTER)
     garden = next(p["id"] for p in t.tell(all="projects") if p["name"] == "Garden")
@@ -1164,13 +1165,13 @@ def what_is_typed_in_a_title_is_read():
     has("Order the tiles monday tomorrow friday")
     t.type(" @wai")
     t.press("ListItem", "waiting")
-    has("Order the tiles monday tomorrow friday @waiting")
+    has("Order the tiles monday tomorrow friday @waiting ")
     # Another window in front takes no half a word: the title stays open.
     t.do("quick-add")
     t.wait("Quick Add", lambda: t.d.window("Quick Add"))
     t.key(ESC)
     t.wait("Tickbox in front", lambda: not t.d.window("Quick Add") and t.d.window("Tickbox")["focused"])
-    has("Order the tiles monday tomorrow friday @waiting")
+    has("Order the tiles monday tomorrow friday @waiting ")
     # Escape closes the names alone, and then keeps the title.
     t.type("@ph")
     t.wait("the names", lambda: t.node("ListItem", "phone"))
@@ -1211,7 +1212,7 @@ def what_is_typed_for_a_subtask_is_read():
     t.type("ph")
     t.wait("one name", lambda: t.node("ListItem", "phone") and not t.node("ListItem", "waiting"))
     t.key(TAB)
-    has("Call the shop p1 friday @phone")
+    has("Call the shop p1 friday @phone ")
     t.key(ENTER)
     new = t.wait("the subtask in Todoist", lambda: t.tasks("Call the shop friday"))[0]
     assert (new["parent_id"], new["priority"], new["labels"], new["due"]) == (over, 4, ["phone"], None), new
@@ -1244,7 +1245,7 @@ def what_is_typed_in_a_row_s_title_is_read():
         t.type(" mon p2 @ph")
         t.wait("the names", lambda: t.node("ListItem", "phone"))
         t.key(ENTER)
-        t.wait(f"the label in the {layout}", lambda: title_field(t)["value"] == f"{title} mon p2 @phone")
+        t.wait(f"the label in the {layout}", lambda: title_field(t)["value"] == f"{title} mon p2 @phone ")
         t.wait("marked words", lambda: len(lit_in(t, title_field(t))) > 300)
         first = lit_in(t, title_field(t))[0][0]
         t.click(title_field(t) | {"x": first + 8, "width": 0})
